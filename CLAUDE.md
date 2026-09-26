@@ -1,0 +1,12 @@
+# English Partner (iOS)
+
+Native iPhone port of ../english-partner (Mac/Python). Fully on-device: Apple SpeechAnalyzer (en-IN),
+Apple Foundation Models (Llama 3.2 3B via MLX as fallback), Kokoro TTS, TalkingHead avatar in a WKWebView.
+Target: iPhone 16, iOS 26+. Research notes: ~/Developer/research_notes/Offline AI English speaking partner/ios_app_*.md
+
+## Build
+
+- Regenerate the Xcode project after editing project.yml or adding files: `tools/xcodegen/bin/xcodegen generate`
+  (XcodeGen is downloaded into tools/, not installed via brew).
+- Compile check (no simulator/device needed): `xcodebuild -project EnglishPartner.xcodeproj -scheme EnglishPartner -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build`
+- Only iOS 18.2 simulators are installed; the app needs iOS 26, so test on the device.

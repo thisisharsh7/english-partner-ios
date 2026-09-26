@@ -1,0 +1,34 @@
+name: EnglishPartner
+options:
+  bundleIdPrefix: com.thisisharsh7
+  deploymentTarget:
+    iOS: "26.0"
+settings:
+  base:
+    DEVELOPMENT_TEAM: M949N3D3HT
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  EnglishPartner:
+    type: application
+    platform: iOS
+    sources: [EnglishPartner]
+    entitlements:
+      path: EnglishPartner/EnglishPartner.entitlements
+      properties:
+        # Maya's brain (a ~2 GB language model) needs more than the default app memory limit.
+        com.apple.developer.kernel.increased-memory-limit: true
+    info:
+      path: EnglishPartner/Info.plist
+      properties:
+        CFBundleDisplayName: English Partner
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSMicrophoneUsageDescription: English Partner listens to you so you can practise speaking.
+        NSSpeechRecognitionUsageDescription: Your speech is turned into text on this iPhone, never sent anywhere.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.thisisharsh7.englishpartner
+        TARGETED_DEVICE_FAMILY: "1"
