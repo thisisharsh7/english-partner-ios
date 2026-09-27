@@ -86,13 +86,26 @@ struct ContentView: View {
                 dock
             }
         }
+        .contentShape(.rect)
+        // Settings slide up from the bottom, so a swipe up anywhere here opens them too.
+        .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { g in
+            if g.translation.height < -60 && abs(g.translation.height) > abs(g.translation.width) * 1.5 {
+                showSettings = true
+            }
+        })
     }
 
     private var topBar: some View {
         HStack {
-            Text("Speaky").font(.title3.bold()).shadow(color: .black.opacity(0.5), radius: 6)
+            Color.clear.frame(width: 44, height: 44)  // balances the gear so the logo is truly centred
             Spacer()
-            Button { showSettings = true } label: {
+            // Wordmark: Leckerli One outlines (OFL, design/wordmark.svg) with the icon's smile.
+            Image("Wordmark").resizable().renderingMode(.original).scaledToFit().frame(height: 34)
+                .shadow(color: .black.opacity(0.4), radius: 6)
+                .accessibilityLabel("Speaky")
+                .accessibilityAddTraits(.isHeader)
+            Spacer()
+            Button { showSettings.toggle() } label: {
                 Image(systemName: "gearshape").font(.title3).foregroundStyle(.white).frame(width: 44, height: 44)
             }
             .buttonStyle(PressStyle())
