@@ -1,4 +1,5 @@
 import Foundation
+import Network
 import Observation
 
 /// Downloads and keeps the optional "Smarter" brain (Qwen3-4B-Instruct-2507, 4-bit GGUF, ~2.5 GB).
@@ -13,10 +14,18 @@ final class ModelStore: NSObject {
         "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf")!
 
     var state: State = .missing
-    var wifiOnly = true
-    private var session: URLSession?
+    var wifiOnly = UserDefaults.standard.object(forKey: "wifiOnly") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(wifiOnly, forKey: "wifiOnly") }
+    }
+    /// On mobile data with "Wi-Fi only" on, the download waits silently; the settings say so.
+    private(set) var onWiFi = true
+    var waitingForWiFi: Bool { wifiOnly && !onWiFi }
+    private let monitor = NWPathMonitor()
+    /// One background session for the app's lifetime. Invalidating it and making a new one with the
+    /// same identifier right away leaves the new one dead, so downloads never started.
+    private var session: URLSession!
 
-    let fileURL: URL = {
+    nonisolated let fileURL: URL = {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("models", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -26,17 +35,19 @@ final class ModelStore: NSObject {
     override init() {
         super.init()
         state = FileManager.default.fileExists(atPath: fileURL.path) ? .ready : .missing
-        _ = backgroundSession()  // reconnect to a download that was running when the app closed
-    }
-
-    private func backgroundSession() -> URLSession {
-        if let session { return session }
         let config = URLSessionConfiguration.background(withIdentifier: "englishpartner.model")
-        config.allowsCellularAccess = !wifiOnly
         config.isDiscretionary = false
-        let s = URLSession(configuration: config, delegate: self, delegateQueue: nil)
-        session = s
-        return s
+        session = URLSession(configuration: config, delegate: self, delegateQueue: nil)
+        // Reconnect to a download that was running when the app closed.
+        session.getAllTasks { tasks in
+            guard !tasks.isEmpty else { return }
+            Task { @MainActor in if self.state == .missing { self.state = .downloading(0) } }
+        }
+        monitor.pathUpdateHandler = { path in
+            let wifi = path.status == .satisfied && path.usesInterfaceType(.wifi)
+            Task { @MainActor in self.onWiFi = wifi }
+        }
+        monitor.start(queue: DispatchQueue(label: "englishpartner.path"))
     }
 
     func download() {
@@ -47,15 +58,15 @@ final class ModelStore: NSObject {
             state = .failed("Not enough space: \(Self.sizeText) is needed plus some room. Free up space and try again.")
             return
         }
-        session?.invalidateAndCancel()
-        session = nil
+        session.getAllTasks { $0.forEach { $0.cancel() } }
+        var request = URLRequest(url: Self.url)
+        request.allowsCellularAccess = !wifiOnly  // per request, so changing the switch needs no new session
         state = .downloading(0)
-        backgroundSession().downloadTask(with: Self.url).resume()
+        session.downloadTask(with: request).resume()
     }
 
     func cancel() {
-        session?.invalidateAndCancel()
-        session = nil
+        session.getAllTasks { $0.forEach { $0.cancel() } }
         state = .missing
     }
 
@@ -74,7 +85,7 @@ extension ModelStore: URLSessionDownloadDelegate {
     }
 
     nonisolated func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
-        let dest = MainActor.assumeIsolated { fileURL }
+        let dest = fileURL  // this runs on the session's queue, not the main thread
         do {
             try? FileManager.default.removeItem(at: dest)
             try FileManager.default.moveItem(at: location, to: dest)

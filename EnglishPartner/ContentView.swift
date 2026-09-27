@@ -92,7 +92,7 @@ struct ContentView: View {
             Text("Speaky").font(.title3.bold()).shadow(color: .black.opacity(0.5), radius: 6)
             Spacer()
             Button { showSettings = true } label: {
-                Image(systemName: "gearshape").font(.title3).frame(width: 44, height: 44)
+                Image(systemName: "gearshape").font(.title3).foregroundStyle(.white).frame(width: 44, height: 44)
             }
             .glassEffect(.regular.interactive(), in: .circle)
             .accessibilityLabel("Settings")
@@ -240,10 +240,19 @@ struct ContentView: View {
             VStack(alignment: .leading, spacing: 6) {
                 ProgressView(value: p)
                 HStack {
-                    Text("Downloading \(Int(p * 100))% of \(ModelStore.sizeText). Calls use Standard until it's done.")
-                        .font(.caption).foregroundStyle(.secondary)
+                    Text(models.waitingForWiFi
+                         ? "Waiting for Wi-Fi to download \(ModelStore.sizeText)."
+                         : "Downloading \(Int(p * 100))% of \(ModelStore.sizeText). Calls use Standard until it's done.")
+                        .font(.caption).foregroundStyle(models.waitingForWiFi ? .orange : .secondary)
                     Spacer()
                     Button("Cancel") { models.cancel() }.font(.caption)
+                }
+                if models.waitingForWiFi {
+                    Button("Use mobile data instead") {
+                        models.wifiOnly = false
+                        models.download()
+                    }
+                    .font(.caption)
                 }
             }
         case .missing, .failed:
