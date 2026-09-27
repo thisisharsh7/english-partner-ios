@@ -1,7 +1,7 @@
 # English Partner (iOS)
 
 Native iPhone port of ../english-partner (Mac/Python). Fully on-device: Apple SpeechAnalyzer (en-IN),
-Apple Foundation Models (Llama 3.2 3B via MLX as fallback), Kokoro TTS, TalkingHead avatar in a WKWebView.
+Apple Foundation Models ("Standard") or Qwen3-4B-Instruct-2507 via llama.cpp ("Smarter", optional 2.5 GB download), Kokoro TTS, TalkingHead avatar in a WKWebView.
 Target: iPhone 16, iOS 26+. Research notes: ~/Developer/research_notes/Offline AI English speaking partner/ios_app_*.md
 
 ## Build
