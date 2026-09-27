@@ -12,6 +12,7 @@ final class CallEngine {
     struct Line: Identifiable { let id = UUID(); let fromLearner: Bool; var text: String; var cut = false }
 
     var phase: Phase = .idle
+    var downloadedMB = 0  // grows while first-time models download, so the learner sees progress
     var lines: [Line] = []
     var partial = ""
     var voiceId = "af_heart"
@@ -32,15 +33,24 @@ final class CallEngine {
                 phase = .failed("Apple Intelligence isn't available. Turn it on in Settings and let its model download.")
                 return
             }
-            phase = .loading("Getting ready…")
+            let meter = Task { [weak self] in
+                let start = Self.modelBytes()
+                while !Task.isCancelled {
+                    self?.downloadedMB = Int((Self.modelBytes() - start) / 1_000_000)
+                    try? await Task.sleep(for: .seconds(1))
+                }
+            }
+            defer { meter.cancel() }
+            phase = .loading("Step 1 of 4: speech recognition model…")
             try await Transcriber.prepare()
             if vad == nil {
-                phase = .loading("Downloading voice detection (first time only)…")
+                phase = .loading("Step 2 of 4: voice detection…")
                 vad = try await VadManager()
+                phase = .loading("Step 3 of 4: end-of-sentence detection…")
                 smartTurn = try await SmartTurn.load()
             }
             if voice == nil || voice?.name != voiceId {
-                phase = .loading("Downloading Maya's voice (first time only)…")
+                phase = .loading("Step 4 of 4: Maya's voice (about 350 MB, first time only)…")
                 voice = try await Voice.load(voice: voiceId)
             }
             let name = Persona.voices.first { $0.id == voiceId }?.name ?? "Maya"
@@ -58,6 +68,22 @@ final class CallEngine {
             end()
         }
     }
+
+    /// Bytes of downloaded models on this phone (Application Support + Caches).
+    nonisolated static func modelBytes() -> Int64 {
+        let fm = FileManager.default
+        var total: Int64 = 0
+        for dir in [FileManager.SearchPathDirectory.applicationSupportDirectory, .cachesDirectory] {
+            guard let root = fm.urls(for: dir, in: .userDomainMask).first,
+                  let files = fm.enumerator(at: root, includingPropertiesForKeys: [.fileSizeKey]) else { continue }
+            for case let url as URL in files {
+                total += Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+            }
+        }
+        return total
+    }
+
+    var isLoading: Bool { if case .loading = phase { return true } else { return false } }
 
     func end() {
         listener?.cancel()

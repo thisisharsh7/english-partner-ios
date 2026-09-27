@@ -25,7 +25,9 @@ struct ContentView: View {
                 controls
             }
             .navigationTitle("English Partner")
-            .onChange(of: call.inCall) { UIApplication.shared.isIdleTimerDisabled = call.inCall }
+            // Keep the screen on during setup and calls: if the phone locks, iOS pauses the app
+            // and first-time downloads stop.
+            .onChange(of: call.inCall || call.isLoading) { _, busy in UIApplication.shared.isIdleTimerDisabled = busy }
         }
     }
 
@@ -38,7 +40,17 @@ struct ContentView: View {
         case .speaking: "Speaking"
         case .failed(let msg): msg
         }
-        return Text(text).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal)
+        return VStack(spacing: 6) {
+            if call.isLoading {
+                ProgressView()
+            }
+            Text(text).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            if call.isLoading {
+                Text("Downloaded \(call.downloadedMB) MB · keep this screen open on Wi-Fi")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .padding(.horizontal)
     }
 
     private func bubble(_ line: CallEngine.Line) -> some View {
