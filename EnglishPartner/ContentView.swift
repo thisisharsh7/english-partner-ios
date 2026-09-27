@@ -19,6 +19,19 @@ struct ContentView: View {
             ZStack(alignment: .top) {
                 Color(red: 0.06, green: 0.07, blue: 0.10).ignoresSafeArea()
                 avatar(in: geo)
+                if call.inCall && videoMode {
+                    // A soft dark fade down to the very bottom edge so captions and buttons stay
+                    // readable over any outfit. Laid out full screen, not inside the safe area,
+                    // or it stops above the home bar with a hard line.
+                    VStack(spacing: 0) {
+                        Spacer()
+                        LinearGradient(colors: [.clear, .black.opacity(0.45), .black.opacity(0.8)],
+                                       startPoint: .top, endPoint: .bottom)
+                            .frame(height: 340)
+                    }
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+                }
                 if call.inCall {
                     if videoMode { videoCall } else { chat }
                 } else {
@@ -201,13 +214,6 @@ struct ContentView: View {
 
     private var videoCall: some View {
         ZStack(alignment: .bottom) {
-            // A soft dark fade across the whole bottom edge so captions and buttons stay readable
-            // over any outfit (a yellow hoodie washed out the glass buttons).
-            LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom)
-                .frame(maxWidth: .infinity)
-                .frame(height: 280)
-                .ignoresSafeArea(edges: .bottom)
-                .allowsHitTesting(false)
             VStack(spacing: 10) {
                 callHeader
                 Spacer()
