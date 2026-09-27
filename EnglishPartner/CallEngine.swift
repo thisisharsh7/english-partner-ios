@@ -420,11 +420,10 @@ final class CallEngine {
 
     private func respond(to text: String, show: Bool, turnEnd: Date? = nil, asrSecs: Double = 0) {
         guard let brain, let voice, let audio else { return }
-        var text = text
-        // Kept talking while she was thinking (her reply was cancelled before a word): it's one turn.
+        // Kept talking while she was thinking (her reply was cancelled before a word): one bubble in
+        // the chat, but the brain only gets the new words (it already has the earlier ones).
         if show, let last = lines.last, last.fromLearner {
-            text = last.text + " " + text
-            lines[lines.count - 1].text = text
+            lines[lines.count - 1].text = last.text + " " + text
         } else if show {
             lines.append(Line(fromLearner: true, text: text))
         }
