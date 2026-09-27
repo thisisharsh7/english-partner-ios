@@ -95,7 +95,9 @@ struct ContentView: View {
             Button { showSettings = true } label: {
                 Image(systemName: "gearshape").font(.title3).foregroundStyle(.white).frame(width: 44, height: 44)
             }
-            .glassEffect(.regular.interactive(), in: .circle)
+            .buttonStyle(.plain)
+            // Dark glass without the interactive press glow, which flashed the circle white.
+            .glassEffect(.regular.tint(.black.opacity(0.35)), in: .circle)
             .accessibilityLabel("Settings")
         }
         .padding(.horizontal, 16).padding(.top, 4)
