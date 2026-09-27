@@ -21,6 +21,10 @@ final class CallEngine {
     enum BrainChoice: String { case standard, smarter }
     var brainChoice: BrainChoice = .standard
     var notice: String?  // e.g. why the smarter brain couldn't be used this time
+    var startedAt: Date?  // for the call timer
+    /// Mute: the mic keeps running (echo cancellation needs it) but nothing is listened to.
+    var muted = false { didSet { muteFlag.set(muted ? "1" : "") } }
+    private let muteFlag = LatestText()
 
     private var audio: AudioIO?
     private var voice: Voice?
@@ -88,12 +92,21 @@ final class CallEngine {
                 }
                 brain = Brain(name: name, greeting: greeting)
             }
+            // A new call is a new conversation: nothing carries over from the last one.
             lines = []
+            schedule = []
+            revealTask?.cancel()
+            revealTask = nil
+            partial = ""
+            mayaStoppedAt = .distantPast
             let audio = AudioIO()
             let (frames, sink) = AsyncStream<[Float]>.makeStream(bufferingPolicy: .unbounded)
-            audio.onMic = { sink.yield($0) }
+            let muteFlag = self.muteFlag
+            audio.onMic = { if muteFlag.get().isEmpty { sink.yield($0) } }
             try audio.start()
             self.audio = audio
+            startedAt = Date()
+            muted = false
             listener = Task.detached { [weak self] in await self?.listen(frames) }
             speakGreeting(greeting)
         } catch {
@@ -121,6 +134,14 @@ final class CallEngine {
     func end() {
         listener?.cancel()
         replyTask?.cancel()
+        replyTask = nil
+        revealTask?.cancel()  // stop revealing the last reply's words
+        revealTask = nil
+        schedule = []
+        partial = ""
+        showPartial = false
+        avatar.interrupt()
+        startedAt = nil
         audio?.stop()
         audio = nil
         if case .failed = phase {} else { phase = .idle }

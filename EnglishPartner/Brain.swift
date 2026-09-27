@@ -43,8 +43,10 @@ final class Brain {
                                                               toolDefinitions: []))] + recent))
                     do { try await self.stream(prompt, into: cont) } catch { cont.finish(throwing: error); return }
                 } catch LanguageModelSession.GenerationError.guardrailViolation {
-                    // Apple's safety filter sometimes blocks harmless chat: move on lightly.
-                    cont.yield("Haha, let's talk about something else. What's on your mind?")
+                    // Apple's safety filter sometimes blocks harmless chat. Ask again plainly
+                    // rather than changing the subject.
+                    print("guardrail blocked a reply to: \(prompt)")
+                    cont.yield("Sorry, could you say that another way?")
                 } catch {
                     cont.finish(throwing: error)
                     return
