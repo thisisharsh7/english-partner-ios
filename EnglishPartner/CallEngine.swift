@@ -9,10 +9,7 @@ import Observation
 @MainActor @Observable
 final class CallEngine {
     enum Phase: Equatable { case idle, loading(String), listening, thinking, speaking, failed(String) }
-    struct Line: Identifiable {
-        let id = UUID(); let fromLearner: Bool; var text: String; var cut = false
-        var timing: String?  // where the reply time went, shown small under Maya's bubble
-    }
+    struct Line: Identifiable { let id = UUID(); let fromLearner: Bool; var text: String }
 
     var phase: Phase = .idle
     var downloadedMB = 0  // grows while first-time models download, so the learner sees progress
@@ -27,6 +24,10 @@ final class CallEngine {
     private var brain: Brain?
     private var listener: Task<Void, Never>?
     private var replyTask: Task<Void, Never>?
+    private var revealTask: Task<Void, Never>?
+    /// Maya's words with the moment each one is heard, so the transcript shows them as she says them.
+    private var schedule: [(word: String, at: Date)] = []
+    private var cutOffNote: String?  // tells the brain what the learner actually heard before cutting in
 
     var inCall: Bool { audio != nil }
 
@@ -175,23 +176,54 @@ final class CallEngine {
         if audio.isSpeaking || replyTask != nil {
             replyTask?.cancel()
             replyTask = nil
+            revealTask?.cancel()  // the transcript stops at the word she reached
+            revealTask = nil
+            let heard = lines.last(where: { !$0.fromLearner })?.text ?? ""
+            cutOffNote = "(The learner interrupted you; they only heard: \"\(heard)…\") "
             audio.stopPlayback()
-            if let i = lines.lastIndex(where: { !$0.fromLearner }) { lines[i].cut = true }
         }
         phase = .listening
     }
 
     // MARK: - Replying
 
+    /// Spread a spoken piece's words over its audio (longer words take longer) and reveal them
+    /// in the transcript as they are heard.
+    private func scheduleWords(_ piece: String, start: Date, seconds: Double) {
+        let words = piece.split(separator: " ").map(String.init)
+        let weights = words.map { Double($0.count + 1) }
+        let total = weights.reduce(0, +)
+        var t = 0.0
+        for (w, weight) in zip(words, weights) {
+            schedule.append((w, start.addingTimeInterval(t)))
+            t += seconds * weight / total
+        }
+        if revealTask == nil {
+            lines.append(Line(fromLearner: false, text: ""))
+            let index = lines.count - 1
+            revealTask = Task { [weak self] in
+                while !Task.isCancelled, let self {
+                    let heard = self.schedule.prefix { $0.at <= Date() }.map(\.word).joined(separator: " ")
+                    if self.lines.indices.contains(index), self.lines[index].text != heard { self.lines[index].text = heard }
+                    if self.replyTask == nil && heard.count >= self.schedule.map(\.word).joined(separator: " ").count { break }
+                    try? await Task.sleep(for: .milliseconds(60))
+                }
+            }
+        }
+    }
+
     private func respond(to text: String, show: Bool, turnEnd: Date? = nil, asrSecs: Double = 0) {
         guard let brain, let voice, let audio else { return }
         if show { lines.append(Line(fromLearner: true, text: text)) }
         phase = .thinking
+        schedule = []
+        let prompt = (show ? (cutOffNote ?? "") : "") + text
+        cutOffNote = nil
         replyTask = Task { [weak self] in
-            var index: Int?
             let askedAt = Date()
+            var first = true
             do {
-                for try await piece in brain.reply(to: text) {
+                for try await piece in brain.reply(to: prompt) {
                     if Task.isCancelled { break }
                     let thinkSecs = Date().timeIntervalSince(askedAt)
                     let voiceStart = Date()
@@ -200,15 +232,12 @@ final class CallEngine {
                     if Task.isCancelled { break }
                     let startsAt = audio.play(samples)
                     guard let self else { return }
-                    if let i = index { self.lines[i].text += " " + piece } else {
-                        var line = Line(fromLearner: false, text: piece)
-                        if let turnEnd {
-                            line.timing = String(format: "replied after %.1f s · words %.1f · thinking %.1f · voice %.1f",
-                                                 startsAt.timeIntervalSince(turnEnd), asrSecs, thinkSecs, voiceSecs)
-                        }
-                        self.lines.append(line)
-                        index = self.lines.count - 1
+                    if first, let turnEnd {
+                        print(String(format: "reply after %.1fs (words %.1f, thinking %.1f, voice %.1f)",
+                                     startsAt.timeIntervalSince(turnEnd), asrSecs, thinkSecs, voiceSecs))
                     }
+                    first = false
+                    self.scheduleWords(piece, start: startsAt, seconds: Double(samples.count) / Voice.sampleRate)
                     self.phase = .speaking
                 }
             } catch {
@@ -218,6 +247,7 @@ final class CallEngine {
             while !Task.isCancelled, audio.isSpeaking { try? await Task.sleep(for: .milliseconds(100)) }
             if !Task.isCancelled, let self {
                 self.replyTask = nil
+                self.revealTask = nil
                 self.phase = .listening
             }
         }
