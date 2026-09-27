@@ -325,15 +325,17 @@ struct ContentView: View {
         .padding(.top, 8)
     }
 
-    /// The same control bar in video and chat: mute (a big mic showing the learner's level),
-    /// captions (video only), switch view, end.
+    /// The same control bar in video and chat, four slots that never move: captions (dimmed in chat,
+    /// which already shows every line), mute (a big mic showing the learner's level), the Chat/Video
+    /// switch (named for where it takes you), end.
     private var controls: some View {
-        HStack(spacing: 18) {
-            if videoMode {
-                control(captions ? "captions.bubble.fill" : "captions.bubble", "Captions", active: captions) {
-                    captions.toggle()
-                }
+        HStack(alignment: .bottom, spacing: 18) {
+            control(captions ? "captions.bubble.fill" : "captions.bubble", "Captions", active: captions && videoMode) {
+                captions.toggle()
             }
+            .disabled(!videoMode)
+            .opacity(videoMode ? 1 : 0.35)
+            .accessibilityHint(videoMode ? "" : "Chat already shows every line")
             VStack(spacing: 6) {
                 Button { call.muted.toggle() } label: {
                     ZStack {
@@ -352,9 +354,10 @@ struct ContentView: View {
                 .accessibilityLabel(call.muted ? "Unmute" : "Mute")
                 Text(call.muted ? "Unmute" : "Mute").font(.caption)
             }
-            if videoMode {  // in chat, Video sits in the top bar instead
-                control("text.bubble.fill", "Chat", active: false) { withAnimation { videoMode = false } }
+            control(videoMode ? "text.bubble.fill" : "video.fill", videoMode ? "Chat" : "Video", active: false) {
+                withAnimation { videoMode.toggle() }
             }
+            .accessibilityLabel(videoMode ? "Show chat" : "Show video")
             VStack(spacing: 6) {
                 Button { call.end() } label: {
                     Image(systemName: "phone.down.fill").font(.title3).frame(width: 54, height: 54)
@@ -405,8 +408,7 @@ struct ContentView: View {
     }
 
     private var chat: some View {
-        ChatView(call: call, name: name, status: statusString,
-                 switchToVideo: { withAnimation { videoMode = true } }) { controls }
+        ChatView(call: call, name: name, header: { callHeader }) { controls }
     }
 
     private var statusString: String {

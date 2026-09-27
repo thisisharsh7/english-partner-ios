@@ -1,14 +1,15 @@
 import SwiftUI
 
-/// The chat side of a call (research notes: chat_screen_design.md). Glass only on the floating
-/// header; bubbles grouped by speaker with the tutor's photo beside her last bubble; a "..." bubble
+/// The chat side of a call (research notes: chat_screen_design.md). The header and control bar are
+/// the video call's own, passed in, so both views look the same and the Video/Chat switch never moves
+/// (research: controls layout option 1). Bubbles grouped by speaker with the tutor's photo beside her
+/// last bubble; a "..." bubble
 /// while she thinks; the learner's live words in a faded bubble. It follows the
 /// newest words unless the learner has scrolled up to read.
-struct ChatView<Controls: View>: View {
+struct ChatView<Header: View, Controls: View>: View {
     @Bindable var call: CallEngine
     let name: String
-    let status: String
-    let switchToVideo: () -> Void
+    @ViewBuilder let header: () -> Header
     @ViewBuilder let controls: () -> Controls
 
     @State private var position = ScrollPosition(edge: .bottom)
@@ -64,7 +65,7 @@ struct ChatView<Controls: View>: View {
         .onChange(of: version) {
             if following { withAnimation(.easeOut(duration: 0.2)) { position.scrollTo(edge: .bottom) } }
         }
-        .safeAreaInset(edge: .top) { header }
+        .safeAreaInset(edge: .top) { header() }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 8) {
                 // Always laid out, only faded in: showing it must not change the inset (that moved the
@@ -90,49 +91,6 @@ struct ChatView<Controls: View>: View {
     private var version: Int {
         call.lines.count * 10_000 + (call.lines.last?.text.count ?? 0) * 10 + call.partial.count
             + (call.phase == .thinking ? 1 : 0)
-    }
-
-    /// Name capsule and the Video button side by side. The button is its own glass circle, not
-    /// nested inside the capsule's glass (nested glass swallowed its taps).
-    private var header: some View {
-        HStack(spacing: 8) {
-            HStack(spacing: 10) {
-                Portrait(voice: call.voiceId, size: 38, ring: ringColor)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(name).font(.headline).fontDesign(.rounded)
-                    HStack(spacing: 4) {
-                        Text(status)
-                        if let startedAt = call.startedAt {
-                            Text("·")
-                            Text(startedAt, style: .timer).monospacedDigit()
-                        }
-                    }
-                    .font(.caption).foregroundStyle(.secondary)
-                }
-                Spacer()
-            }
-            .padding(.horizontal, 12).padding(.vertical, 8)
-            .glassEffect(.regular, in: .capsule)
-            Button(action: switchToVideo) {
-                Image(systemName: "video.fill").font(.title3).foregroundStyle(.white)
-                    .frame(width: 54, height: 54)
-                    .contentShape(.circle)
-            }
-            .buttonStyle(PressStyle())
-            .glassEffect(.regular.tint(.black.opacity(0.35)), in: .circle)
-            .accessibilityLabel("Switch to video")
-        }
-        .padding(.horizontal, 10)
-    }
-
-
-    private var ringColor: Color? {
-        if call.muted { return .red }
-        switch call.phase {
-        case .listening: return .green
-        case .speaking: return .accentColor
-        default: return nil
-        }
     }
 
     private var emptyState: some View {
