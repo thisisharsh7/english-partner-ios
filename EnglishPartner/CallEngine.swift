@@ -260,6 +260,7 @@ final class CallEngine {
                     let ownEcho = Self.isEcho(words, mayaWords: mayaWords)
                     let realWord = words.contains { !Self.stopwords.contains($0) }
                     if (words.count >= 2 || realWord || loudChunks >= 2) && !ownEcho {
+                        print("barge-in: stop (heard \"\(words.joined(separator: " "))\", loud chunks \(loudChunks))")
                         candidateSince = nil
                         inTurn = true
                         silentChunks = quietChunks
@@ -271,6 +272,7 @@ final class CallEngine {
                         silentChunks = quietChunks
                         await MainActor.run { self.learnerStarted() }
                     } else if quietChunks >= 4 || Date().timeIntervalSince(candidateSince!) > 3 {
+                        print("barge-in: ignored (heard \"\(words.joined(separator: " "))\", echo \(ownEcho))")
                         candidateSince = nil  // her own echo, a cough, or noise: carry on
                         await transcriber.cancel()
                         await transcriber.prewarm()
@@ -429,6 +431,7 @@ final class CallEngine {
         phase = .thinking
         schedule = []
         let prompt = text
+        print("learner: \(text)")
         showPartial = false
         replyTask = Task { [weak self] in
             let askedAt = Date()
@@ -437,6 +440,7 @@ final class CallEngine {
                 for try await piece in brain.reply(to: prompt) {
                     if Task.isCancelled { break }
                     guard piece.contains(where: \.isLetter) else { continue }  // nothing to say aloud
+                    print("maya: \(piece)")
                     let thinkSecs = Date().timeIntervalSince(askedAt)
                     let voiceStart = Date()
                     // One piece the voice can't say shouldn't throw away the whole reply.
