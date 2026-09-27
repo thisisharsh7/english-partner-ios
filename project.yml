@@ -20,6 +20,8 @@ targets:
     sources: [EnglishPartner]
     dependencies:
       - package: FluidAudio
+      - framework: vendor/llama.xcframework  # scripts/fetch_vendor.sh downloads this pinned build
+        embed: true
     entitlements:
       path: EnglishPartner/EnglishPartner.entitlements
       properties:

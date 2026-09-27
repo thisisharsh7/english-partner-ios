@@ -1,5 +1,6 @@
 import FluidAudio
 import Foundation
+import os
 import FoundationModels
 import Observation
 
@@ -16,12 +17,16 @@ final class CallEngine {
     var lines: [Line] = []
     var partial = ""
     var voiceId = "af_heart"
+    enum BrainChoice: String { case standard, smarter }
+    var brainChoice: BrainChoice = .standard
+    var notice: String?  // e.g. why the smarter brain couldn't be used this time
 
     private var audio: AudioIO?
     private var voice: Voice?
     private var vad: VadManager?
     private var smartTurn: SmartTurn?
-    private var brain: Brain?
+    private var brain: SpeakingBrain?
+    private var llamaBrain: LlamaBrain?  // kept loaded between calls (loading takes a few seconds)
     private var listener: Task<Void, Never>?
     private var replyTask: Task<Void, Never>?
     private var revealTask: Task<Void, Never>?
@@ -32,8 +37,10 @@ final class CallEngine {
 
     func start() async {
         do {
-            guard case .available = SystemLanguageModel.default.availability else {
-                phase = .failed("Apple Intelligence isn't available. Turn it on in Settings and let its model download.")
+            notice = nil
+            let useSmarter = brainChoice == .smarter && ModelStore.shared.state == .ready
+            if !useSmarter, case .unavailable = SystemLanguageModel.default.availability {
+                phase = .failed("Apple Intelligence isn't available. Turn it on in Settings, or download the Smarter brain.")
                 return
             }
             let meter = Task { [weak self] in
@@ -58,7 +65,28 @@ final class CallEngine {
             }
             let name = Persona.voices.first { $0.id == voiceId }?.name ?? "Maya"
             let greeting = Persona.greeting(name: name)
-            brain = Brain(name: name, greeting: greeting)
+            brain = nil
+            if useSmarter {
+                // A 4B model needs ~3 GB; check there's room (with Kokoro and speech running).
+                if os_proc_available_memory() > 3_200_000_000 || llamaBrain != nil {
+                    phase = .loading("Loading the Smarter brain…")
+                    let path = ModelStore.shared.fileURL.path
+                    llamaBrain = nil
+                    llamaBrain = try await Task.detached { try LlamaBrain(modelPath: path, name: name, greeting: greeting) }.value
+                    brain = llamaBrain
+                } else {
+                    notice = "Not enough free memory for the Smarter brain right now, so this call uses Standard. Close other apps and try again."
+                }
+            } else {
+                llamaBrain = nil  // free its memory
+            }
+            if brain == nil {
+                guard case .available = SystemLanguageModel.default.availability else {
+                    phase = .failed("Apple Intelligence isn't available. Turn it on in Settings and let its model download.")
+                    return
+                }
+                brain = Brain(name: name, greeting: greeting)
+            }
             lines = []
             let audio = AudioIO()
             let (frames, sink) = AsyncStream<[Float]>.makeStream(bufferingPolicy: .unbounded)

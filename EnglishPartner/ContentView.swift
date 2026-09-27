@@ -61,6 +61,46 @@ struct ContentView: View {
             .opacity(line.text.isEmpty ? 0 : 1)
     }
 
+    @State private var models = ModelStore.shared
+
+    /// Standard = Apple's built-in model (no download). Smarter = Qwen3 4B (one-time download).
+    private var brainPicker: some View {
+        VStack(spacing: 6) {
+            Picker("Brain", selection: $call.brainChoice) {
+                Text("Standard").tag(CallEngine.BrainChoice.standard)
+                Text("Smarter").tag(CallEngine.BrainChoice.smarter)
+            }
+            .pickerStyle(.segmented)
+            .frame(maxWidth: 280)
+            if call.brainChoice == .smarter {
+                switch models.state {
+                case .ready:
+                    HStack {
+                        Text("Smarter brain ready").font(.caption).foregroundStyle(.secondary)
+                        Button("Delete", role: .destructive) { models.delete() }.font(.caption)
+                    }
+                case .downloading(let p):
+                    VStack(spacing: 4) {
+                        ProgressView(value: p).frame(maxWidth: 240)
+                        HStack {
+                            Text("Downloading \(Int(p * 100))% of \(ModelStore.sizeText)").font(.caption).foregroundStyle(.secondary)
+                            Button("Cancel") { models.cancel() }.font(.caption)
+                        }
+                    }
+                case .missing, .failed:
+                    VStack(spacing: 4) {
+                        if case .failed(let msg) = models.state {
+                            Text(msg).font(.caption).foregroundStyle(.orange).multilineTextAlignment(.center)
+                        }
+                        Button("Download Smarter brain (\(ModelStore.sizeText))") { models.download() }.font(.callout)
+                        Toggle("Wi-Fi only", isOn: $models.wifiOnly).font(.caption).frame(maxWidth: 200)
+                        Text("Until it's downloaded, calls use Standard.").font(.caption2).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+    }
+
     private var controls: some View {
         VStack(spacing: 12) {
             if !call.inCall {
@@ -68,6 +108,10 @@ struct ContentView: View {
                     ForEach(Persona.voices, id: \.id) { Text($0.label).tag($0.id) }
                 }
                 .pickerStyle(.menu)
+                brainPicker
+            }
+            if let notice = call.notice {
+                Text(notice).font(.caption).foregroundStyle(.orange).multilineTextAlignment(.center).padding(.horizontal)
             }
             Button(call.inCall ? "End call" : "Start call") {
                 if call.inCall { call.end() } else { Task { await call.start() } }

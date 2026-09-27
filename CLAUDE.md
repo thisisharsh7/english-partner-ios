@@ -6,7 +6,7 @@ Target: iPhone 16, iOS 26+. Research notes: ~/Developer/research_notes/Offline A
 
 ## Build
 
-- First checkout: `scripts/fetch_vendor.sh` (FluidAudio as an archive, plus its prebuilt NemoTextProcessing; Xcode's own git clone stalls on slow connections).
+- First checkout: `scripts/fetch_vendor.sh` (FluidAudio as an archive plus its prebuilt NemoTextProcessing, and llama.cpp's llama.xcframework; Xcode's own git clone stalls on slow connections).
 
 - Regenerate the Xcode project after editing project.yml or adding files: `tools/xcodegen/bin/xcodegen generate`
   (XcodeGen is downloaded into tools/, not installed via brew).
@@ -20,3 +20,4 @@ Target: iPhone 16, iOS 26+. Research notes: ~/Developer/research_notes/Offline A
 - FluidAudio's VAD runs in 256 ms chunks (4096 samples at 16 kHz); keep the RNN state with processStreamingChunk.
 - Apple's Foundation Model writes script-style stage directions ("(You laugh and say, ...)", "*smiles*"); every reply must go through Brain.spokenOnly before it's spoken or shown, and prompts shouldn't contain bracketed notes.
 - Apple's model follows a seeded Transcript (instructions + example turns + greeting as her reply) much better than a long rule list or a fake bracketed user message; keep instructions under ~120 words with no quoted phrases.
+- LlamaBrain can be tested on the Mac with the macOS slice of vendor/llama.xcframework and a small ChatML GGUF (e.g. Qwen2.5-0.5B-Instruct): compile LlamaBrain.swift + Persona.swift + Brain.swift with swiftc -F <slice> -framework llama.

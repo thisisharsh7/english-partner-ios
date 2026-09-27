@@ -19,3 +19,10 @@ fi
 for f in vendor/FluidAudio/Package.swift "vendor/FluidAudio/Package@swift-6.2.swift"; do
   perl -0pi -e 's/\.binaryTarget\(\s*name: "NemoTextProcessing",\s*url:\s*"[^"]+",\s*checksum: "[^"]+"\s*\)/.binaryTarget(name: "NemoTextProcessing", path: "Frameworks\/NemoTextProcessing.xcframework")/' "$f"
 done
+
+# llama.cpp prebuilt iOS framework, for the optional Smarter brain.
+LLAMA=b11205
+if [ ! -d vendor/llama.xcframework ]; then
+  curl -L --retry 5 -s -o /tmp/llama-xcf.zip "https://github.com/ggml-org/llama.cpp/releases/download/$LLAMA/llama-$LLAMA-xcframework.zip"
+  unzip -q -o /tmp/llama-xcf.zip -d /tmp/llama-xcf && mv /tmp/llama-xcf/build-apple/llama.xcframework vendor/
+fi

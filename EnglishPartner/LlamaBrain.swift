@@ -1,0 +1,160 @@
+import Foundation
+import llama
+
+/// A brain that can answer. Implemented by `Brain` (Apple's on-device model) and `LlamaBrain`.
+protocol SpeakingBrain: AnyObject {
+    func reply(to text: String) -> AsyncThrowingStream<String, Error>
+}
+
+extension Brain: SpeakingBrain {}
+
+/// The "Smarter" brain: Qwen3-4B-Instruct-2507 (4-bit GGUF) on the iPhone GPU via llama.cpp.
+/// Stronger than Apple's model at staying in role and handling teasing (research notes:
+/// ios_model_options.md). Like `Brain`, it starts from a seeded history (instructions, example
+/// turns, greeting) and keeps the KV cache between turns, so each reply only processes the new
+/// words. All llama.cpp calls run on one serial queue.
+final class LlamaBrain: SpeakingBrain, @unchecked Sendable {
+    enum Failure: Error { case load, decode }
+
+    private let model: OpaquePointer
+    private let ctx: OpaquePointer
+    private let vocab: OpaquePointer
+    private let sampler: UnsafeMutablePointer<llama_sampler>
+    private let queue = DispatchQueue(label: "llama")
+    private let prefix: String  // instructions + example turns + greeting, in ChatML
+    private var turns: [String] = []  // recent turns in ChatML, to rebuild when the context fills
+    private let contextSize: Int32 = 4096
+
+    init(modelPath: String, name: String, greeting: String) throws {
+        llama_backend_init()
+        var mparams = llama_model_default_params()
+        mparams.n_gpu_layers = 99
+        guard let m = llama_model_load_from_file(modelPath, mparams) else { throw Failure.load }
+        model = m
+        var cparams = llama_context_default_params()
+        cparams.n_ctx = UInt32(contextSize)
+        cparams.n_batch = 512
+        guard let c = llama_init_from_model(m, cparams) else { llama_model_free(m); throw Failure.load }
+        ctx = c
+        vocab = llama_model_get_vocab(m)
+
+        // Mild repetition penalty, then the usual top-k / top-p / temperature.
+        sampler = llama_sampler_chain_init(llama_sampler_chain_default_params())
+        llama_sampler_chain_add(sampler, llama_sampler_init_penalties(llama_vocab_n_tokens(vocab), 64, 1.1, 0, 0))
+        llama_sampler_chain_add(sampler, llama_sampler_init_top_k(40))
+        llama_sampler_chain_add(sampler, llama_sampler_init_top_p(0.9, 1))
+        llama_sampler_chain_add(sampler, llama_sampler_init_temp(0.7))
+        llama_sampler_chain_add(sampler, llama_sampler_init_dist(UInt32.random(in: 0...UInt32.max)))
+
+        var text = Self.chatml("system", Persona.instructions(name: name))
+        for (learner, reply) in Persona.examples.shuffled().prefix(4) {
+            text += Self.chatml("user", learner) + Self.chatml("assistant", reply.replacingOccurrences(of: "{name}", with: name))
+        }
+        text += Self.chatml("user", "Hello!") + Self.chatml("assistant", greeting)
+        prefix = text
+        try queue.sync { try decode(tokenize(prefix)) }
+    }
+
+    deinit {
+        llama_sampler_free(sampler)
+        llama_free(ctx)
+        llama_model_free(model)
+    }
+
+    private static func chatml(_ role: String, _ text: String) -> String {
+        "<|im_start|>\(role)\n\(text)<|im_end|>\n"
+    }
+
+    func reply(to text: String) -> AsyncThrowingStream<String, Error> {
+        let userTurn = Self.chatml("user", Brain.withContext(Brain.cleanSpeech(text)))
+        return AsyncThrowingStream { cont in
+            let cancelled = CancelFlag()
+            cont.onTermination = { _ in cancelled.set() }
+            queue.async {
+                do {
+                    try self.generate(userTurn: userTurn, cancelled: cancelled, into: cont)
+                    cont.finish()
+                } catch {
+                    cont.finish(throwing: error)
+                }
+            }
+        }
+    }
+
+    private func generate(userTurn: String, cancelled: CancelFlag,
+                          into cont: AsyncThrowingStream<String, Error>.Continuation) throws {
+        if position() > Int(contextSize) - 600 { try rebuild() }
+        try decode(tokenize(userTurn + "<|im_start|>assistant\n"))
+        var bytes: [UInt8] = []
+        var full = ""
+        var said = ""
+        var first = true
+        for _ in 0..<90 {
+            if cancelled.isSet { break }
+            let token = llama_sampler_sample(sampler, ctx, -1)
+            if llama_vocab_is_eog(vocab, token) { break }
+            try decode([token])
+            bytes += piece(token)
+            guard let raw = String(bytes: bytes, encoding: .utf8) else { continue }  // wait for a whole character
+            full = Brain.spokenOnly(raw)
+            if let looped = Brain.firstRepeat(in: full) { full = looped; break }
+            while let cut = Brain.cut(String(full.dropFirst(said.count)), first: first) {
+                let chunk = String(full.dropFirst(said.count).prefix(cut))
+                said += chunk
+                first = false
+                let clean = chunk.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !clean.isEmpty { cont.yield(clean) }
+            }
+        }
+        if !cancelled.isSet {
+            if let end = full.lastIndex(where: { ".!?".contains($0) }), full.distance(from: end, to: full.endIndex) > 1,
+               full.distance(from: full.startIndex, to: end) >= said.count {
+                full = String(full[...end])  // cut off by the length cap: end at a full sentence
+            }
+            let rest = String(full.dropFirst(said.count)).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !rest.isEmpty { cont.yield(rest) }
+        }
+        try decode(tokenize("<|im_end|>\n"))  // close Maya's turn in the cache
+        turns = Array((turns + [userTurn, Self.chatml("assistant", full)]).suffix(8))
+    }
+
+    /// The context is nearly full: start again from the seeded history plus the latest turns.
+    private func rebuild() throws {
+        llama_memory_clear(llama_get_memory(ctx), true)
+        try decode(tokenize(prefix + turns.joined()))
+    }
+
+    private func position() -> Int { Int(llama_memory_seq_pos_max(llama_get_memory(ctx), 0)) + 1 }
+
+    private func tokenize(_ text: String) -> [llama_token] {
+        let capacity = Int32(text.utf8.count) + 16
+        var tokens = [llama_token](repeating: 0, count: Int(capacity))
+        let n = llama_tokenize(vocab, text, Int32(text.utf8.count), &tokens, capacity, false, true)
+        return Array(tokens.prefix(Int(max(n, 0))))
+    }
+
+    private func decode(_ tokens: [llama_token]) throws {
+        var start = 0
+        while start < tokens.count {
+            var chunk = Array(tokens[start..<min(start + 512, tokens.count)])
+            let status = chunk.withUnsafeMutableBufferPointer { buf in
+                llama_decode(ctx, llama_batch_get_one(buf.baseAddress, Int32(buf.count)))
+            }
+            if status != 0 { throw Failure.decode }
+            start += chunk.count
+        }
+    }
+
+    private func piece(_ token: llama_token) -> [UInt8] {
+        var buf = [CChar](repeating: 0, count: 64)
+        let n = llama_token_to_piece(vocab, token, &buf, 64, 0, false)
+        return buf.prefix(Int(max(n, 0))).map { UInt8(bitPattern: $0) }
+    }
+}
+
+private final class CancelFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = false
+    func set() { lock.withLock { value = true } }
+    var isSet: Bool { lock.withLock { value } }
+}
