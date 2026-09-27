@@ -47,6 +47,7 @@ struct ContentView: View {
             // Half height leaves the character visible, so a new background shows live.
             settingsSheet
                 .presentationDetents([.medium])
+                .presentationDragIndicator(.visible)  // the grab bar says "swipe down to close"
                 .presentationBackgroundInteraction(.enabled(upThrough: .medium))
         }
         // Keep the screen on during setup and calls: if the phone locks, iOS pauses the app.
