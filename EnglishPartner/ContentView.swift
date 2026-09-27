@@ -352,8 +352,8 @@ struct ContentView: View {
                 .accessibilityLabel(call.muted ? "Unmute" : "Mute")
                 Text(call.muted ? "Unmute" : "Mute").font(.caption)
             }
-            control(videoMode ? "text.bubble.fill" : "video.fill", videoMode ? "Chat" : "Video", active: false) {
-                withAnimation { videoMode.toggle() }
+            if videoMode {  // in chat, Video sits in the top bar instead
+                control("text.bubble.fill", "Chat", active: false) { withAnimation { videoMode = false } }
             }
             VStack(spacing: 6) {
                 Button { call.end() } label: {
@@ -405,7 +405,8 @@ struct ContentView: View {
     }
 
     private var chat: some View {
-        ChatView(call: call, name: name, status: statusString) { controls }
+        ChatView(call: call, name: name, status: statusString,
+                 switchToVideo: { withAnimation { videoMode = true } }) { controls }
     }
 
     private var statusString: String {

@@ -8,6 +8,7 @@ struct ChatView<Controls: View>: View {
     @Bindable var call: CallEngine
     let name: String
     let status: String
+    let switchToVideo: () -> Void
     @ViewBuilder let controls: () -> Controls
 
     @State private var position = ScrollPosition(edge: .bottom)
@@ -106,6 +107,12 @@ struct ChatView<Controls: View>: View {
                 .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
+            Button(action: switchToVideo) {
+                Image(systemName: "video.fill").font(.body).foregroundStyle(.white).frame(width: 44, height: 44)
+            }
+            .buttonStyle(PressStyle())
+            .glassEffect(.regular.tint(.black.opacity(0.35)), in: .circle)
+            .accessibilityLabel("Switch to video")
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
         .glassEffect(.regular, in: .capsule)
