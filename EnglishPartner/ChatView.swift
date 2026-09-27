@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The chat side of a call (research notes: chat_screen_design.md). Glass only on the floating
 /// header; bubbles grouped by speaker with the tutor's photo beside her last bubble; a "..." bubble
-/// while she thinks; the learner's live words in a faded bubble with a level meter. It follows the
+/// while she thinks; the learner's live words in a faded bubble. It follows the
 /// newest words unless the learner has scrolled up to read.
 struct ChatView<Controls: View>: View {
     @Bindable var call: CallEngine
@@ -37,7 +37,7 @@ struct ChatView<Controls: View>: View {
                     .padding(.top, 14)
                 }
                 if !call.partial.isEmpty {
-                    LiveBubble(text: call.partial, level: call.micLevel).padding(.top, 14)
+                    LiveBubble(text: call.partial).padding(.top, 14)
                 }
             }
             .padding(.horizontal, 12)
@@ -169,17 +169,15 @@ private struct MessageRow: View {
 }
 
 /// The learner's words as they speak: a faded bubble with a small level meter.
+/// The learner's words as they're recognised (faded until the turn ends). The mic level shows only
+/// on the Mute button, not here.
 private struct LiveBubble: View {
     let text: String
-    let level: Double
 
     var body: some View {
         HStack {
             Spacer(minLength: 48)
-            HStack(alignment: .center, spacing: 8) {
-                LevelBars(level: level)
-                Text(text)
-            }
+            Text(text)
             .padding(.horizontal, 14).padding(.vertical, 9)
             .background(MessageRow.bubbleCoral.opacity(0.55), in: .rect(cornerRadius: 18))
             .frame(maxWidth: 300, alignment: .trailing)
