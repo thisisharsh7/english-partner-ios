@@ -25,6 +25,8 @@ let lastNod = 0;
 let ready = null;
 let loaded = false;  // face commands wait until a character is on screen
 let streaming = false;
+let hidden = false;  // chat mode: the face is paused, so mouth shapes are skipped, not queued
+let pieces = [];     // spoken pieces still playing or coming up, to resync when the face shows again
 
 async function init() {
   head = new TalkingHead(document.getElementById("avatar"), {
@@ -64,15 +66,15 @@ window.avatar = {
   character: (voice) => character(voice).catch((e) => post("error", String(e))),
   // Mouth shapes of one spoken piece (from Kokoro's own timing); `atMs` is when its sound is heard.
   say(visemes, vtimes, vdurations, atMs) {
-    timers.push(setTimeout(() => {
-      if (!loaded) return;
-      head.streamInterrupt();
-      head.streamAudio({ visemes, vtimes, vdurations });
-    }, Math.max(0, atMs - Date.now())));
+    const end = atMs + Math.max(0, ...vtimes.map((t, i) => t + vdurations[i]));
+    const p = { visemes, vtimes, vdurations, atMs, end };
+    pieces = pieces.filter((q) => q.end > Date.now()).concat(p);
+    schedule(p);
   },
   interrupt() {
     timers.forEach(clearTimeout);
     timers = [];
+    pieces = [];
     if (loaded) head.streamInterrupt();
   },
   state(s) {
@@ -83,7 +85,16 @@ window.avatar = {
   },
   visible(on) {
     if (!head) return;
-    if (on) head.start(); else head.stop();
+    hidden = !on;
+    if (!on) { head.stop(); return; }
+    head.start();
+    // Back from chat: drop what was skipped and pick up the current piece at the spot being
+    // heard now, so the lips match the voice (nothing moves if she has already finished).
+    timers.forEach(clearTimeout);
+    timers = [];
+    if (loaded) head.streamInterrupt();
+    pieces = pieces.filter((q) => q.end > Date.now());
+    pieces.forEach(schedule);
   },
   nod() {
     const now = Date.now();
@@ -92,6 +103,28 @@ window.avatar = {
     head.playGesture("yes", 0.7);
   },
 };
+
+function schedule(p) {
+  timers.push(setTimeout(() => play(p), Math.max(0, p.atMs - Date.now())));
+}
+
+// Plays a piece from wherever its sound is now (trims the part already heard).
+function play(p) {
+  if (!loaded || hidden) return;
+  const off = Date.now() - p.atMs;
+  const visemes = [], vtimes = [], vdurations = [];
+  p.visemes.forEach((v, i) => {
+    const t = p.vtimes[i], d = p.vdurations[i];
+    if (t + d <= off) return;
+    const start = Math.max(0, t - Math.max(0, off));
+    visemes.push(v);
+    vtimes.push(start);
+    vdurations.push(t + d - Math.max(0, off) - start);
+  });
+  if (!visemes.length) return;
+  head.streamInterrupt();
+  head.streamAudio({ visemes, vtimes, vdurations });
+}
 
 function post(type, detail) {
   window.webkit?.messageHandlers?.avatar?.postMessage({ type, detail });
