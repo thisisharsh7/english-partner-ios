@@ -53,6 +53,7 @@ struct AvatarView: UIViewRepresentable {
         web.isOpaque = false
         web.backgroundColor = .clear
         web.scrollView.isScrollEnabled = false
+        web.scrollView.contentInsetAdjustmentBehavior = .never  // else the page stops above the home bar
         avatar.webView = web
         web.load(URLRequest(url: URL(string: "app://local/index.html")!))
         return web

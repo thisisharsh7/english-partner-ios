@@ -35,10 +35,10 @@ targets:
     info:
       path: EnglishPartner/Info.plist
       properties:
-        CFBundleDisplayName: English Partner
+        CFBundleDisplayName: Speaky
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        NSMicrophoneUsageDescription: English Partner listens to you so you can practise speaking.
+        NSMicrophoneUsageDescription: Speaky listens to you so you can practise speaking.
         NSSpeechRecognitionUsageDescription: Your speech is turned into text on this iPhone, never sent anywhere.
     settings:
       base:

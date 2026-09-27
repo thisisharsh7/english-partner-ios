@@ -28,4 +28,4 @@ if [ ! -d vendor/llama.xcframework ]; then
 fi
 
 # Avatar page assets (three.js, TalkingHead, avatars) bundled into the app.
-[ -f EnglishPartner/Web/vendor/talkinghead/modules/retargeter.mjs ] || python3 scripts/fetch_web_assets.py
+[ -f EnglishPartner/Web/vendor/talkinghead/avatars/male-avatar4.glb ] || python3 scripts/fetch_web_assets.py

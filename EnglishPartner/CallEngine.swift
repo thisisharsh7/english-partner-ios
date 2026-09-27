@@ -26,6 +26,7 @@ final class CallEngine {
     var muted = false { didSet { muteFlag.set(muted ? "1" : "") } }
     private let muteFlag = LatestText()
     var micLevel: Double = 0  // 0-1, for the level meter while the learner talks
+    var voiceActive = false  // the mic hears a voice right now (from loudness, not the recognizer, so no lag)
     private var lastLevelUpdate = Date.distantPast
 
     private var audio: AudioIO?
@@ -123,10 +124,17 @@ final class CallEngine {
     }
 
     /// Smoothed mic level for the meter, updated at most ~15 times a second.
+    private var lastLoud = Date.distantPast
     private func updateLevel(_ rms: Double) {
         guard Date().timeIntervalSince(lastLevelUpdate) > 0.066 else { return }
         lastLevelUpdate = Date()
         micLevel = micLevel * 0.5 + min(1, rms * 12) * 0.5
+        if rms * 12 > 0.15 {
+            lastLoud = Date()
+            voiceActive = true
+        } else if Date().timeIntervalSince(lastLoud) > 0.4 {
+            voiceActive = false
+        }
     }
 
     /// Bytes of downloaded models on this phone (Application Support + Caches).

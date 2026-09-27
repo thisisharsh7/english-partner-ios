@@ -38,8 +38,7 @@ struct ContentView: View {
     /// The one avatar, full screen on the start screen and in a video call.
     private func avatar(in geo: GeometryProxy) -> some View {
         AvatarView(avatar: call.avatar)
-            .frame(width: geo.size.width, height: geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom)
-            .padding(.top, -geo.safeAreaInsets.top)
+            .ignoresSafeArea()
             .opacity(avatarShown ? 1 : 0)
     }
 
@@ -47,7 +46,7 @@ struct ContentView: View {
 
     private func setup(in geo: GeometryProxy) -> some View {
         VStack(spacing: 0) {
-            Text("English Partner").font(.title2.bold()).padding(.top, 12)
+            Text("Speaky").font(.title2.bold()).padding(.top, 12)
                 .shadow(color: .black.opacity(0.5), radius: 6)
             Spacer()
             VStack(spacing: 16) {
@@ -252,7 +251,7 @@ struct ContentView: View {
             VStack(spacing: 6) {
                 Button { call.muted.toggle() } label: {
                     ZStack {
-                        if !call.muted && !call.partial.isEmpty {
+                        if !call.muted && call.voiceActive {
                             LevelBars(level: call.micLevel).foregroundStyle(.white)
                         } else {
                             Image(systemName: call.muted ? "mic.slash.fill" : "mic.fill").font(.title2)

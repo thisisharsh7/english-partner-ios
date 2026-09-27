@@ -15,8 +15,11 @@ THREE = "https://cdn.jsdelivr.net/npm/three@0.180.0/"
 TH_SHA = "b3e277b3b46f88e557bf28a2c5612a5b04e075c3"
 TH = f"https://cdn.jsdelivr.net/gh/met4citizen/TalkingHead@{TH_SHA}/"
 ENTRIES = [TH + "modules/talkinghead.mjs", TH + "modules/lipsync-en.mjs", TH + "modules/playback-worklet.js"]
-AVATARS = [TH + "avatars/brunette.glb", TH + "avatars/vroid.glb",
-           "https://cdn.jsdelivr.net/gh/met4citizen/HeadAudio@main/avatars/david.glb"]
+# More Ready Player Me avatars in the same style (with ARKit + Oculus viseme morphs), from DialogLab.
+# Like brunette.glb: free for non-commercial use only (CC BY-NC 4.0).
+DIALOGLAB = "https://raw.githubusercontent.com/ecruhue/DialogLab/78194340a1b8806d80bcfe638497a9c95b79c996/client/public/assets/"
+AVATARS = [TH + "avatars/brunette.glb", TH + "avatars/vroid.glb", DIALOGLAB + "female-avatar3.glb",
+           DIALOGLAB + "male-avatar6.glb", DIALOGLAB + "male-avatar4.glb"]
 IMPORT = re.compile(r"""(?:import|export)[^'"]*?from\s*['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)""")
 
 
