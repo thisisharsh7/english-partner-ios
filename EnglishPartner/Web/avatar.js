@@ -17,6 +17,8 @@ let shown = null;
 let timers = [];
 let lastNod = 0;
 let ready = null;
+let loaded = false;  // face commands wait until a character is on screen
+let streaming = false;
 
 async function init() {
   head = new TalkingHead(document.getElementById("avatar"), {
@@ -27,8 +29,6 @@ async function init() {
     modelFPS: 20,
     avatarMood: "happy",
   });
-  // No audio here: lips follow word timings Swift sends (lipsyncType "words").
-  await head.streamStart({ gain: 0, lipsyncType: "words", lipsyncLang: "en", waitForAudioChunks: false });
 }
 
 async function character(voice) {
@@ -44,6 +44,13 @@ async function character(voice) {
     lipsyncLang: "en",
     ...(a.baseline ? { baseline: a.baseline } : {}),
   });
+  if (!streaming) {
+    // Only after a character is loaded (TalkingHead needs its face). No audio here: lips follow
+    // the word timings Swift sends (lipsyncType "words").
+    await head.streamStart({ gain: 0, lipsyncType: "words", lipsyncLang: "en", waitForAudioChunks: false });
+    streaming = true;
+  }
+  loaded = true;
   document.getElementById("loading").hidden = true;
 }
 
@@ -52,7 +59,7 @@ window.avatar = {
   // Words of one spoken piece, starting `delayMs` from now, with times relative to that start.
   say(words, wtimes, wdurations, delayMs) {
     timers.push(setTimeout(() => {
-      if (!head) return;
+      if (!loaded) return;
       head.streamInterrupt();
       head.streamAudio({ words, wtimes, wdurations });
     }, Math.max(0, delayMs)));
@@ -60,17 +67,17 @@ window.avatar = {
   interrupt() {
     timers.forEach(clearTimeout);
     timers = [];
-    if (head) head.streamInterrupt();
+    if (loaded) head.streamInterrupt();
   },
   state(s) {
-    if (!head) return;
+    if (!loaded) return;
     if (FPS[s]) head.animFrameDur = 1000 / FPS[s];
     if (s === "listening") head.makeEyeContact(4000);
     if (s === "thinking") head.lookAhead(900);
   },
   nod() {
     const now = Date.now();
-    if (!head || now - lastNod < 3000) return;
+    if (!loaded || now - lastNod < 3000) return;
     lastNod = now;
     head.playGesture("yes", 0.7);
   },
