@@ -54,10 +54,15 @@ struct ContentView: View {
     }
 
     private func bubble(_ line: CallEngine.Line) -> some View {
-        Text(line.text + (line.cut ? " (you cut in)" : ""))
-            .padding(10)
-            .background(line.fromLearner ? Color.green.opacity(0.2) : Color.blue.opacity(0.2), in: .rect(cornerRadius: 12))
-            .frame(maxWidth: .infinity, alignment: line.fromLearner ? .trailing : .leading)
+        VStack(alignment: line.fromLearner ? .trailing : .leading, spacing: 2) {
+            Text(line.text + (line.cut ? " (you cut in)" : ""))
+                .padding(10)
+                .background(line.fromLearner ? Color.green.opacity(0.2) : Color.blue.opacity(0.2), in: .rect(cornerRadius: 12))
+            if let timing = line.timing {
+                Text(timing).font(.caption2).foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: line.fromLearner ? .trailing : .leading)
     }
 
     private var controls: some View {

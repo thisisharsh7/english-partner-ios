@@ -9,7 +9,10 @@ import Observation
 @MainActor @Observable
 final class CallEngine {
     enum Phase: Equatable { case idle, loading(String), listening, thinking, speaking, failed(String) }
-    struct Line: Identifiable { let id = UUID(); let fromLearner: Bool; var text: String; var cut = false }
+    struct Line: Identifiable {
+        let id = UUID(); let fromLearner: Bool; var text: String; var cut = false
+        var timing: String?  // where the reply time went, shown small under Maya's bubble
+    }
 
     var phase: Phase = .idle
     var downloadedMB = 0  // grows while first-time models download, so the learner sees progress
@@ -151,9 +154,13 @@ final class CallEngine {
                     inTurn = false
                     speechRun = 0
                     preRoll = []
+                    let turnEnd = Date()
                     let text = await transcriber.finish()
+                    let asrSecs = Date().timeIntervalSince(turnEnd)
                     await MainActor.run { self.partial = "" }
-                    if !text.isEmpty { await MainActor.run { self.respond(to: text, show: true) } }
+                    if !text.isEmpty {
+                        await MainActor.run { self.respond(to: text, show: true, turnEnd: turnEnd, asrSecs: asrSecs) }
+                    }
                 }
             }
         }
@@ -176,21 +183,30 @@ final class CallEngine {
 
     // MARK: - Replying
 
-    private func respond(to text: String, show: Bool) {
+    private func respond(to text: String, show: Bool, turnEnd: Date? = nil, asrSecs: Double = 0) {
         guard let brain, let voice, let audio else { return }
         if show { lines.append(Line(fromLearner: true, text: text)) }
         phase = .thinking
         replyTask = Task { [weak self] in
             var index: Int?
+            let askedAt = Date()
             do {
                 for try await piece in brain.reply(to: text) {
                     if Task.isCancelled { break }
+                    let thinkSecs = Date().timeIntervalSince(askedAt)
+                    let voiceStart = Date()
                     let samples = try await voice.synthesize(piece)
+                    let voiceSecs = Date().timeIntervalSince(voiceStart)
                     if Task.isCancelled { break }
-                    audio.play(samples)
+                    let startsAt = audio.play(samples)
                     guard let self else { return }
                     if let i = index { self.lines[i].text += " " + piece } else {
-                        self.lines.append(Line(fromLearner: false, text: piece))
+                        var line = Line(fromLearner: false, text: piece)
+                        if let turnEnd {
+                            line.timing = String(format: "replied after %.1f s · words %.1f · thinking %.1f · voice %.1f",
+                                                 startsAt.timeIntervalSince(turnEnd), asrSecs, thinkSecs, voiceSecs)
+                        }
+                        self.lines.append(line)
                         index = self.lines.count - 1
                     }
                     self.phase = .speaking
