@@ -9,7 +9,7 @@ struct ContentView: View {
     @State private var call = CallEngine()
     @State private var models = ModelStore.shared
     @State private var showBrainSheet = false
-    @AppStorage("videoMode") private var videoMode = true
+    @State private var videoMode = true
     @AppStorage("captions") private var captions = true
 
     private var name: String { Persona.voices.first { $0.id == call.voiceId }?.name ?? "Maya" }
@@ -56,11 +56,6 @@ struct ContentView: View {
             characterPicker
             Spacer(minLength: 12)
             VStack(spacing: 12) {
-                Picker("Mode", selection: $videoMode) {
-                    Label("Video call", systemImage: "video.fill").tag(true)
-                    Label("Chat", systemImage: "text.bubble.fill").tag(false)
-                }
-                .pickerStyle(.segmented)
                 Button { showBrainSheet = true } label: {
                     HStack {
                         Image(systemName: "brain")
@@ -125,7 +120,8 @@ struct ContentView: View {
 
     /// The main button; while getting ready it shows progress inside it, never over the face.
     private var callButton: some View {
-        Button { Task { await call.start() } } label: {
+        // Every call opens as a video call; the learner can switch to chat inside the call.
+        Button { videoMode = true; Task { await call.start() } } label: {
             HStack(spacing: 10) {
                 if call.isLoading { ProgressView().tint(.white) }
                 VStack(spacing: 2) {
