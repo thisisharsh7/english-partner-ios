@@ -1,49 +1,68 @@
-import FoundationModels
-import Speech
 import SwiftUI
 
-/// First screen: checks that this iPhone has what English Partner needs.
 struct ContentView: View {
-    @State private var checks: [(String, String, Bool)] = []
+    @State private var call = CallEngine()
 
     var body: some View {
         NavigationStack {
-            List {
-                Section("This iPhone") {
-                    ForEach(checks, id: \.0) { name, detail, ok in
-                        HStack(alignment: .top) {
-                            Image(systemName: ok ? "checkmark.circle.fill" : "xmark.circle.fill")
-                                .foregroundStyle(ok ? .green : .red)
-                            VStack(alignment: .leading) {
-                                Text(name)
-                                Text(detail).font(.caption).foregroundStyle(.secondary)
+            VStack(spacing: 16) {
+                status
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 8) {
+                            ForEach(call.lines) { line in
+                                bubble(line).id(line.id)
+                            }
+                            if !call.partial.isEmpty {
+                                Text(call.partial).italic().opacity(0.6)
+                                    .frame(maxWidth: .infinity, alignment: .trailing)
                             }
                         }
+                        .padding(.horizontal)
                     }
+                    .onChange(of: call.lines.count) { if let last = call.lines.last { proxy.scrollTo(last.id) } }
                 }
+                controls
             }
             .navigationTitle("English Partner")
-            .task { checks = await runChecks() }
+            .onChange(of: call.inCall) { UIApplication.shared.isIdleTimerDisabled = call.inCall }
         }
     }
 
-    func runChecks() async -> [(String, String, Bool)] {
-        var out: [(String, String, Bool)] = []
-
-        switch SystemLanguageModel.default.availability {
-        case .available:
-            out.append(("Apple on-device brain", "Available", true))
-        case .unavailable(let reason):
-            out.append(("Apple on-device brain", "Unavailable: \(reason)", false))
+    private var status: some View {
+        let text: String = switch call.phase {
+        case .idle: "Ready"
+        case .loading(let msg): msg
+        case .listening: "Your turn: just talk"
+        case .thinking: "Thinking…"
+        case .speaking: "Speaking"
+        case .failed(let msg): msg
         }
+        return Text(text).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal)
+    }
 
-        let india = Locale(identifier: "en-IN")
-        let supported = await SpeechTranscriber.supportedLocales.contains { $0.identifier(.bcp47) == "en-IN" }
-        let installed = await SpeechTranscriber.installedLocales.contains { $0.identifier(.bcp47) == "en-IN" }
-        out.append(("Indian English speech model",
-                    supported ? (installed ? "Installed" : "Supported, will download on first use") : "Not supported on this device",
-                    supported))
-        _ = india
-        return out
+    private func bubble(_ line: CallEngine.Line) -> some View {
+        Text(line.text + (line.cut ? " (you cut in)" : ""))
+            .padding(10)
+            .background(line.fromLearner ? Color.green.opacity(0.2) : Color.blue.opacity(0.2), in: .rect(cornerRadius: 12))
+            .frame(maxWidth: .infinity, alignment: line.fromLearner ? .trailing : .leading)
+    }
+
+    private var controls: some View {
+        VStack(spacing: 12) {
+            if !call.inCall {
+                Picker("Voice", selection: $call.voiceId) {
+                    ForEach(Persona.voices, id: \.id) { Text($0.label).tag($0.id) }
+                }
+                .pickerStyle(.menu)
+            }
+            Button(call.inCall ? "End call" : "Start call") {
+                if call.inCall { call.end() } else { Task { await call.start() } }
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(call.inCall ? .red : .accentColor)
+            .controlSize(.large)
+        }
+        .padding(.bottom)
     }
 }

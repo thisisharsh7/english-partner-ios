@@ -3,3 +3,4 @@ tools/
 build/
 DerivedData/
 .DS_Store
+vendor/

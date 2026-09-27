@@ -10,11 +10,16 @@ settings:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "0.1"
     CURRENT_PROJECT_VERSION: "1"
+packages:
+  FluidAudio:
+    path: vendor/FluidAudio  # scripts/fetch_vendor.sh downloads this pinned version
 targets:
   EnglishPartner:
     type: application
     platform: iOS
     sources: [EnglishPartner]
+    dependencies:
+      - package: FluidAudio
     entitlements:
       path: EnglishPartner/EnglishPartner.entitlements
       properties:

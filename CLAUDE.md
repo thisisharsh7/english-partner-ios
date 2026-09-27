@@ -6,7 +6,14 @@ Target: iPhone 16, iOS 26+. Research notes: ~/Developer/research_notes/Offline A
 
 ## Build
 
+- First checkout: `scripts/fetch_vendor.sh` (FluidAudio as an archive, plus its prebuilt NemoTextProcessing; Xcode's own git clone stalls on slow connections).
+
 - Regenerate the Xcode project after editing project.yml or adding files: `tools/xcodegen/bin/xcodegen generate`
   (XcodeGen is downloaded into tools/, not installed via brew).
 - Compile check (no simulator/device needed): `xcodebuild -project EnglishPartner.xcodeproj -scheme EnglishPartner -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build`
 - Only iOS 18.2 simulators are installed; the app needs iOS 26, so test on the device.
+
+## Rules learned the hard way
+
+- Don't add soniqo/speech-swift: it pulls ~30 packages (web server, NIO, WhisperKit, swift-syntax) and hangs resolving. Use FluidAudio (no dependencies) + our own CoreML Smart Turn loader.
+- FluidAudio's VAD runs in 256 ms chunks (4096 samples at 16 kHz); keep the RNN state with processStreamingChunk.

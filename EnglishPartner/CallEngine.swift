@@ -1,0 +1,183 @@
+import FluidAudio
+import Foundation
+import FoundationModels
+import Observation
+
+/// Runs a call: listens (voice detection + Smart Turn + live transcription), thinks (Apple's
+/// on-device model), speaks (Kokoro), and lets the learner interrupt. Mirrors run_duplex in the
+/// Mac app's partner.py.
+@MainActor @Observable
+final class CallEngine {
+    enum Phase: Equatable { case idle, loading(String), listening, thinking, speaking, failed(String) }
+    struct Line: Identifiable { let id = UUID(); let fromLearner: Bool; var text: String; var cut = false }
+
+    var phase: Phase = .idle
+    var lines: [Line] = []
+    var partial = ""
+    var voiceId = "af_heart"
+
+    private var audio: AudioIO?
+    private var voice: Voice?
+    private var vad: VadManager?
+    private var smartTurn: SmartTurn?
+    private var brain: Brain?
+    private var listener: Task<Void, Never>?
+    private var replyTask: Task<Void, Never>?
+
+    var inCall: Bool { audio != nil }
+
+    func start() async {
+        do {
+            guard case .available = SystemLanguageModel.default.availability else {
+                phase = .failed("Apple Intelligence isn't available. Turn it on in Settings and let its model download.")
+                return
+            }
+            phase = .loading("Getting ready…")
+            try await Transcriber.prepare()
+            if vad == nil {
+                phase = .loading("Downloading voice detection (first time only)…")
+                vad = try await VadManager()
+                smartTurn = try await SmartTurn.load()
+            }
+            if voice == nil || voice?.name != voiceId {
+                phase = .loading("Downloading Maya's voice (first time only)…")
+                voice = try await Voice.load(voice: voiceId)
+            }
+            let name = Persona.voices.first { $0.id == voiceId }?.name ?? "Maya"
+            brain = Brain(instructions: Persona.instructions(name: name))
+            lines = []
+            let audio = AudioIO()
+            let (frames, sink) = AsyncStream<[Float]>.makeStream(bufferingPolicy: .unbounded)
+            audio.onMic = { sink.yield($0) }
+            try audio.start()
+            self.audio = audio
+            listener = Task.detached { [weak self] in await self?.listen(frames) }
+            respond(to: "(The call starts. Greet me and ask your first question.)", show: false)
+        } catch {
+            phase = .failed("Couldn't start: \(error.localizedDescription)")
+            end()
+        }
+    }
+
+    func end() {
+        listener?.cancel()
+        replyTask?.cancel()
+        audio?.stop()
+        audio = nil
+        if case .failed = phase {} else { phase = .idle }
+    }
+
+    // MARK: - Listening (off the main actor)
+
+    /// Voice detection works in 256 ms chunks. A turn starts when speech is heard (while Maya
+    /// talks, 2 chunks are needed so a cough doesn't stop her). At the first pause Smart Turn
+    /// decides whether the sentence is finished; Maya waits at most 3.5 s.
+    nonisolated private func listen(_ frames: AsyncStream<[Float]>) async {
+        guard let (vad, smartTurn) = await MainActor.run(body: { () -> (VadManager, SmartTurn)? in
+            guard let v = self.vad, let s = self.smartTurn else { return nil }
+            return (v, s)
+        }) else { return }
+        let transcriber = Transcriber()
+        transcriber.onPartial = { text in Task { @MainActor in self.partial = text } }
+
+        let chunkSize = 4_096
+        var pending: [Float] = []
+        var state = await vad.makeStreamState()
+        var preRoll: [Float] = []  // ~0.5 s before speech, so the first word isn't lost
+        var turnAudio: [Float] = []
+        var inTurn = false
+        var speechRun = 0
+        var silentChunks = 0
+
+        for await frame in frames {
+            if Task.isCancelled { break }
+            pending += frame
+            while pending.count >= chunkSize {
+                let chunk = Array(pending.prefix(chunkSize))
+                pending.removeFirst(chunkSize)
+                guard let result = try? await vad.processStreamingChunk(
+                    chunk, state: state, config: .default, returnSeconds: true, timeResolution: 2) else { continue }
+                state = result.state
+                let speech = result.probability > 0.5
+
+                if !inTurn {
+                    speechRun = speech ? speechRun + 1 : 0
+                    let mayaTalking = await MainActor.run { self.mayaTalking }
+                    if speech && mayaTalking { await MainActor.run { self.audio?.duck(true) } }
+                    if !speech && speechRun == 0 && mayaTalking { await MainActor.run { self.audio?.duck(false) } }
+                    if speechRun >= (mayaTalking ? 2 : 1) {
+                        inTurn = true
+                        silentChunks = 0
+                        turnAudio = preRoll + chunk
+                        await transcriber.feed(turnAudio)
+                        await MainActor.run { self.learnerStarted() }
+                    }
+                    preRoll = Array((preRoll + chunk).suffix(8_000))
+                    continue
+                }
+
+                turnAudio += chunk
+                await transcriber.feed(chunk)
+                silentChunks = result.probability < 0.35 ? silentChunks + 1 : 0
+                guard silentChunks > 0 else { continue }
+                let finished = silentChunks == 1 ? ((try? smartTurn.probability(turnAudio)) ?? 1) >= 0.5 : false
+                if finished || Double(silentChunks) * 0.256 >= 3.5 {
+                    inTurn = false
+                    speechRun = 0
+                    preRoll = []
+                    let text = await transcriber.finish()
+                    await MainActor.run { self.partial = "" }
+                    if !text.isEmpty { await MainActor.run { self.respond(to: text, show: true) } }
+                }
+            }
+        }
+        await transcriber.cancel()
+    }
+
+    private var mayaTalking: Bool { (audio?.isSpeaking ?? false) || replyTask != nil }
+
+    /// The learner started talking: if Maya is talking, she stops (barge-in).
+    private func learnerStarted() {
+        guard let audio else { return }
+        if audio.isSpeaking || replyTask != nil {
+            replyTask?.cancel()
+            replyTask = nil
+            audio.stopPlayback()
+            if let i = lines.lastIndex(where: { !$0.fromLearner }) { lines[i].cut = true }
+        }
+        phase = .listening
+    }
+
+    // MARK: - Replying
+
+    private func respond(to text: String, show: Bool) {
+        guard let brain, let voice, let audio else { return }
+        if show { lines.append(Line(fromLearner: true, text: text)) }
+        phase = .thinking
+        replyTask = Task { [weak self] in
+            var index: Int?
+            do {
+                for try await piece in brain.reply(to: text) {
+                    if Task.isCancelled { break }
+                    let samples = try await voice.synthesize(piece)
+                    if Task.isCancelled { break }
+                    audio.play(samples)
+                    guard let self else { return }
+                    if let i = index { self.lines[i].text += " " + piece } else {
+                        self.lines.append(Line(fromLearner: false, text: piece))
+                        index = self.lines.count - 1
+                    }
+                    self.phase = .speaking
+                }
+            } catch {
+                self?.lines.append(Line(fromLearner: false, text: "(Sorry, I lost my train of thought.)"))
+            }
+            // Wait for the audio to finish, then it's the learner's turn.
+            while !Task.isCancelled, audio.isSpeaking { try? await Task.sleep(for: .milliseconds(100)) }
+            if !Task.isCancelled, let self {
+                self.replyTask = nil
+                self.phase = .listening
+            }
+        }
+    }
+}
