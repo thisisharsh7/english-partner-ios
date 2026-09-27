@@ -146,6 +146,12 @@ final class Brain {
         }
         text = text.replacing(/(?i)\b(you|i|she|maya)\s+(laugh|laughs|smile|smiles|chuckle|chuckles|giggle|grin|grins|sigh|sighs|nod|nods)[^,:."“]*(say|says|reply|replies)?\s*[,:]?\s*/, with: "")
         text = text.replacing(/["“”]/, with: "")
+        // Emoji can't be spoken (the voice fails on an emoji-only piece) and the Smarter brain likes
+        // them. Digits, # and * are "emoji" in Unicode too, so only drop real pictographs.
+        text = String(String.UnicodeScalarView(text.unicodeScalars.filter { s in
+            !(s.properties.isEmojiPresentation || (s.properties.isEmoji && s.value >= 0x2000)
+              || s.value == 0xFE0F || s.value == 0x200D)
+        }))
         return text.replacing(/\s{2,}/, with: " ").trimmingCharacters(in: .whitespaces)
     }
 

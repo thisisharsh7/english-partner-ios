@@ -65,8 +65,10 @@ struct ChatView<Header: View, Controls: View>: View {
         .onChange(of: version) {
             if following { withAnimation(.easeOut(duration: 0.2)) { position.scrollTo(edge: .bottom) } }
         }
-        .safeAreaInset(edge: .top) { header() }
-        .safeAreaInset(edge: .bottom) {
+        // Bars (not insets): iOS fades and blurs the messages scrolling under the name and the
+        // controls, so text never overlaps them.
+        .safeAreaBar(edge: .top) { header() }
+        .safeAreaBar(edge: .bottom) {
             VStack(spacing: 8) {
                 // Always laid out, only faded in: showing it must not change the inset (that moved the
                 // content, which read as "not at the bottom" and kept the button up).

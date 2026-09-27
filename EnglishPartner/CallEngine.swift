@@ -391,9 +391,14 @@ final class CallEngine {
             do {
                 for try await piece in brain.reply(to: prompt) {
                     if Task.isCancelled { break }
+                    guard piece.contains(where: \.isLetter) else { continue }  // nothing to say aloud
                     let thinkSecs = Date().timeIntervalSince(askedAt)
                     let voiceStart = Date()
-                    let (samples, visemes) = try await voice.synthesize(piece)
+                    // One piece the voice can't say shouldn't throw away the whole reply.
+                    guard let (samples, visemes) = try? await voice.synthesize(piece) else {
+                        print("voice failed on piece: \(piece)")
+                        continue
+                    }
                     let voiceSecs = Date().timeIntervalSince(voiceStart)
                     if Task.isCancelled { break }
                     let startsAt = audio.play(samples)
@@ -407,9 +412,16 @@ final class CallEngine {
                     self.phase = .speaking
                 }
             } catch {
-                print("reply failed: \(error)")
-                guard let self, !Task.isCancelled else { return }
-                self.lines.append(Line(fromLearner: false, text: "Sorry, could you say that again?"))
+                // The brain itself failed. Say so out loud (never a silent line in the chat), but only
+                // if she hadn't started this reply.
+                print("reply failed (\(self?.usingSmarter == true ? "smarter" : "standard")): \(error)")
+                guard let self, !Task.isCancelled, first else { return }
+                let sorry = "Sorry, could you say that again?"
+                if let (samples, visemes) = try? await voice.synthesize(sorry), !Task.isCancelled {
+                    self.scheduleWords(sorry, start: audio.play(samples),
+                                       seconds: Double(samples.count) / Voice.sampleRate, visemes: visemes)
+                    self.phase = .speaking
+                }
             }
             // Wait for the audio to finish, then it's the learner's turn.
             while !Task.isCancelled, audio.isSpeaking { try? await Task.sleep(for: .milliseconds(100)) }
