@@ -46,7 +46,7 @@ struct ContentView: View {
         .sheet(isPresented: $showSettings) {
             // Half height leaves the character visible, so a new background shows live.
             settingsSheet
-                .presentationDetents([.medium, .large])
+                .presentationDetents([.medium])
                 .presentationBackgroundInteraction(.enabled(upThrough: .medium))
         }
         // Keep the screen on during setup and calls: if the phone locks, iOS pauses the app.
@@ -184,24 +184,29 @@ struct ContentView: View {
         return "Connecting…"
     }
 
-    /// Set-once options, behind the gear: brain, background, captions.
+    /// Set-once options, behind the gear: brain, background, captions. Dropdowns keep it short
+    /// enough to fit the half-height sheet without scrolling.
     private var settingsSheet: some View {
         NavigationStack {
             Form {
-                Section("Brain") {
-                    brainCard(.standard, title: "Standard", detail: "Apple's built-in model. No download, fastest replies.")
-                    brainCard(.smarter, title: "Smarter", detail: "Qwen3 4B. Better at conversation. One-time \(ModelStore.sizeText) download.")
+                Section {
+                    Picker("Brain", selection: $call.brainChoice) {
+                        Text("Standard").tag(CallEngine.BrainChoice.standard)
+                        Text("Smarter").tag(CallEngine.BrainChoice.smarter)
+                    }
+                    .pickerStyle(.menu)
                     if call.brainChoice == .smarter { downloadControls }
+                } footer: {
+                    Text(call.brainChoice == .standard
+                         ? "Apple's built-in model. No download, fastest replies."
+                         : "Qwen3 4B. Better at conversation. One-time \(ModelStore.sizeText) download.")
                 }
-                Section("Background") {
+                Section {
                     Picker("Background", selection: $background) {
                         ForEach(Self.backgrounds, id: \.0) { Text($0.1).tag($0.0) }
                     }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                }
-                Section("During calls") {
-                    Toggle("Show captions", isOn: $captions)
+                    .pickerStyle(.menu)
+                    Toggle("Captions in calls", isOn: $captions)
                 }
             }
             .navigationTitle("Settings")
@@ -210,22 +215,6 @@ struct ContentView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { showSettings = false } }
             }
         }
-    }
-
-    private func brainCard(_ choice: CallEngine.BrainChoice, title: String, detail: String) -> some View {
-        Button { call.brainChoice = choice } label: {
-            HStack(alignment: .top) {
-                Image(systemName: call.brainChoice == choice ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(call.brainChoice == choice ? .green : .secondary)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title).font(.headline)
-                    Text(detail).font(.caption).foregroundStyle(.secondary)
-                }
-                Spacer()
-            }
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
     }
 
     @ViewBuilder private var downloadControls: some View {
