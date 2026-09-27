@@ -4,10 +4,15 @@ import Foundation
 /// paragraph of direct, positive commands saying who the model is and who the learner is; no
 /// quoted phrases (it copies them); rules like "today's date" handled in code, not the prompt.
 enum Persona {
+    /// One character per voice; `label` is the accent shown under the face. Voices other than
+    /// af_heart download on first use. The hf_/hm_ voices speak English with a Hindi timbre.
     static let voices: [(id: String, name: String, label: String)] = [
-        ("af_heart", "Maya", "Maya (American)"), ("af_bella", "Bella", "Bella (American)"),
-        ("bf_emma", "Emma", "Emma (British)"), ("am_michael", "Michael", "Michael (American)"),
-        ("bm_george", "George", "George (British)"),
+        ("af_heart", "Maya", "American"), ("af_bella", "Bella", "American"),
+        ("bf_emma", "Emma", "British"), ("am_michael", "Michael", "American"),
+        ("bm_george", "George", "British"), ("hf_alpha", "Priya", "Indian"),
+        ("af_sarah", "Mia", "American"), ("af_kore", "Zoe", "American"),
+        ("am_puck", "Ethan", "American"), ("hm_omega", "Arjun", "Indian"),
+        ("bf_isabella", "Holly", "British"),
     ]
 
     static func instructions(name: String, topic: String? = nil) -> String {

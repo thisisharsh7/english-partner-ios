@@ -1,0 +1,12 @@
+{
+  "images" : [
+    {
+      "filename" : "portrait_bf_isabella.png",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

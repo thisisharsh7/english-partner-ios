@@ -1,0 +1,12 @@
+{
+  "images" : [
+    {
+      "filename" : "portrait_hm_omega.png",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

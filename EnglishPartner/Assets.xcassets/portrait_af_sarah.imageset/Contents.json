@@ -1,0 +1,12 @@
+{
+  "images" : [
+    {
+      "filename" : "portrait_af_sarah.png",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

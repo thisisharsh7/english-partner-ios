@@ -87,7 +87,7 @@ struct ContentView: View {
                         VStack(spacing: 6) {
                             Portrait(voice: v.id, size: 60, ring: call.voiceId == v.id ? .white : nil)
                             Text(v.name).font(.caption)
-                            Text(v.label.contains("British") ? "British" : "American")
+                            Text(v.label)
                                 .font(.caption2).foregroundStyle(.secondary)
                         }
                     }

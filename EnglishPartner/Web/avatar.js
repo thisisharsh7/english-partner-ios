@@ -8,6 +8,12 @@ const AVATARS = {
   bf_emma: { url: "vroid.glb", body: "F", baseline: { headRotateX: -0.1, eyeBlinkLeft: 0.05, eyeBlinkRight: 0.05 } },
   am_michael: { url: "male-avatar6.glb", body: "M" },
   bm_george: { url: "male-avatar4.glb", body: "M" },
+  hf_alpha: { url: "priya.glb", body: "F" },
+  af_sarah: { url: "mia.glb", body: "F" },
+  af_kore: { url: "zoe.glb", body: "F" },
+  am_puck: { url: "ethan.glb", body: "M" },
+  hm_omega: { url: "arjun.glb", body: "M" },
+  bf_isabella: { url: "holly.glb", body: "F" },
 };
 // Smooth while speaking, low while thinking so the brain gets the shared GPU.
 const FPS = { speaking: 30, listening: 20, idle: 20, thinking: 10 };
