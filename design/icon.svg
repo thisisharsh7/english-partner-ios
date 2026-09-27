@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFB547"/>
+      <stop offset="1" stop-color="#FF5E4A"/>
+    </linearGradient>
+    <linearGradient id="bubble" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#FFF1E6"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <!-- speech bubble with a tail at the lower left -->
+  <path d="M512 196
+           C713 196 846 318 846 478
+           C846 638 713 760 512 760
+           C466 760 423 754 383 742
+           L246 826
+           L276 700
+           C212 646 178 568 178 478
+           C178 318 311 196 512 196 Z" fill="url(#bubble)"/>
+  <!-- friendly face -->
+  <ellipse cx="412" cy="440" rx="40" ry="52" fill="#3A2340"/>
+  <ellipse cx="612" cy="440" rx="40" ry="52" fill="#3A2340"/>
+  <path d="M372 548 Q512 668 652 548" fill="none" stroke="#3A2340" stroke-width="44" stroke-linecap="round"/>
+  <circle cx="330" cy="545" r="30" fill="#FF8A6A" opacity="0.55"/>
+  <circle cx="694" cy="545" r="30" fill="#FF8A6A" opacity="0.55"/>
+</svg>
