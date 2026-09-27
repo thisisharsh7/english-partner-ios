@@ -18,6 +18,7 @@ struct ChatView<Header: View, Controls: View>: View {
     /// any distance threshold, which used to switch following off and leave the button stuck.
     @State private var following = true
     @State private var phase: ScrollPhase = .idle
+    @State private var endVisible = true
 
     var body: some View {
         ScrollView {
@@ -41,6 +42,14 @@ struct ChatView<Header: View, Controls: View>: View {
                 if !call.partial.isEmpty {
                     LiveBubble(text: call.partial).padding(.top, 14)
                 }
+                // Marks the end of the chat: while it's on screen the newest line is visible. More
+                // reliable than measuring distance, which uses the lazy stack's estimated height and
+                // left "Latest" stuck after scrolling up and back down.
+                Color.clear.frame(height: 1)
+                    .onScrollVisibilityChange(threshold: 0.01) { visible in
+                        endVisible = visible
+                        if visible { following = true }
+                    }
             }
             .padding(.horizontal, 12)
             .padding(.bottom, 12)
@@ -49,18 +58,9 @@ struct ChatView<Header: View, Controls: View>: View {
         .defaultScrollAnchor(.bottom)
         .defaultScrollAnchor(.bottom, for: .sizeChanges)
         .onScrollPhaseChange { _, new in phase = new }
-        .onScrollGeometryChange(for: [CGFloat].self) { g in
-            let visible = g.containerSize.height - g.contentInsets.top - g.contentInsets.bottom
-            // [how far the newest line is below the visible area, how much the chat overflows it]
-            return [g.contentSize.height - (g.contentOffset.y + g.containerSize.height - g.contentInsets.bottom),
-                    g.contentSize.height - visible]
-        } action: { _, v in
-            let distance = v[0], overflow = v[1]
-            if overflow <= 0 || distance < 24 {
-                following = true  // everything fits, or back at the newest line: no "Latest"
-            } else if distance > 80 && (phase == .interacting || phase == .decelerating) {
-                following = false
-            }
+        // Only the learner's own drag moves the end off screen and stops following; new lines don't.
+        .onChange(of: endVisible) { _, visible in
+            if !visible && (phase == .interacting || phase == .decelerating) { following = false }
         }
         .onChange(of: version) {
             if following { withAnimation(.easeOut(duration: 0.2)) { position.scrollTo(edge: .bottom) } }
