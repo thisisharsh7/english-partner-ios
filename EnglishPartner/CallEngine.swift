@@ -286,9 +286,9 @@ final class CallEngine {
     private func speakGreeting(_ text: String) {
         guard let voice, let audio else { return }
         replyTask = Task { [weak self] in
-            guard let samples = try? await voice.synthesize(text), !Task.isCancelled, let self else { return }
+            guard let (samples, visemes) = try? await voice.synthesize(text), !Task.isCancelled, let self else { return }
             let start = audio.play(samples)
-            self.scheduleWords(text, start: start, seconds: Double(samples.count) / Voice.sampleRate)
+            self.scheduleWords(text, start: start, seconds: Double(samples.count) / Voice.sampleRate, visemes: visemes)
             self.phase = .speaking
             while !Task.isCancelled, audio.isSpeaking { try? await Task.sleep(for: .milliseconds(100)) }
             if !Task.isCancelled {
@@ -302,20 +302,17 @@ final class CallEngine {
 
     /// Spread a spoken piece's words over its audio (longer words take longer) and reveal them
     /// in the transcript as they are heard.
-    private func scheduleWords(_ piece: String, start: Date, seconds: Double) {
+    private func scheduleWords(_ piece: String, start: Date, seconds: Double, visemes: [Voice.Viseme] = []) {
+        let heard = start.addingTimeInterval(audio?.outputLatency ?? 0)  // when the sound reaches the ear
         let words = piece.split(separator: " ").map(String.init)
         let weights = words.map { Double($0.count + 1) }
         let total = weights.reduce(0, +)
         var t = 0.0
-        var times: [Double] = [], durations: [Double] = []
         for (w, weight) in zip(words, weights) {
-            schedule.append((w, start.addingTimeInterval(t)))
-            let d = seconds * weight / total
-            times.append(t)
-            durations.append(d * 0.9)
-            t += d
+            schedule.append((w, heard.addingTimeInterval(t)))
+            t += seconds * weight / total
         }
-        avatar.say(words: words, times: times, durations: durations, start: start)
+        avatar.say(visemes, heardAt: heard)
         if revealTask == nil {
             lines.append(Line(fromLearner: false, text: ""))
             let index = lines.count - 1
@@ -345,7 +342,7 @@ final class CallEngine {
                     if Task.isCancelled { break }
                     let thinkSecs = Date().timeIntervalSince(askedAt)
                     let voiceStart = Date()
-                    let samples = try await voice.synthesize(piece)
+                    let (samples, visemes) = try await voice.synthesize(piece)
                     let voiceSecs = Date().timeIntervalSince(voiceStart)
                     if Task.isCancelled { break }
                     let startsAt = audio.play(samples)
@@ -355,7 +352,7 @@ final class CallEngine {
                                      startsAt.timeIntervalSince(turnEnd), asrSecs, thinkSecs, voiceSecs))
                     }
                     first = false
-                    self.scheduleWords(piece, start: startsAt, seconds: Double(samples.count) / Voice.sampleRate)
+                    self.scheduleWords(piece, start: startsAt, seconds: Double(samples.count) / Voice.sampleRate, visemes: visemes)
                     self.phase = .speaking
                 }
             } catch {

@@ -72,6 +72,12 @@ final class AudioIO {
         return start
     }
 
+    /// Seconds from queuing audio to hearing it (the hardware reports this on iOS).
+    var outputLatency: Double {
+        let s = AVAudioSession.sharedInstance()
+        return s.outputLatency + s.ioBufferDuration
+    }
+
     var isSpeaking: Bool { lock.withLock { Date() < busyUntil } }
 
     /// Stop instantly and drop everything queued (the learner interrupted).

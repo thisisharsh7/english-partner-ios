@@ -18,8 +18,44 @@ final class Voice {
         return Voice(manager: manager, name: voice)
     }
 
-    /// 24 kHz samples for `text`.
-    func synthesize(_ text: String, speed: Float = 0.95) async throws -> [Float] {
-        try await manager.synthesizeDetailed(text: text, voice: name, speed: speed).samples
+    /// 24 kHz samples for `text`, plus mouth shapes timed from Kokoro's own per-sound durations.
+    func synthesize(_ text: String, speed: Float = 0.95) async throws -> (samples: [Float], visemes: [Viseme]) {
+        let r = try await manager.synthesizeDetailed(text: text, voice: name, speed: speed)
+        return (r.samples, Self.visemes(phonemes: r.phonemes, durations: r.predictedDurations, samples: r.samples.count))
+    }
+
+    struct Viseme { let shape: String; let start: Double; let duration: Double }
+
+    /// Kokoro phoneme (misaki IPA) -> Oculus viseme, the mouth shapes the avatar knows (same
+    /// table as the Mac app). Stress and length marks aren't listed: their time joins the sound before.
+    private static let shapeOf: [Character: String] = {
+        var m: [Character: String] = [:]
+        for (shape, chars) in ["PP": "pbm", "FF": "fv", "TH": "θð", "DD": "tdɾʔ", "kk": "kgŋhx", "CH": "ʧʤʃʒ",
+                               "SS": "sz", "nn": "nlɫ", "RR": "ɹrɚɝ", "aa": "ɑaæʌɐIW", "E": "ɛeAəᵊ",
+                               "I": "iɪjᵻy", "O": "ɔoOQYɒ", "U": "uʊw", "sil": " ,.?!;:—-"] {
+            for c in chars { m[c] = shape }
+        }
+        return m
+    }()
+
+    /// `durations` has one frame count per phoneme plus the start/end tokens. Frames are turned
+    /// into seconds from the audio length. Returns [] if they don't line up (then no lip data).
+    static func visemes(phonemes: String, durations: [Int32], samples: Int) -> [Viseme] {
+        let chars = Array(phonemes)
+        let total = durations.reduce(0) { $0 + Int($1) }
+        guard durations.count == chars.count + 2, total > 0 else { return [] }
+        let frame = Double(samples) / sampleRate / Double(total)
+        var out: [Viseme] = []
+        var t = Double(durations[0]) * frame
+        for (c, n) in zip(chars, durations.dropFirst()) {
+            let d = Double(n) * frame
+            if let shape = shapeOf[c], out.last?.shape != shape {
+                out.append(Viseme(shape: shape, start: t, duration: d))
+            } else if let last = out.last {
+                out[out.count - 1] = Viseme(shape: last.shape, start: last.start, duration: last.duration + d)
+            }
+            t += d
+        }
+        return out
     }
 }

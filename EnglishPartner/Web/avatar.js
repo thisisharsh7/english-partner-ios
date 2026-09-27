@@ -46,8 +46,8 @@ async function character(voice) {
   });
   if (!streaming) {
     // Only after a character is loaded (TalkingHead needs its face). No audio here: lips follow
-    // the word timings Swift sends (lipsyncType "words").
-    await head.streamStart({ gain: 0, lipsyncType: "words", lipsyncLang: "en", waitForAudioChunks: false });
+    // the mouth shapes Swift sends, timed from Kokoro's own per-sound durations.
+    await head.streamStart({ gain: 0, lipsyncType: "visemes", waitForAudioChunks: false });
     streaming = true;
   }
   loaded = true;
@@ -56,13 +56,13 @@ async function character(voice) {
 
 window.avatar = {
   character: (voice) => character(voice).catch((e) => post("error", String(e))),
-  // Words of one spoken piece, starting `delayMs` from now, with times relative to that start.
-  say(words, wtimes, wdurations, delayMs) {
+  // Mouth shapes of one spoken piece (from Kokoro's own timing); `atMs` is when its sound is heard.
+  say(visemes, vtimes, vdurations, atMs) {
     timers.push(setTimeout(() => {
       if (!loaded) return;
       head.streamInterrupt();
-      head.streamAudio({ words, wtimes, wdurations });
-    }, Math.max(0, delayMs)));
+      head.streamAudio({ visemes, vtimes, vdurations });
+    }, Math.max(0, atMs - Date.now())));
   },
   interrupt() {
     timers.forEach(clearTimeout);
@@ -74,6 +74,10 @@ window.avatar = {
     if (FPS[s]) head.animFrameDur = 1000 / FPS[s];
     if (s === "listening") head.makeEyeContact(4000);
     if (s === "thinking") head.lookAhead(900);
+  },
+  visible(on) {
+    if (!head) return;
+    if (on) head.start(); else head.stop();
   },
   nod() {
     const now = Date.now();

@@ -9,16 +9,20 @@ final class Avatar {
     private var queued: [String] = []
     var voice = "af_heart" { didSet { if voice != oldValue { run("avatar.character('\(voice)')") } } }
 
-    /// Lip movements for one spoken piece: word start times/durations (seconds) from `start`.
-    func say(words: [String], times: [Double], durations: [Double], start: Date) {
+    /// Mouth shapes for one spoken piece, timed from when its sound reaches the speaker. The
+    /// start is sent as an absolute time so the page can schedule it exactly (same device clock).
+    func say(_ visemes: [Voice.Viseme], heardAt: Date) {
+        guard !visemes.isEmpty else { return }
         let json = { (v: Any) in String(data: try! JSONSerialization.data(withJSONObject: v), encoding: .utf8)! }
-        let delay = Int(start.timeIntervalSinceNow * 1000)
-        run("avatar.say(\(json(words)), \(json(times.map { $0 * 1000 })), \(json(durations.map { $0 * 1000 })), \(delay))")
+        run("avatar.say(\(json(visemes.map(\.shape))), \(json(visemes.map { $0.start * 1000 })), "
+            + "\(json(visemes.map { $0.duration * 1000 })), \(heardAt.timeIntervalSince1970 * 1000))")
     }
 
     func interrupt() { run("avatar.interrupt()") }
     func state(_ s: String) { run("avatar.state('\(s)')") }
     func nod() { run("avatar.nod()") }
+    /// Pause the 3D animation while it's hidden (chat mode) to save battery and GPU.
+    func visible(_ on: Bool) { run("avatar.visible(\(on))") }
 
     private func run(_ js: String) {
         guard ready, let webView else { queued.append(js); return }
