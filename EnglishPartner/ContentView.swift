@@ -35,16 +35,12 @@ struct ContentView: View {
 
     private var avatarShown: Bool { !call.inCall || videoMode }
 
-    /// The one avatar: a portrait card on the start screen, full screen in a video call.
+    /// The one avatar, full screen on the start screen and in a video call.
     private func avatar(in geo: GeometryProxy) -> some View {
-        let full = call.inCall && videoMode
-        return AvatarView(avatar: call.avatar)
-            .frame(width: full ? geo.size.width : geo.size.width - 32,
-                   height: full ? geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom : geo.size.height * 0.5)
-            .clipShape(.rect(cornerRadius: full ? 0 : 28))
-            .padding(.top, full ? -geo.safeAreaInsets.top : 56)
+        AvatarView(avatar: call.avatar)
+            .frame(width: geo.size.width, height: geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom)
+            .padding(.top, -geo.safeAreaInsets.top)
             .opacity(avatarShown ? 1 : 0)
-            .animation(.easeInOut(duration: 0.35), value: full)
     }
 
     // MARK: - Start screen
@@ -52,10 +48,10 @@ struct ContentView: View {
     private func setup(in geo: GeometryProxy) -> some View {
         VStack(spacing: 0) {
             Text("English Partner").font(.title2.bold()).padding(.top, 12)
-            Spacer().frame(height: geo.size.height * 0.5 + 24)  // the portrait card sits here
-            characterPicker
-            Spacer(minLength: 12)
-            VStack(spacing: 12) {
+                .shadow(color: .black.opacity(0.5), radius: 6)
+            Spacer()
+            VStack(spacing: 16) {
+                characterPicker
                 Button { showBrainSheet = true } label: {
                     HStack {
                         Image(systemName: "brain")
@@ -68,12 +64,19 @@ struct ContentView: View {
                     .background(.white.opacity(0.08), in: .rect(cornerRadius: 12))
                 }
                 .buttonStyle(.plain)
+                .padding(.horizontal, 16)
                 if let notice = call.notice {
                     Text(notice).font(.caption).foregroundStyle(.orange).multilineTextAlignment(.center)
+                        .padding(.horizontal, 16)
                 }
-                callButton
+                callButton.padding(.horizontal, 16)
             }
-            .padding(.horizontal, 16).padding(.bottom, 8)
+            .padding(.top, 60).padding(.bottom, 8)
+            // Fade the face into the controls instead of a hard edge.
+            .background(LinearGradient(colors: [.clear, Color(red: 0.06, green: 0.07, blue: 0.10).opacity(0.85),
+                                                Color(red: 0.06, green: 0.07, blue: 0.10)],
+                                       startPoint: .top, endPoint: .init(x: 0.5, y: 0.45))
+                .ignoresSafeArea(edges: .bottom))
         }
     }
 
@@ -83,11 +86,7 @@ struct ContentView: View {
                 ForEach(Persona.voices, id: \.id) { v in
                     Button { call.voiceId = v.id } label: {
                         VStack(spacing: 6) {
-                            Text(String(v.name.prefix(1)))
-                                .font(.title2.bold())
-                                .frame(width: 56, height: 56)
-                                .background(Self.color(for: v.id).gradient, in: .circle)
-                                .overlay(Circle().stroke(.white, lineWidth: call.voiceId == v.id ? 3 : 0))
+                            Portrait(voice: v.id, size: 60, ring: call.voiceId == v.id ? .white : nil)
                             Text(v.name).font(.caption)
                             Text(v.label.contains("British") ? "British" : "American")
                                 .font(.caption2).foregroundStyle(.secondary)
@@ -96,17 +95,7 @@ struct ContentView: View {
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal, 16)
-        }
-    }
-
-    static func color(for voice: String) -> Color {
-        switch voice {
-        case "af_heart": .pink
-        case "af_bella": .purple
-        case "bf_emma": .orange
-        case "am_michael": .blue
-        default: .teal
+            .padding(.horizontal, 16).padding(.vertical, 4)
         }
     }
 

@@ -4,10 +4,17 @@ import { TalkingHead } from "talkinghead";
 
 const AVATARS = {
   af_heart: { url: "brunette.glb", body: "F" },
-  af_bella: { url: "brunette.glb", body: "F" },
+  // Same models as Maya and Michael, restyled (see restyle()) so each voice has its own face.
+  af_bella: {
+    url: "brunette.glb", body: "F",
+    look: { Wolf3D_Glasses: null, Wolf3D_Hair: { color: "#a8743f", flat: true }, Wolf3D_Outfit_Top: { color: "#f0a0b8" } },
+  },
   bf_emma: { url: "vroid.glb", body: "F", baseline: { headRotateX: -0.1, eyeBlinkLeft: 0.05, eyeBlinkRight: 0.05 } },
   am_michael: { url: "david.glb", body: "M" },
-  bm_george: { url: "david.glb", body: "M" },
+  bm_george: {
+    url: "david.glb", body: "M",
+    look: { Wolf3D_Glasses: null, Wolf3D_Beard: null, Wolf3D_Hair: { color: "#4a3222", flat: true }, Wolf3D_Outfit_Top: { color: "#8fb8e8" } },
+  },
 };
 // Smooth while speaking, low while thinking so the brain gets the shared GPU.
 const FPS = { speaking: 30, listening: 20, idle: 20, thinking: 10 };
@@ -34,8 +41,8 @@ async function init() {
 async function character(voice) {
   await ready;
   const a = AVATARS[voice] || AVATARS.af_heart;
-  if (shown === a.url) return;
-  shown = a.url;
+  if (shown === a) return;
+  shown = a;
   document.getElementById("loading").hidden = false;
   await head.showAvatar({
     url: "./vendor/talkinghead/avatars/" + a.url,
@@ -44,6 +51,7 @@ async function character(voice) {
     lipsyncLang: "en",
     ...(a.baseline ? { baseline: a.baseline } : {}),
   });
+  if (a.look) restyle(a.look);
   if (!streaming) {
     // Only after a character is loaded (TalkingHead needs its face). No audio here: lips follow
     // the mouth shapes Swift sends, timed from Kokoro's own per-sound durations.
@@ -52,6 +60,18 @@ async function character(voice) {
   }
   loaded = true;
   document.getElementById("loading").hidden = true;
+}
+
+// Per material: null hides it, `color` tints its texture, `flat` drops the texture for a plain color.
+function restyle(look) {
+  head.armature.traverse((o) => {
+    if (!o.isMesh || !(o.material.name in look)) return;
+    const v = look[o.material.name];
+    if (!v) { o.visible = false; return; }
+    if (v.flat) o.material.map = null;
+    o.material.color.set(v.color);
+    o.material.needsUpdate = true;
+  });
 }
 
 window.avatar = {
