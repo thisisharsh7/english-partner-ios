@@ -10,6 +10,8 @@ struct ContentView: View {
     @State private var call = CallEngine()
     @State private var models = ModelStore.shared
     @State private var showSettings = false
+    @State private var chatStill: UIImage?  // blurred room + character behind the chat
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var videoMode = true
     @AppStorage("captions") private var captions = true
     @AppStorage("background") private var background = "cafe"
@@ -35,6 +37,9 @@ struct ContentView: View {
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
                 }
+                if call.inCall && !videoMode {
+                    chatBackdrop.transition(.opacity)
+                }
                 if call.inCall {
                     if videoMode { videoCall } else { chat }
                 } else {
@@ -54,7 +59,11 @@ struct ContentView: View {
         .onChange(of: call.inCall || call.isLoading) { _, busy in UIApplication.shared.isIdleTimerDisabled = busy }
         .onChange(of: avatarShown, initial: true) { _, on in call.avatar.visible(on) }
         .onChange(of: background, initial: true) { _, bg in call.avatar.background = bg }
-        .onChange(of: call.inCall, initial: true) { _, inCall in call.avatar.frame(inCall ? "call" : "start") }
+        .onChange(of: call.inCall, initial: true) { _, inCall in
+            call.avatar.frame(inCall ? "call" : "start")
+            if !inCall { chatStill = nil }
+        }
+        .onAppear { call.avatar.onStill = { still in withAnimation(.easeInOut(duration: 0.3)) { chatStill = still } } }
     }
 
     private var avatarShown: Bool { !call.inCall || videoMode }
@@ -372,6 +381,26 @@ struct ContentView: View {
     }
 
     // MARK: - Chat
+
+    /// The character as a soft wallpaper behind the chat: a still taken when switching from video,
+    /// blurred, dimmed, and darkest behind the bubbles and controls (research: option B). The 3D view
+    /// stays paused, so this costs nothing while chatting. Plain dark with Reduce Transparency.
+    @ViewBuilder private var chatBackdrop: some View {
+        if let chatStill, !reduceTransparency {
+            ZStack {
+                Image(uiImage: chatStill).resizable().scaledToFill()
+                Color.black.opacity(0.35)
+                LinearGradient(stops: [.init(color: .black.opacity(0.35), location: 0),
+                                       .init(color: .clear, location: 0.22),
+                                       .init(color: .clear, location: 0.38),
+                                       .init(color: .black.opacity(0.55), location: 0.72),
+                                       .init(color: .black.opacity(0.75), location: 1)],
+                               startPoint: .top, endPoint: .bottom)
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+        }
+    }
 
     private var chat: some View {
         ChatView(call: call, name: name, status: statusString) { controls }

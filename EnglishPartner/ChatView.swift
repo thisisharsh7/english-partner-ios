@@ -132,6 +132,9 @@ struct ChatView<Controls: View>: View {
 private struct MessageRow: View {
     /// Darker than the accent coral so white text passes contrast (5:1; the accent is 3:1).
     static let bubbleCoral = Color(red: 0.79, green: 0.23, blue: 0.16)
+    /// Near-solid so text stays readable over the blurred character (not glass: HIG keeps glass out
+    /// of content, and a blur per bubble costs frames while scrolling).
+    static let tutorBubble = Color(white: 0.15).opacity(0.78)
     let line: CallEngine.Line
     let voice: String
     let lastOfGroup: Bool
@@ -145,7 +148,7 @@ private struct MessageRow: View {
             Text(line.text)
                 .font(.body)
                 .padding(.horizontal, 14).padding(.vertical, 9)
-                .background(line.fromLearner ? Self.bubbleCoral : Color(white: 0.18), in: shape)
+                .background(line.fromLearner ? Self.bubbleCoral : Self.tutorBubble, in: shape)
                 .foregroundStyle(.white)
                 .frame(maxWidth: 300, alignment: line.fromLearner ? .trailing : .leading)
                 .opacity(line.text.isEmpty ? 0 : 1)
@@ -218,7 +221,7 @@ private struct TypingDots: View {
             }
         }
         .padding(.horizontal, 14).padding(.vertical, 13)
-        .background(Color(white: 0.18), in: .rect(cornerRadius: 18))
+        .background(MessageRow.tutorBubble, in: .rect(cornerRadius: 18))
         .onAppear { withAnimation(.linear(duration: 1.2).repeatForever(autoreverses: false)) { phase = .pi * 2 } }
     }
 }

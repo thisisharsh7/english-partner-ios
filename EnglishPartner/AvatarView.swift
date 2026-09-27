@@ -1,3 +1,5 @@
+import CoreImage
+import CoreImage.CIFilterBuiltins
 import SwiftUI
 import WebKit
 
@@ -6,6 +8,8 @@ import WebKit
 final class Avatar {
     fileprivate weak var webView: WKWebView?
     fileprivate var ready = false
+    /// Gets a blurred still of the room and character each time video switches to chat.
+    var onStill: ((UIImage) -> Void)?
     private var queued: [String] = []
     var voice = "af_heart" { didSet { if voice != oldValue { run("avatar.character('\(voice)')") } } }
     /// Room photo behind the character (cafe, lounge, reading) or plain.
@@ -69,11 +73,32 @@ struct AvatarView: UIViewRepresentable {
     final class Coordinator: NSObject, WKScriptMessageHandler {
         let avatar: Avatar
         init(avatar: Avatar) { self.avatar = avatar }
+        private static let context = CIContext()
+
+        /// Decodes the page's JPEG data URL and blurs it once here (cheaper than a live SwiftUI blur
+        /// re-filtering while the chat scrolls). Edges are clamped so the blur doesn't fade to black.
+        static func blurred(_ dataURL: String) -> UIImage? {
+            guard let comma = dataURL.firstIndex(of: ","),
+                  let data = Data(base64Encoded: String(dataURL[dataURL.index(after: comma)...])),
+                  let input = CIImage(data: data) else { return nil }
+            let blur = CIFilter.gaussianBlur()
+            blur.inputImage = input.clampedToExtent()
+            blur.radius = 14
+            guard let output = blur.outputImage?.cropped(to: input.extent),
+                  let cg = context.createCGImage(output, from: input.extent) else { return nil }
+            return UIImage(cgImage: cg)
+        }
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
             guard let body = message.body as? [String: Any], let type = body["type"] as? String else { return }
             MainActor.assumeIsolated {
-                if type == "ready" { avatar.pageReady() } else { print("avatar: \(body)") }
+                if type == "ready" {
+                    avatar.pageReady()
+                } else if type == "snapshot", let url = body["detail"] as? String, let still = Self.blurred(url) {
+                    avatar.onStill?(still)
+                } else {
+                    print("avatar: \(type)")
+                }
             }
         }
     }

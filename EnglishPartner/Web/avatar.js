@@ -44,7 +44,8 @@ let ready = null;
 let loaded = false;  // face commands wait until a character is on screen
 let streaming = false;
 let hidden = false;  // chat mode: the face is paused, so mouth shapes are skipped, not queued
-let pieces = [];     // spoken pieces still playing or coming up, to resync when the face shows again
+let pieces = [];
+let roomImage = null;  // the current room photo, drawn under the avatar in chat snapshots     // spoken pieces still playing or coming up, to resync when the face shows again
 
 async function init() {
   head = new TalkingHead(document.getElementById("avatar"), {
@@ -127,7 +128,7 @@ window.avatar = {
   visible(on) {
     if (!head) return;
     hidden = !on;
-    if (!on) { head.stop(); return; }
+    if (!on) { snapshot(); head.stop(); return; }
     head.start();
     // Back from chat: drop what was skipped and pick up the current piece at the spot being
     // heard now, so the lips match the voice (nothing moves if she has already finished).
@@ -143,6 +144,12 @@ window.avatar = {
   },
   background(name) {
     document.body.style.background = BACKGROUNDS[name] || BACKGROUNDS.plain;
+    roomImage = null;
+    if (name in BACKGROUNDS && name !== "plain") {
+      const img = new Image();
+      img.onload = () => { roomImage = img; };
+      img.src = `bg/${name}.jpg`;
+    }
   },
   nod() {
     const now = Date.now();
@@ -151,6 +158,31 @@ window.avatar = {
     head.playGesture("yes", 0.7);
   },
 };
+
+// A still of the room and character for the chat background (blurred in Swift). WebGL keeps no
+// frame after it's shown (and WKWebView.takeSnapshot skips WebGL), so draw one frame and copy it
+// in the same task. Small (1x JPEG): it's blurred anyway.
+function snapshot() {
+  if (!loaded) return;
+  try {
+    const w = window.innerWidth, h = window.innerHeight;
+    const c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    const g = c.getContext("2d");
+    g.fillStyle = "#12151b";
+    g.fillRect(0, 0, w, h);
+    if (roomImage) {
+      const s = Math.max(w / roomImage.width, h / roomImage.height);
+      const iw = roomImage.width * s, ih = roomImage.height * s;
+      g.drawImage(roomImage, (w - iw) / 2, (h - ih) / 2, iw, ih);
+    }
+    head.renderer.render(head.scene, head.camera);
+    g.drawImage(head.renderer.domElement, 0, 0, w, h);
+    post("snapshot", c.toDataURL("image/jpeg", 0.7));
+  } catch (e) {
+    post("error", "snapshot: " + e);
+  }
+}
 
 function schedule(p) {
   timers.push(setTimeout(() => play(p), Math.max(0, p.atMs - Date.now())));
