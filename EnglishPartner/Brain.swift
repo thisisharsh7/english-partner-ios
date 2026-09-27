@@ -40,7 +40,7 @@ final class Brain {
         var first = true
         var full = ""
         for try await snapshot in session.streamResponse(to: text) {
-            full = snapshot.content
+            full = Self.spokenOnly(snapshot.content)
             while let cut = Self.cut(String(full.dropFirst(said.count)), first: first) {
                 let piece = String(full.dropFirst(said.count).prefix(cut))
                 said += piece
@@ -52,6 +52,29 @@ final class Brain {
         let rest = String(full.dropFirst(said.count)).trimmingCharacters(in: .whitespacesAndNewlines)
         if !rest.isEmpty { cont.yield(rest) }
         recent += ["Learner: \(text)", "You: \(full)"]
+    }
+
+    /// Keep only what Maya would say out loud. Apple's model sometimes writes like a script:
+    /// "(You laugh and say, "Oh no, what happened?")" or "*smiles*". Remove bracketed or starred
+    /// asides and narration, keep the quoted words, and hold back an aside that hasn't closed yet.
+    static func spokenOnly(_ raw: String) -> String {
+        var text = raw
+        for (open, close) in [("(", ")"), ("[", "]"), ("*", "*")] {
+            while let a = text.range(of: open) {
+                guard let b = text.range(of: close, range: a.upperBound..<text.endIndex) else {
+                    text = String(text[..<a.lowerBound])  // unfinished aside: wait for more text
+                    break
+                }
+                let inside = String(text[a.upperBound..<b.lowerBound])
+                // "(You laugh and say, "Oh no")": keep the quoted part if there is one.
+                let quoted = inside.firstMatch(of: /["“]([^"”]+)["”]/).map { String($0.1) } ?? ""
+                text.replaceSubrange(a.lowerBound..<b.upperBound, with: quoted)
+            }
+        }
+        // Narration without brackets: 'You laugh and say, "..."' or 'I smile:'.
+        text = text.replacing(/(?i)\b(you|i|she|maya)\s+(laugh|laughs|smile|smiles|chuckle|chuckles|giggle|grin|grins|sigh|sighs|nod|nods)[^,:."“]*(say|says|reply|replies)?\s*[,:]?\s*/, with: "")
+        text = text.replacing(/["“”]/, with: "")
+        return text.replacing(/\s{2,}/, with: " ").trimmingCharacters(in: .whitespaces)
     }
 
     /// Where to cut the next spoken piece out of `buf`, or nil to wait for more text.

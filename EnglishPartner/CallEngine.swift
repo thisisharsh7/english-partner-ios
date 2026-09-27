@@ -179,7 +179,7 @@ final class CallEngine {
             revealTask?.cancel()  // the transcript stops at the word she reached
             revealTask = nil
             let heard = lines.last(where: { !$0.fromLearner })?.text ?? ""
-            cutOffNote = "(The learner interrupted you; they only heard: \"\(heard)…\") "
+            cutOffNote = "Note: I interrupted you, and I only heard you say: \(heard)... Now I say: "
             audio.stopPlayback()
         }
         phase = .listening
