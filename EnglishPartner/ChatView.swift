@@ -8,7 +8,6 @@ struct ChatView<Controls: View>: View {
     @Bindable var call: CallEngine
     let name: String
     let status: String
-    let switchToVideo: () -> Void
     @ViewBuilder let controls: () -> Controls
 
     @State private var position = ScrollPosition(edge: .bottom)
@@ -93,7 +92,7 @@ struct ChatView<Controls: View>: View {
         HStack(spacing: 10) {
             Portrait(voice: call.voiceId, size: 38, ring: ringColor)
             VStack(alignment: .leading, spacing: 1) {
-                Text(name).font(.headline)
+                Text(name).font(.headline).fontDesign(.rounded)
                 HStack(spacing: 4) {
                     Text(status)
                     if let startedAt = call.startedAt {
@@ -104,12 +103,6 @@ struct ChatView<Controls: View>: View {
                 .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            Button(action: switchToVideo) {
-                Image(systemName: "video.fill").font(.body).foregroundStyle(.white).frame(width: 40, height: 40)
-            }
-            .buttonStyle(PressStyle())
-            .glassEffect(.regular.tint(.black.opacity(0.35)), in: .circle)
-            .accessibilityLabel("Switch to video")
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
         .glassEffect(.regular, in: .capsule)
@@ -128,7 +121,7 @@ struct ChatView<Controls: View>: View {
     private var emptyState: some View {
         VStack(spacing: 12) {
             Portrait(voice: call.voiceId, size: 80)
-            Text("Say hi to \(name) to start").font(.headline)
+            Text("Say hi to \(name) to start").font(.headline).fontDesign(.rounded)
             Text("Just talk. Your words appear here as you speak.").font(.caption).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
@@ -137,6 +130,8 @@ struct ChatView<Controls: View>: View {
 }
 
 private struct MessageRow: View {
+    /// Darker than the accent coral so white text passes contrast (5:1; the accent is 3:1).
+    static let bubbleCoral = Color(red: 0.79, green: 0.23, blue: 0.16)
     let line: CallEngine.Line
     let voice: String
     let lastOfGroup: Bool
@@ -150,7 +145,7 @@ private struct MessageRow: View {
             Text(line.text)
                 .font(.body)
                 .padding(.horizontal, 14).padding(.vertical, 9)
-                .background(line.fromLearner ? Color.accentColor : Color(white: 0.18), in: shape)
+                .background(line.fromLearner ? Self.bubbleCoral : Color(white: 0.18), in: shape)
                 .foregroundStyle(.white)
                 .frame(maxWidth: 300, alignment: line.fromLearner ? .trailing : .leading)
                 .opacity(line.text.isEmpty ? 0 : 1)
@@ -177,10 +172,10 @@ private struct LiveBubble: View {
             Spacer(minLength: 48)
             HStack(alignment: .center, spacing: 8) {
                 LevelBars(level: level)
-                Text(text).italic()
+                Text(text)
             }
             .padding(.horizontal, 14).padding(.vertical, 9)
-            .background(Color.accentColor.opacity(0.4), in: .rect(cornerRadius: 18))
+            .background(MessageRow.bubbleCoral.opacity(0.55), in: .rect(cornerRadius: 18))
             .frame(maxWidth: 300, alignment: .trailing)
         }
     }
@@ -239,7 +234,7 @@ struct Portrait: View {
             if let image = UIImage(named: "portrait_\(voice)") {
                 Image(uiImage: image).resizable().scaledToFill()
             } else {
-                Text(String((Persona.voices.first { $0.id == voice }?.name ?? "?").prefix(1)))
+                Text(String((Persona.voices.first { $0.id == voice }?.name ?? "?").prefix(1))).fontDesign(.rounded)
                     .font(.system(size: size * 0.45, weight: .bold))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Color.gray.gradient)

@@ -68,7 +68,8 @@ final class CallEngine {
                 smartTurn = try await SmartTurn.load()
             }
             if voice == nil || voice?.name != voiceId {
-                phase = .loading("Step 4 of 4: Maya's voice (about 350 MB, first time only)…")
+                let who = Persona.voices.first { $0.id == voiceId }?.name ?? "Maya"
+                phase = .loading("Step 4 of 4: \(who)'s voice (first time only)…")
                 voice = try await Voice.load(voice: voiceId)
             }
             let name = Persona.voices.first { $0.id == voiceId }?.name ?? "Maya"

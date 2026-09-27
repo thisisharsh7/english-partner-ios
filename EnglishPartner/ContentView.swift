@@ -106,7 +106,7 @@ struct ContentView: View {
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             Button { showSettings.toggle() } label: {
-                Image(systemName: "gearshape").font(.title3).foregroundStyle(.white).frame(width: 44, height: 44)
+                Image(systemName: "gearshape.fill").font(.title3).foregroundStyle(.white).frame(width: 44, height: 44)
             }
             .buttonStyle(PressStyle())
             // Dark glass without the interactive press glow, which flashed the circle white.
@@ -120,7 +120,7 @@ struct ContentView: View {
     private var dock: some View {
         VStack(spacing: 14) {
             VStack(spacing: 2) {
-                Text(name).font(.title.bold())
+                Text(name).font(.title.bold()).fontDesign(.rounded)
                 Text("\(accent) accent").font(.subheadline).foregroundStyle(.white.opacity(0.8))
             }
             .shadow(color: .black.opacity(0.5), radius: 8)
@@ -179,9 +179,9 @@ struct ContentView: View {
                 if call.isLoading { ProgressView().tint(.white) }
                 VStack(spacing: 2) {
                     if call.isLoading {
-                        Text(loadingText).font(.headline).lineLimit(1)
+                        Text(loadingText).font(.headline).lineLimit(2).multilineTextAlignment(.center)
                     } else {
-                        Label("Call \(name)", systemImage: "phone.fill").font(.headline).lineLimit(1)
+                        Label("Call \(name)", systemImage: "phone.fill").font(.headline).fontDesign(.rounded).lineLimit(1)
                     }
                     if call.isLoading {
                         Text("Downloaded \(call.downloadedMB) MB · keep this screen open").font(.caption2).opacity(0.8)
@@ -191,7 +191,7 @@ struct ContentView: View {
             .frame(maxWidth: .infinity, minHeight: 44).padding(.vertical, 6)
         }
         .buttonStyle(.glassProminent)
-        .tint(.green)
+        .tint(Color(red: 0.13, green: 0.55, blue: 0.25))  // darker than system green: white text stays readable
         .disabled(call.isLoading)
     }
 
@@ -222,7 +222,7 @@ struct ContentView: View {
                         ForEach(Self.backgrounds, id: \.0) { Text($0.1).tag($0.0) }
                     }
                     .pickerStyle(.menu)
-                    Toggle("Captions in calls", isOn: $captions)
+                    Toggle("Captions in Calls", isOn: $captions)
                 }
             }
             .navigationTitle("Settings")
@@ -253,7 +253,7 @@ struct ContentView: View {
                     Button("Cancel") { models.cancel() }.font(.caption)
                 }
                 if models.waitingForWiFi {
-                    Button("Use mobile data instead") {
+                    Button("Use Mobile Data") {
                         models.wifiOnly = false
                         models.download()
                     }
@@ -266,7 +266,7 @@ struct ContentView: View {
                     Text(msg).font(.caption).foregroundStyle(.orange)
                 }
                 Button("Download (\(ModelStore.sizeText))") { models.download() }.buttonStyle(.bordered)
-                Toggle("Wi-Fi only", isOn: $models.wifiOnly).font(.caption)
+                Toggle("Wi-Fi Only", isOn: $models.wifiOnly).font(.caption)
             }
         }
     }
@@ -302,7 +302,7 @@ struct ContentView: View {
 
     private var callHeader: some View {
         VStack(spacing: 6) {
-            Text(name).font(.title3.bold())
+            Text(name).font(.title3.bold()).fontDesign(.rounded)
             HStack(spacing: 8) {
                 Text(statusString)
                 if let startedAt = call.startedAt {
@@ -311,7 +311,7 @@ struct ContentView: View {
             }
             .font(.subheadline)
             .padding(.horizontal, 12).padding(.vertical, 5)
-            .background(.ultraThinMaterial, in: .capsule)
+            .glassEffect(.regular.tint(.black.opacity(0.35)), in: .capsule)
         }
         .padding(.top, 8)
     }
@@ -340,6 +340,7 @@ struct ContentView: View {
                 }
                 .buttonStyle(PressStyle())
                 .glassEffect(call.muted ? .regular.tint(.red.opacity(0.35)) : .regular.tint(.black.opacity(0.35)), in: .circle)
+                .accessibilityLabel(call.muted ? "Unmute" : "Mute")
                 Text(call.muted ? "Unmute" : "Mute").font(.caption)
             }
             control(videoMode ? "text.bubble.fill" : "video.fill", videoMode ? "Chat" : "Video", active: false) {
@@ -347,10 +348,11 @@ struct ContentView: View {
             }
             VStack(spacing: 6) {
                 Button { call.end() } label: {
-                    Image(systemName: "phone.down.fill").font(.title2).frame(width: 60, height: 60)
+                    Image(systemName: "phone.down.fill").font(.title3).frame(width: 54, height: 54)
                         .background(.red, in: .circle).foregroundStyle(.white)
                 }
                 .buttonStyle(PressStyle())
+                .accessibilityLabel("End call")
                 Text("End").font(.caption)
             }
         }
@@ -372,8 +374,7 @@ struct ContentView: View {
     // MARK: - Chat
 
     private var chat: some View {
-        ChatView(call: call, name: name, status: statusString,
-                 switchToVideo: { withAnimation { videoMode = true } }) { controls }
+        ChatView(call: call, name: name, status: statusString) { controls }
     }
 
     private var statusString: String {
