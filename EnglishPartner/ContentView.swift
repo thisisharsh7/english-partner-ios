@@ -179,12 +179,12 @@ struct ContentView: View {
                 if call.isLoading { ProgressView().tint(.white) }
                 VStack(spacing: 2) {
                     if call.isLoading {
-                        Text(loadingText).font(.headline).lineLimit(2).multilineTextAlignment(.center)
+                        Text(loadingText).font(.headline).fontDesign(.rounded).lineLimit(1)
                     } else {
                         Label("Call \(name)", systemImage: "phone.fill").font(.headline).fontDesign(.rounded).lineLimit(1)
                     }
-                    if call.isLoading {
-                        Text("Downloaded \(call.downloadedMB) MB · keep this screen open").font(.caption2).opacity(0.8)
+                    if call.isLoading && firstTimeDownload {
+                        Text("First time only · \(call.downloadedMB) MB").font(.caption2).opacity(0.8)
                     }
                 }
             }
@@ -195,10 +195,10 @@ struct ContentView: View {
         .disabled(call.isLoading)
     }
 
-    private var loadingText: String {
-        if case .loading(let msg) = call.phase { return msg }
-        return "Connecting…"
-    }
+    /// Like a phone call: just "Calling Priya…". The engine's internal steps (speech model, voice
+    /// detection, …) aren't shown; only a first-time download says why it's taking longer.
+    private var loadingText: String { firstTimeDownload ? "Getting \(name) ready…" : "Calling \(name)…" }
+    private var firstTimeDownload: Bool { call.downloadedMB > 5 }
 
     /// Set-once options, behind the gear: brain, background, captions. Dropdowns keep it short
     /// enough to fit the half-height sheet without scrolling.
@@ -381,7 +381,7 @@ struct ContentView: View {
         if call.muted { return "Muted" }
         switch call.phase {
         case .idle: return "Ready"
-        case .loading(let msg): return msg
+        case .loading: return "Connecting…"
         case .listening: return "Listening"
         case .thinking: return "Thinking…"
         case .speaking: return "Speaking"
