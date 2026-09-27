@@ -27,7 +27,6 @@ final class CallEngine {
     private var revealTask: Task<Void, Never>?
     /// Maya's words with the moment each one is heard, so the transcript shows them as she says them.
     private var schedule: [(word: String, at: Date)] = []
-    private var cutOffNote: String?  // tells the brain what the learner actually heard before cutting in
 
     var inCall: Bool { audio != nil }
 
@@ -99,16 +98,22 @@ final class CallEngine {
 
     // MARK: - Listening (off the main actor)
 
-    /// Voice detection works in 256 ms chunks. A turn starts when speech is heard (while Maya
-    /// talks, 2 chunks are needed so a cough doesn't stop her). At the first pause Smart Turn
-    /// decides whether the sentence is finished; Maya waits at most 3.5 s.
+    /// Voice detection works in 256 ms chunks. When Maya is quiet, a turn starts as soon as speech
+    /// is heard. While she talks, some of her own voice leaks from the iPhone speaker back into the
+    /// mic, so an interruption must be confirmed with words: she lowers her volume and transcribes,
+    /// and only stops once there are 2+ words that aren't her own sentence (echo). At the first
+    /// pause Smart Turn decides whether the sentence is finished; Maya waits at most 3.5 s.
     nonisolated private func listen(_ frames: AsyncStream<[Float]>) async {
         guard let (vad, smartTurn) = await MainActor.run(body: { () -> (VadManager, SmartTurn)? in
             guard let v = self.vad, let s = self.smartTurn else { return nil }
             return (v, s)
         }) else { return }
         let transcriber = Transcriber()
-        transcriber.onPartial = { text in Task { @MainActor in self.partial = text } }
+        let heard = LatestText()
+        transcriber.onPartial = { text in
+            heard.set(text)
+            Task { @MainActor in if self.showPartial { self.partial = text } }
+        }
 
         let chunkSize = 4_096
         var pending: [Float] = []
@@ -116,8 +121,9 @@ final class CallEngine {
         var preRoll: [Float] = []  // ~0.5 s before speech, so the first word isn't lost
         var turnAudio: [Float] = []
         var inTurn = false
-        var speechRun = 0
         var silentChunks = 0
+        var candidateSince: Date?  // possible interruption while Maya talks, not yet confirmed
+        var quietChunks = 0
 
         for await frame in frames {
             if Task.isCancelled { break }
@@ -131,18 +137,41 @@ final class CallEngine {
                 let speech = result.probability > 0.5
 
                 if !inTurn {
-                    speechRun = speech ? speechRun + 1 : 0
                     let mayaTalking = await MainActor.run { self.mayaTalking }
-                    if speech && mayaTalking { await MainActor.run { self.audio?.duck(true) } }
-                    if !speech && speechRun == 0 && mayaTalking { await MainActor.run { self.audio?.duck(false) } }
-                    if speechRun >= (mayaTalking ? 2 : 1) {
-                        inTurn = true
-                        silentChunks = 0
-                        turnAudio = preRoll + chunk
+                    if candidateSince == nil {
+                        preRoll = Array((preRoll + chunk).suffix(8_000))
+                        guard speech else { continue }
+                        turnAudio = preRoll
+                        heard.set("")
                         await transcriber.feed(turnAudio)
-                        await MainActor.run { self.learnerStarted() }
+                        if !mayaTalking {
+                            inTurn = true
+                            silentChunks = 0
+                            await MainActor.run { self.learnerStarted() }
+                        } else {
+                            candidateSince = Date()
+                            quietChunks = 0
+                            await MainActor.run { self.audio?.duck(true) }
+                        }
+                        continue
                     }
-                    preRoll = Array((preRoll + chunk).suffix(8_000))
+                    // Checking a possible interruption.
+                    turnAudio += chunk
+                    await transcriber.feed(chunk)
+                    quietChunks = speech ? 0 : quietChunks + 1
+                    let words = heard.get().lowercased().split(whereSeparator: { !$0.isLetter && $0 != "'" }).map(String.init)
+                    let mayaWords = await MainActor.run { self.mayaRecentWords }
+                    let ownEcho = !words.isEmpty && Double(words.filter(mayaWords.contains).count) / Double(words.count) >= 0.6
+                    if !mayaTalking || (words.count >= 2 && !ownEcho) {
+                        candidateSince = nil
+                        inTurn = true
+                        silentChunks = quietChunks
+                        await MainActor.run { self.learnerStarted() }
+                    } else if quietChunks >= 3 || Date().timeIntervalSince(candidateSince!) > 2.5 {
+                        candidateSince = nil  // her own echo, a cough, or noise: carry on
+                        await transcriber.cancel()
+                        await MainActor.run { self.audio?.duck(false) }
+                    }
                     continue
                 }
 
@@ -153,7 +182,6 @@ final class CallEngine {
                 let finished = silentChunks == 1 ? ((try? smartTurn.probability(turnAudio)) ?? 1) >= 0.5 : false
                 if finished || Double(silentChunks) * 0.256 >= 3.5 {
                     inTurn = false
-                    speechRun = 0
                     preRoll = []
                     let turnEnd = Date()
                     let text = await transcriber.finish()
@@ -169,17 +197,22 @@ final class CallEngine {
     }
 
     private var mayaTalking: Bool { (audio?.isSpeaking ?? false) || replyTask != nil }
+    private var showPartial = false
+    private var retriedGreeting = false  // only show live words once it's really the learner's turn
+    /// Words Maya is saying or just said, to recognise her own voice leaking into the mic.
+    private var mayaRecentWords: Set<String> {
+        Set(schedule.suffix(40).map { $0.word.lowercased().filter { $0.isLetter || $0 == "'" } })
+    }
 
     /// The learner started talking: if Maya is talking, she stops (barge-in).
     private func learnerStarted() {
         guard let audio else { return }
+        showPartial = true
         if audio.isSpeaking || replyTask != nil {
             replyTask?.cancel()
             replyTask = nil
             revealTask?.cancel()  // the transcript stops at the word she reached
             revealTask = nil
-            let heard = lines.last(where: { !$0.fromLearner })?.text ?? ""
-            cutOffNote = "Note: I interrupted you, and I only heard you say: \(heard)... Now I say: "
             audio.stopPlayback()
         }
         phase = .listening
@@ -217,8 +250,8 @@ final class CallEngine {
         if show { lines.append(Line(fromLearner: true, text: text)) }
         phase = .thinking
         schedule = []
-        let prompt = (show ? (cutOffNote ?? "") : "") + text
-        cutOffNote = nil
+        let prompt = text
+        showPartial = false
         replyTask = Task { [weak self] in
             let askedAt = Date()
             var first = true
@@ -241,7 +274,15 @@ final class CallEngine {
                     self.phase = .speaking
                 }
             } catch {
-                self?.lines.append(Line(fromLearner: false, text: "(Sorry, I lost my train of thought.)"))
+                print("reply failed: \(error)")
+                guard let self, !Task.isCancelled else { return }
+                if !show && !self.retriedGreeting {  // the greeting failed: try once more
+                    self.retriedGreeting = true
+                    self.replyTask = nil
+                    self.respond(to: text, show: false)
+                    return
+                }
+                self.lines.append(Line(fromLearner: false, text: "Sorry, could you say that again?"))
             }
             // Wait for the audio to finish, then it's the learner's turn.
             while !Task.isCancelled, audio.isSpeaking { try? await Task.sleep(for: .milliseconds(100)) }
@@ -252,4 +293,12 @@ final class CallEngine {
             }
         }
     }
+}
+
+/// The newest partial transcript, readable from the listening loop (set on the recogniser's task).
+final class LatestText: @unchecked Sendable {
+    private let lock = NSLock()
+    private var text = ""
+    func set(_ t: String) { lock.withLock { text = t } }
+    func get() -> String { lock.withLock { text } }
 }

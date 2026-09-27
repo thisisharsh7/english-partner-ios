@@ -39,8 +39,15 @@ final class Brain {
         var said = ""  // text already handed out
         var first = true
         var full = ""
-        for try await snapshot in session.streamResponse(to: text) {
+        // A spoken reply is a sentence or two; the cap stops the model rambling on.
+        let options = GenerationOptions(temperature: 0.8, maximumResponseTokens: 90)
+        for try await snapshot in session.streamResponse(to: text, options: options) {
             full = Self.spokenOnly(snapshot.content)
+            // Stop if it starts looping ("I'm really scared. I'm really scared...").
+            if let looped = Self.firstRepeat(in: full) {
+                full = looped
+                break
+            }
             while let cut = Self.cut(String(full.dropFirst(said.count)), first: first) {
                 let piece = String(full.dropFirst(said.count).prefix(cut))
                 said += piece
@@ -52,6 +59,20 @@ final class Brain {
         let rest = String(full.dropFirst(said.count)).trimmingCharacters(in: .whitespacesAndNewlines)
         if !rest.isEmpty { cont.yield(rest) }
         recent += ["Learner: \(text)", "You: \(full)"]
+    }
+
+    /// If a sentence repeats, return the text up to the first repeat; otherwise nil.
+    static func firstRepeat(in text: String) -> String? {
+        var seen = Set<String>()
+        var kept = ""
+        for match in text.matches(of: /[^.!?]+[.!?]+\s*/) {
+            let sentence = String(match.output)
+            let key = sentence.lowercased().filter(\.isLetter)
+            if key.count > 8 && seen.contains(key) { return kept }
+            seen.insert(key)
+            kept += sentence
+        }
+        return nil
     }
 
     /// Keep only what Maya would say out loud. Apple's model sometimes writes like a script:
