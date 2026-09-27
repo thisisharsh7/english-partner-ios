@@ -251,22 +251,37 @@ struct ContentView: View {
         .padding(.top, 8)
     }
 
+    /// The same control bar in video and chat: mute (a big mic showing the learner's level),
+    /// captions (video only), switch view, end.
     private var controls: some View {
         HStack(spacing: 18) {
-            control(call.muted ? "mic.slash.fill" : "mic.fill", call.muted ? "Unmute" : "Mute", active: call.muted) {
-                call.muted.toggle()
-            }
             if videoMode {
                 control(captions ? "captions.bubble.fill" : "captions.bubble", "Captions", active: captions) {
                     captions.toggle()
                 }
+            }
+            VStack(spacing: 6) {
+                Button { call.muted.toggle() } label: {
+                    ZStack {
+                        if !call.muted && !call.partial.isEmpty {
+                            LevelBars(level: call.micLevel).foregroundStyle(.white)
+                        } else {
+                            Image(systemName: call.muted ? "mic.slash.fill" : "mic.fill").font(.title2)
+                        }
+                    }
+                    .frame(width: 72, height: 72)
+                    .foregroundStyle(call.muted ? .red : .white)
+                    .contentTransition(.symbolEffect(.replace))
+                }
+                .glassEffect(call.muted ? .regular.tint(.red.opacity(0.35)).interactive() : .regular.interactive(), in: .circle)
+                Text(call.muted ? "Unmute" : "Mute").font(.caption)
             }
             control(videoMode ? "text.bubble.fill" : "video.fill", videoMode ? "Chat" : "Video", active: false) {
                 withAnimation { videoMode.toggle() }
             }
             VStack(spacing: 6) {
                 Button { call.end() } label: {
-                    Image(systemName: "phone.down.fill").font(.title2).frame(width: 64, height: 64)
+                    Image(systemName: "phone.down.fill").font(.title2).frame(width: 60, height: 60)
                         .background(.red, in: .circle).foregroundStyle(.white)
                 }
                 Text("End").font(.caption)
@@ -278,80 +293,19 @@ struct ContentView: View {
     private func control(_ icon: String, _ label: String, active: Bool, action: @escaping () -> Void) -> some View {
         VStack(spacing: 6) {
             Button(action: action) {
-                Image(systemName: icon).font(.title3).frame(width: 56, height: 56)
-                    .background(active ? AnyShapeStyle(.white) : AnyShapeStyle(.ultraThinMaterial), in: .circle)
+                Image(systemName: icon).font(.title3).frame(width: 54, height: 54)
                     .foregroundStyle(active ? .black : .white)
             }
+            .glassEffect(active ? .regular.tint(.white).interactive() : .regular.interactive(), in: .circle)
             Text(label).font(.caption)
         }
     }
 
     // MARK: - Chat
 
-    @State private var position = ScrollPosition(edge: .bottom)
-    @State private var atBottom = true
-
     private var chat: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 10) {
-                Text(String(name.prefix(1))).font(.headline).frame(width: 38, height: 38)
-                    .background(Self.color(for: call.voiceId).gradient, in: .circle)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(name).font(.headline)
-                    Text(statusString).font(.caption).foregroundStyle(.secondary)
-                }
-                Spacer()
-                if let startedAt = call.startedAt {
-                    Text(startedAt, style: .timer).font(.caption).monospacedDigit().foregroundStyle(.secondary)
-                }
-            }
-            .padding(.horizontal).padding(.vertical, 10)
-            Divider()
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 8) {
-                    ForEach(call.lines) { line in bubble(line) }
-                    if !call.partial.isEmpty {
-                        Text(call.partial).italic().padding(10)
-                            .background(Color.green.opacity(0.12), in: .rect(cornerRadius: 12))
-                            .frame(maxWidth: .infinity, alignment: .trailing)
-                    }
-                }
-                .padding()
-            }
-            .scrollPosition($position)
-            .defaultScrollAnchor(.bottom)
-            // Follow new words while they stream in, unless the learner scrolled up to read.
-            .onScrollGeometryChange(for: Bool.self) { g in
-                g.contentOffset.y + g.containerSize.height >= g.contentSize.height - 60
-            } action: { _, bottom in atBottom = bottom }
-            .onChange(of: chatVersion) {
-                if atBottom { withAnimation(.easeOut(duration: 0.2)) { position.scrollTo(edge: .bottom) } }
-            }
-            .overlay(alignment: .bottom) {
-                if !atBottom {
-                    Button { withAnimation { position.scrollTo(edge: .bottom) } } label: {
-                        Label("Latest", systemImage: "arrow.down").font(.caption.bold())
-                            .padding(.horizontal, 12).padding(.vertical, 6)
-                            .background(.ultraThinMaterial, in: .capsule)
-                    }
-                    .padding(.bottom, 8)
-                }
-            }
-            controls
-        }
-    }
-
-    /// Changes whenever anything visible in the chat changes (new line, streamed word, live words).
-    private var chatVersion: Int {
-        call.lines.count * 10_000 + (call.lines.last?.text.count ?? 0) * 10 + call.partial.count
-    }
-
-    private func bubble(_ line: CallEngine.Line) -> some View {
-        Text(line.text)
-            .padding(10)
-            .background(line.fromLearner ? Color.green.opacity(0.28) : Color.white.opacity(0.1), in: .rect(cornerRadius: 14))
-            .frame(maxWidth: .infinity, alignment: line.fromLearner ? .trailing : .leading)
-            .opacity(line.text.isEmpty ? 0 : 1)
+        ChatView(call: call, name: name, status: statusString,
+                 switchToVideo: { withAnimation { videoMode = true } }) { controls }
     }
 
     private var statusString: String {

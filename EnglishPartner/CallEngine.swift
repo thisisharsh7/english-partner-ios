@@ -25,6 +25,8 @@ final class CallEngine {
     /// Mute: the mic keeps running (echo cancellation needs it) but nothing is listened to.
     var muted = false { didSet { muteFlag.set(muted ? "1" : "") } }
     private let muteFlag = LatestText()
+    var micLevel: Double = 0  // 0-1, for the level meter while the learner talks
+    private var lastLevelUpdate = Date.distantPast
 
     private var audio: AudioIO?
     private var voice: Voice?
@@ -102,7 +104,12 @@ final class CallEngine {
             let audio = AudioIO()
             let (frames, sink) = AsyncStream<[Float]>.makeStream(bufferingPolicy: .unbounded)
             let muteFlag = self.muteFlag
-            audio.onMic = { if muteFlag.get().isEmpty { sink.yield($0) } }
+            audio.onMic = { [weak self] samples in
+                guard muteFlag.get().isEmpty else { return }
+                sink.yield(samples)
+                let rms = sqrt(samples.reduce(0) { $0 + $1 * $1 } / Float(max(samples.count, 1)))
+                Task { @MainActor in self?.updateLevel(Double(rms)) }
+            }
             try audio.start()
             self.audio = audio
             startedAt = Date()
@@ -113,6 +120,13 @@ final class CallEngine {
             phase = .failed("Couldn't start: \(error.localizedDescription)")
             end()
         }
+    }
+
+    /// Smoothed mic level for the meter, updated at most ~15 times a second.
+    private func updateLevel(_ rms: Double) {
+        guard Date().timeIntervalSince(lastLevelUpdate) > 0.066 else { return }
+        lastLevelUpdate = Date()
+        micLevel = micLevel * 0.5 + min(1, rms * 12) * 0.5
     }
 
     /// Bytes of downloaded models on this phone (Application Support + Caches).
