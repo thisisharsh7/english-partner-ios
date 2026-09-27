@@ -19,7 +19,12 @@ final class CallEngine {
     var partial = ""
     var voiceId = "af_heart" { didSet { avatar.voice = voiceId } }
     enum BrainChoice: String { case standard, smarter }
-    var brainChoice: BrainChoice = .standard
+    /// Remembered across launches (it used to reset to Standard every time the app restarted).
+    var brainChoice = BrainChoice(rawValue: UserDefaults.standard.string(forKey: "brain") ?? "") ?? .standard {
+        didSet { UserDefaults.standard.set(brainChoice.rawValue, forKey: "brain") }
+    }
+    /// Which brain this call is actually using, shown in the call header.
+    var usingSmarter = false
     var notice: String?  // e.g. why the smarter brain couldn't be used this time
     var startedAt: Date?  // for the call timer
     /// Mute: the mic keeps running (echo cancellation needs it) but nothing is listened to.
@@ -75,6 +80,7 @@ final class CallEngine {
             let name = Persona.voices.first { $0.id == voiceId }?.name ?? "Maya"
             let greeting = Persona.greeting(name: name)
             brain = nil
+            usingSmarter = false
             if useSmarter {
                 // A 4B model needs ~3 GB; check there's room (with Kokoro and speech running).
                 if os_proc_available_memory() > 3_200_000_000 || llamaBrain != nil {
@@ -83,6 +89,7 @@ final class CallEngine {
                     llamaBrain = nil
                     llamaBrain = try await Task.detached { try LlamaBrain(modelPath: path, name: name, greeting: greeting) }.value
                     brain = llamaBrain
+                    usingSmarter = true
                 } else {
                     notice = "Not enough free memory for the Smarter brain right now, so this call uses Standard. Close other apps and try again."
                 }

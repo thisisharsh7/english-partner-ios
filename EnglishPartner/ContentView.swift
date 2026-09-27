@@ -314,6 +314,10 @@ struct ContentView: View {
         VStack(spacing: 6) {
             Text(name).font(.title3.bold()).fontDesign(.rounded)
             HStack(spacing: 8) {
+                if call.usingSmarter {
+                    Image(systemName: "sparkles").foregroundStyle(Color.accentColor)
+                        .accessibilityLabel("Smarter brain")
+                }
                 Text(statusString)
                 if let startedAt = call.startedAt {
                     Text(startedAt, style: .timer).monospacedDigit()
