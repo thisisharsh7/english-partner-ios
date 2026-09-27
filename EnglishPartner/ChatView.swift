@@ -70,10 +70,11 @@ struct ChatView<Controls: View>: View {
                     following = true
                     withAnimation { position.scrollTo(edge: .bottom) }
                 } label: {
-                    Label("Latest", systemImage: "arrow.down").font(.caption.bold())
+                    Label("Latest", systemImage: "arrow.down").font(.caption.bold()).foregroundStyle(.white)
                         .padding(.horizontal, 12).padding(.vertical, 6)
                 }
-                .glassEffect(.regular.interactive(), in: .capsule)
+                .buttonStyle(PressStyle())
+                .glassEffect(.regular.tint(.black.opacity(0.35)), in: .capsule)
                 .opacity(following ? 0 : 1)
                 .allowsHitTesting(!following)
                 .animation(.easeInOut(duration: 0.2), value: following)
@@ -104,9 +105,10 @@ struct ChatView<Controls: View>: View {
             }
             Spacer()
             Button(action: switchToVideo) {
-                Image(systemName: "video.fill").font(.body).frame(width: 40, height: 40)
+                Image(systemName: "video.fill").font(.body).foregroundStyle(.white).frame(width: 40, height: 40)
             }
-            .glassEffect(.regular.interactive(), in: .circle)
+            .buttonStyle(PressStyle())
+            .glassEffect(.regular.tint(.black.opacity(0.35)), in: .circle)
             .accessibilityLabel("Switch to video")
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
@@ -181,6 +183,16 @@ private struct LiveBubble: View {
             .background(Color.accentColor.opacity(0.4), in: .rect(cornerRadius: 18))
             .frame(maxWidth: 300, alignment: .trailing)
         }
+    }
+}
+
+/// Tap feedback for buttons on dark glass: a slight shrink. Interactive glass flashed white instead.
+struct PressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.9 : 1)
+            .opacity(configuration.isPressed ? 0.85 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
 

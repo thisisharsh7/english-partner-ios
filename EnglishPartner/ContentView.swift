@@ -95,7 +95,7 @@ struct ContentView: View {
             Button { showSettings = true } label: {
                 Image(systemName: "gearshape").font(.title3).foregroundStyle(.white).frame(width: 44, height: 44)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressStyle())
             // Dark glass without the interactive press glow, which flashed the circle white.
             .glassEffect(.regular.tint(.black.opacity(0.35)), in: .circle)
             .accessibilityLabel("Settings")
@@ -325,7 +325,8 @@ struct ContentView: View {
                     .foregroundStyle(call.muted ? .red : .white)
                     .contentTransition(.symbolEffect(.replace))
                 }
-                .glassEffect(call.muted ? .regular.tint(.red.opacity(0.35)).interactive() : .regular.tint(.black.opacity(0.35)).interactive(), in: .circle)
+                .buttonStyle(PressStyle())
+                .glassEffect(call.muted ? .regular.tint(.red.opacity(0.35)) : .regular.tint(.black.opacity(0.35)), in: .circle)
                 Text(call.muted ? "Unmute" : "Mute").font(.caption)
             }
             control(videoMode ? "text.bubble.fill" : "video.fill", videoMode ? "Chat" : "Video", active: false) {
@@ -336,6 +337,7 @@ struct ContentView: View {
                     Image(systemName: "phone.down.fill").font(.title2).frame(width: 60, height: 60)
                         .background(.red, in: .circle).foregroundStyle(.white)
                 }
+                .buttonStyle(PressStyle())
                 Text("End").font(.caption)
             }
         }
@@ -348,7 +350,8 @@ struct ContentView: View {
                 Image(systemName: icon).font(.title3).frame(width: 54, height: 54)
                     .foregroundStyle(active ? .black : .white)
             }
-            .glassEffect(active ? .regular.tint(.white).interactive() : .regular.tint(.black.opacity(0.35)).interactive(), in: .circle)
+            .buttonStyle(PressStyle())
+            .glassEffect(active ? .regular.tint(.white) : .regular.tint(.black.opacity(0.35)), in: .circle)
             Text(label).font(.caption)
         }
     }
