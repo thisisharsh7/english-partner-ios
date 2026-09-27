@@ -200,27 +200,29 @@ struct ContentView: View {
     // MARK: - Video call
 
     private var videoCall: some View {
-        VStack(spacing: 10) {
-            callHeader
-            Spacer()
-            if captions, let text = currentCaption, !text.isEmpty {
-                Text(text)
-                    .font(.title3)
-                    .lineLimit(3)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 16).padding(.vertical, 10)
-                    .background(.black.opacity(0.55), in: .rect(cornerRadius: 14))
-                    .padding(.horizontal)
-            }
-            controls
-        }
-        // A dark fade behind captions and buttons so they stay readable over any outfit
-        // (a yellow hoodie washed out the glass buttons).
-        .background(alignment: .bottom) {
-            LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .top, endPoint: .bottom)
-                .frame(height: 260)
+        ZStack(alignment: .bottom) {
+            // A soft dark fade across the whole bottom edge so captions and buttons stay readable
+            // over any outfit (a yellow hoodie washed out the glass buttons).
+            LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom)
+                .frame(maxWidth: .infinity)
+                .frame(height: 280)
                 .ignoresSafeArea(edges: .bottom)
                 .allowsHitTesting(false)
+            VStack(spacing: 10) {
+                callHeader
+                Spacer()
+                if captions, let text = currentCaption, !text.isEmpty {
+                    Text(text)
+                        .font(.title3)
+                        .lineLimit(3)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 16).padding(.vertical, 10)
+                        .background(.black.opacity(0.55), in: .rect(cornerRadius: 14))
+                        .padding(.horizontal)
+                }
+                controls
+            }
+            .frame(maxWidth: .infinity)
         }
     }
 
