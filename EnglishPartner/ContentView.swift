@@ -214,6 +214,14 @@ struct ContentView: View {
             }
             controls
         }
+        // A dark fade behind captions and buttons so they stay readable over any outfit
+        // (a yellow hoodie washed out the glass buttons).
+        .background(alignment: .bottom) {
+            LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .top, endPoint: .bottom)
+                .frame(height: 260)
+                .ignoresSafeArea(edges: .bottom)
+                .allowsHitTesting(false)
+        }
     }
 
     /// What's being said right now: the learner's live words, or Maya's current line.
@@ -261,7 +269,7 @@ struct ContentView: View {
                     .foregroundStyle(call.muted ? .red : .white)
                     .contentTransition(.symbolEffect(.replace))
                 }
-                .glassEffect(call.muted ? .regular.tint(.red.opacity(0.35)).interactive() : .regular.interactive(), in: .circle)
+                .glassEffect(call.muted ? .regular.tint(.red.opacity(0.35)).interactive() : .regular.tint(.black.opacity(0.35)).interactive(), in: .circle)
                 Text(call.muted ? "Unmute" : "Mute").font(.caption)
             }
             control(videoMode ? "text.bubble.fill" : "video.fill", videoMode ? "Chat" : "Video", active: false) {
@@ -284,7 +292,7 @@ struct ContentView: View {
                 Image(systemName: icon).font(.title3).frame(width: 54, height: 54)
                     .foregroundStyle(active ? .black : .white)
             }
-            .glassEffect(active ? .regular.tint(.white).interactive() : .regular.interactive(), in: .circle)
+            .glassEffect(active ? .regular.tint(.white).interactive() : .regular.tint(.black.opacity(0.35)).interactive(), in: .circle)
             Text(label).font(.caption)
         }
     }
