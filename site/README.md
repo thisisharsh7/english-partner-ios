@@ -43,7 +43,10 @@ After deploying, make `og:image` in `index.html` an absolute URL (for example
 
 ## Notes
 
-- The hero loads only the 24 KB poster `assets/maya-poster.webp` at first. The live avatar
+- The phone screens are HTML/CSS rebuilds of the app's start, video call and chat screens (ContentView.swift,
+  ChatView.swift), sized in iOS points. The hero phone works like the app: Captions, Mute, Chat/Video, End, Call.
+- The hero loads only the ~32 KB poster `assets/maya-call.webp` at first (`maya-start.webp` for the start screen;
+  both rendered with the app's own camera framing). The live avatar
   (`assets/avatar/maya.glb`, 1.1 MB after `gltf-transform webp` + `meshopt`) loads after the page goes idle.
   It never loads on Save-Data. With reduced motion it waits for a "Show Maya in 3D" tap.
 - Portraits and the poster were rendered from the app's own avatars with TalkingHead.

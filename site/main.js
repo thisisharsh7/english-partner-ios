@@ -14,18 +14,19 @@ const FORM_ENDPOINT = "";
 const SITE = {
   waitlistCount: 1248,
   shareText: "I'm practising spoken English with Speaky: a video call with a friendly 3D character, fully offline on iPhone. Join the free beta:",
+  // Same order as Persona.voices in the app (the start screen's face row).
   characters: [
     { name: "Maya", accent: "American", portrait: "af_heart" },
-    { name: "Priya", accent: "Indian", portrait: "hf_alpha" },
+    { name: "Bella", accent: "American", portrait: "af_bella" },
     { name: "Emma", accent: "British", portrait: "bf_emma" },
     { name: "Michael", accent: "American", portrait: "am_michael" },
-    { name: "Arjun", accent: "Indian", portrait: "hm_omega" },
-    { name: "Bella", accent: "American", portrait: "af_bella" },
     { name: "George", accent: "British", portrait: "bm_george" },
+    { name: "Priya", accent: "Indian", portrait: "hf_alpha" },
     { name: "Mia", accent: "American", portrait: "af_sarah" },
-    { name: "Holly", accent: "British", portrait: "bf_isabella" },
     { name: "Zoe", accent: "American", portrait: "af_kore" },
     { name: "Ethan", accent: "American", portrait: "am_puck" },
+    { name: "Arjun", accent: "Indian", portrait: "hm_omega" },
+    { name: "Holly", accent: "British", portrait: "bf_isabella" },
   ],
   testimonials: [
     { name: "Aarav S.", place: "Pune", text: "In office meetings I used to stay quiet. After two weeks of calling Priya every night, I spoke first in stand-up. Nobody laughed." },
@@ -33,8 +34,8 @@ const SITE = {
     { name: "Fatima K.", place: "Dhaka", text: "I practise on the metro with no signal. It still works, and she waits when I think of the word." },
     { name: "Lucas M.", place: "São Paulo", text: "I interrupt George all the time and he just says “sorry, go on”. It feels like a real call, not an app." },
   ],
-  // The hero "Try it" chat: two rounds of tap-to-answer after Maya's greeting.
-  // Each answer maps to Maya's reply. After the last round the page shows the invite button.
+  greeting: "Hi, I'm Maya! How's your day going?",
+  // The hero "Try it" chat: two rounds of tap-to-answer after the greeting.
   demo: [
     [
       { you: "Pretty good, thanks!", maya: "Glad to hear it! What did you do today?" },
@@ -47,6 +48,15 @@ const SITE = {
       { you: "I cooked with my mother.", maya: "Lovely! What did you make together?" },
     ],
   ],
+  // The chat screen shown in "How it works".
+  sampleChat: [
+    { me: false, text: "Hi, I'm Maya! How's your day going?" },
+    { me: true, text: "It was good. I cooked for my family in the morning." },
+    { me: false, text: "That sounds lovely! What did you cook?" },
+    { me: true, text: "Poha and some chai. My mother liked it very much." },
+    { me: false, text: "Poha is so good for breakfast. Did she ask you to cook again tomorrow?" },
+  ],
+  sampleLive: "Haha, yes, she said I should make it every",
 };
 
 const STORAGE_KEY = "speaky-waitlist";
@@ -55,6 +65,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const fmt = (n) => n.toLocaleString("en-US");
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
 // ─── Waitlist ────────────────────────────────────────────────────────────────────────────────
 function readJoined() {
@@ -176,10 +187,60 @@ function initSticky() {
   const visible = new Map();
   const io = new IntersectionObserver((entries) => {
     entries.forEach((en) => visible.set(en.target, en.isIntersecting));
-    const anyForm = [...visible.values()].some(Boolean);
-    bar.classList.toggle("is-on", !anyForm && !readJoined());
+    bar.classList.toggle("is-on", ![...visible.values()].some(Boolean) && !readJoined());
   });
   $$(".waitlist").forEach((f) => io.observe(f));
+}
+
+// ─── The app's screens ───────────────────────────────────────────────────────────────────────
+// Chat rows like ChatView.swift: grouped by speaker, her photo beside her last bubble of a group,
+// "…" while she thinks, and the learner's live words in a faded bubble.
+function renderChat(list, lines, { thinking = false, live = "" } = {}) {
+  const face = `<img class="row__face" src="assets/portraits/${SITE.characters[0].portrait}.webp" alt="" width="28" height="28">`;
+  const rows = lines.map((l, i) => {
+    const first = i === 0 || lines[i - 1].me !== l.me;
+    const last = i === lines.length - 1 || lines[i + 1].me !== l.me;
+    const cls = `row ${l.me ? "row--me" : "row--her"}${first ? " is-first" : ""}${last ? " is-last" : ""}`;
+    return `<div class="${cls}">${l.me ? "" : face}<p class="bubble">${esc(l.text)}</p></div>`;
+  });
+  if (thinking) rows.push(`<div class="row row--her is-first is-last">${face}<div class="dots" aria-label="Maya is thinking"><i></i><i></i><i></i></div></div>`);
+  if (live) rows.push(`<div class="row row--me row--live is-first"><p class="bubble">${esc(live)}</p></div>`);
+  list.innerHTML = rows.join("");
+}
+
+function renderFaces(row) {
+  row.innerHTML = SITE.characters.map((c, i) =>
+    `<span class="face${i === 0 ? " is-on" : ""}"><img src="assets/portraits/${c.portrait}.webp" alt="" width="56" height="56" loading="lazy"></span>`).join("");
+}
+
+// Static copies of the hero phone for "How it works" (start screen, video call, chat).
+function renderSteps() {
+  const hero = $("#hero-phone");
+  $$("[data-clone]").forEach((slot) => {
+    const p = hero.cloneNode(true);
+    p.removeAttribute("id");
+    $$("[id]", p).forEach((el) => el.removeAttribute("id"));
+    p.querySelector("[data-avatar]")?.remove();
+    $$("img", p).forEach((img) => { img.loading = "lazy"; img.removeAttribute("fetchpriority"); img.alt = ""; });
+    $$("[aria-live]", p).forEach((el) => el.removeAttribute("aria-live"));
+    p.dataset.view = slot.dataset.clone;
+    p.dataset.captions = "on";
+    p.setAttribute("aria-hidden", "true");
+    p.removeAttribute("role");
+    p.removeAttribute("aria-label");
+    p.inert = true;
+    if (p.dataset.view === "video") {
+      $("[data-status]", p).textContent = "Speaking";
+      $("[data-timer]", p).textContent = "3:17";
+      $("[data-caption]", p).textContent = "That sounds fun! What did you cook?";
+    }
+    if (p.dataset.view === "chat") {
+      $("[data-timer]", p).textContent = "3:24";
+      $("[data-switch-label]", p).textContent = "Video";
+      renderChat($("[data-chat]", p), SITE.sampleChat, { live: SITE.sampleLive });
+    }
+    slot.append(p);
+  });
 }
 
 // ─── Characters and testimonials ─────────────────────────────────────────────────────────────
@@ -208,7 +269,7 @@ function renderQuotes() {
 // ─── Scroll reveal and phone tilt ────────────────────────────────────────────────────────────
 function initMotion() {
   if (reduceMotion.matches) return;
-  const targets = $$(".section .h2, .step, .feature, .quote, .final__inner, .demo__phones");
+  const targets = $$(".section .h2, .step, .feature, .quote, .final__inner");
   const io = new IntersectionObserver((entries) => entries.forEach((en) => {
     if (en.isIntersecting) { en.target.classList.add("is-in"); io.unobserve(en.target); }
   }), { rootMargin: "0px 0px -8% 0px" });
@@ -231,7 +292,11 @@ function initMotion() {
 // The poster image is the LCP element. The avatar (~1.1 MB GLB + ~1 MB of JS) loads only after
 // the page has painted and gone idle, never on Save-Data, and never on its own under
 // prefers-reduced-motion (a "Show Maya in 3D" button loads it on request instead).
-const FRAME = { cameraDistance: 0.8, cameraY: 0.5, cameraX: 0 };
+// Camera framing copied from the app (Web/avatar.js FRAMES).
+const FRAMES = {
+  start: { cameraDistance: 1.0, cameraY: 0.55, cameraX: -0.12 },
+  call: { cameraDistance: 0.5, cameraY: 0.42, cameraX: -0.12 },
+};
 
 function webglOK() {
   try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); } catch { return false; }
@@ -239,11 +304,22 @@ function webglOK() {
 
 let head = null;
 let streaming = false;
+let heroOnScreen = true;
+
+function frameFor(view) { return view === "start" ? FRAMES.start : FRAMES.call; }
+
+// The app pauses the 3D view in chat (it shows a blurred still instead).
+function syncAvatar() {
+  if (!head) return;
+  const phone = $("#hero-phone");
+  const run = heroOnScreen && !document.hidden && phone.dataset.view !== "chat";
+  if (run) head.start(); else head.stop();
+}
 
 async function loadAvatar() {
   const phone = $("#hero-phone");
   const { TalkingHead } = await import("talkinghead");
-  head = new TalkingHead($("#avatar"), {
+  head = new TalkingHead($("[data-avatar]", phone), {
     ttsEndpoint: "",
     lipsyncModules: ["en"],
     cameraView: "upper",
@@ -254,32 +330,27 @@ async function loadAvatar() {
     modelFPS: 30,
     avatarMood: "happy",
     avatarIdleEyeContact: 0.6,
+    // Same lighting as the app.
     lightAmbientIntensity: 1.5,
     lightDirectColor: 0xf2f2ff,
     lightDirectIntensity: 22,
   });
   head.renderer.toneMappingExposure = 0.8;
   await head.showAvatar({ url: "assets/avatar/maya.glb", body: "F", avatarMood: "happy", lipsyncLang: "en" });
-  head.setView("upper", FRAME);
+  head.setView("upper", frameFor(phone.dataset.view));
   phone.classList.add("is-live");
   head.makeEyeContact(3000);
 
-  // Pause rendering while the hero is off screen or the tab is hidden.
-  let onScreen = true;
-  new IntersectionObserver(([en]) => {
-    onScreen = en.isIntersecting;
-    if (onScreen && !document.hidden) head.start(); else head.stop();
-  }).observe(phone);
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden || !onScreen) head.stop(); else head.start();
-  });
+  new IntersectionObserver(([en]) => { heroOnScreen = en.isIntersecting; syncAvatar(); }).observe(phone);
+  document.addEventListener("visibilitychange", syncAvatar);
+  syncAvatar();
 
   // She glances at the pointer now and then, then comes back to eye contact.
   if (!reduceMotion.matches && matchMedia("(hover: hover)").matches) {
     let last = 0;
     addEventListener("pointermove", (e) => {
       const now = performance.now();
-      if (now - last < 1600 || !onScreen) return;
+      if (now - last < 1600 || !heroOnScreen || phone.dataset.view === "chat") return;
       last = now;
       head.lookAt(e.clientX, e.clientY, 700);
     }, { passive: true });
@@ -306,72 +377,6 @@ async function lipSync(line, totalMs) {
   }
 }
 
-// ─── "Try it: answer Maya" ───────────────────────────────────────────────────────────────────
-// A scripted two-round chat that shows how a call feels. Sound is off by default; turning it on
-// uses the browser's built-in speech voice, which differs from the app's own voices.
-let soundOn = false;
-
-function pickVoice() {
-  const voices = speechSynthesis.getVoices().filter((v) => v.lang.startsWith("en"));
-  return voices.find((v) => /samantha|female|zira|google us english/i.test(v.name)) || voices[0] || null;
-}
-
-async function speak(line) {
-  const caption = $("#call-caption"), state = $("#call-state");
-  caption.textContent = line;
-  state.textContent = "Speaking";
-  const ms = 350 + line.length * 62;
-  lipSync(line, ms);
-  if (soundOn && "speechSynthesis" in window) {
-    const u = new SpeechSynthesisUtterance(line);
-    const v = pickVoice();
-    if (v) u.voice = v;
-    u.rate = 0.95;
-    speechSynthesis.cancel();
-    const ended = new Promise((r) => { u.onend = r; u.onerror = r; });
-    speechSynthesis.speak(u);
-    await Promise.race([ended, wait(ms + 4000)]);
-  } else {
-    await wait(ms);
-  }
-  state.textContent = "Listening";
-  head?.makeEyeContact(2500);
-}
-
-function initTry() {
-  const chips = $("#chips"), end = $("#try-end"), caption = $("#call-caption");
-  let round = 0;
-  const render = () => {
-    chips.innerHTML = SITE.demo[round]
-      .map((o, i) => `<button class="reply" type="button" data-i="${i}">${o.you}</button>`).join("");
-  };
-  chips.addEventListener("click", async (e) => {
-    const b = e.target.closest(".reply");
-    if (!b || b.disabled) return;
-    const o = SITE.demo[round][Number(b.dataset.i)];
-    $$(".reply", chips).forEach((x) => { x.disabled = true; });
-    caption.textContent = `You: ${o.you}`;
-    await wait(700);
-    await speak(o.maya);
-    round += 1;
-    if (round < SITE.demo.length) { render(); $(".reply", chips).focus({ preventScroll: true }); return; }
-    chips.hidden = true;
-    end.hidden = false;
-  });
-  render();
-
-  if ("speechSynthesis" in window) {
-    const btn = $("#sound");
-    btn.hidden = false;
-    btn.addEventListener("click", () => {
-      soundOn = !soundOn;
-      btn.setAttribute("aria-pressed", String(soundOn));
-      $("span", btn).textContent = soundOn ? "Sound on" : "Sound off";
-      if (!soundOn) speechSynthesis.cancel();
-    });
-  }
-}
-
 function initAvatar() {
   if (!webglOK() || navigator.connection?.saveData) return;
   const start = () => loadAvatar().catch((err) => console.warn("3D avatar unavailable, keeping the poster", err));
@@ -386,12 +391,177 @@ function initAvatar() {
   if (document.readyState === "complete") go(); else addEventListener("load", go, { once: true });
 }
 
-// Hero call timer, so the mock call feels live.
-function initTimer() {
-  if (reduceMotion.matches) return;
-  const el = $("#call-timer");
-  let s = 42;
-  setInterval(() => { s += 1; el.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }, 1000);
+// ─── The interactive hero phone and "Try it: answer Maya" ────────────────────────────────────
+// The four call controls behave like the app: Captions, Mute, Chat/Video, End; End shows the
+// start screen and "Call Maya" starts a new call. Sound is off by default; turning it on uses the
+// browser's built-in speech voice, which differs from the app's own voices.
+const app = { lines: [], thinking: false, busy: false, seconds: 42, round: 0 };
+let soundOn = false;
+
+function pickVoice() {
+  const voices = speechSynthesis.getVoices().filter((v) => v.lang.startsWith("en"));
+  return voices.find((v) => /samantha|female|zira|google us english/i.test(v.name)) || voices[0] || null;
+}
+
+function heroEls() {
+  const p = $("#hero-phone");
+  return {
+    p, status: $("[data-status]", p), timer: $("[data-timer]", p), caption: $("[data-caption]", p),
+    chat: $("[data-chat]", p), muteLabel: $("[data-mute-label]", p), switchLabel: $("[data-switch-label]", p),
+  };
+}
+
+function setStatus(text) {
+  const { p, status } = heroEls();
+  status.textContent = p.dataset.muted === "true" ? "Muted" : text;
+}
+
+function drawChat() { renderChat(heroEls().chat, app.lines, { thinking: app.thinking }); }
+
+async function speak(line) {
+  const { caption } = heroEls();
+  caption.textContent = line;
+  setStatus("Speaking");
+  const ms = 350 + line.length * 62;
+  lipSync(line, ms);
+  if (soundOn && "speechSynthesis" in window) {
+    const u = new SpeechSynthesisUtterance(line);
+    const v = pickVoice();
+    if (v) u.voice = v;
+    u.rate = 0.95;
+    speechSynthesis.cancel();
+    const ended = new Promise((r) => { u.onend = r; u.onerror = r; });
+    speechSynthesis.speak(u);
+    await Promise.race([ended, wait(ms + 4000)]);
+  } else {
+    await wait(ms);
+  }
+  setStatus("Listening");
+  head?.makeEyeContact(2500);
+}
+
+function renderChips() {
+  $("#chips").innerHTML = SITE.demo[app.round]
+    .map((o, i) => `<button class="reply" type="button" data-i="${i}">${esc(o.you)}</button>`).join("");
+}
+
+async function startCall() {
+  const { p, caption, switchLabel } = heroEls();
+  p.dataset.view = "video";
+  switchLabel.textContent = "Chat";
+  $('[data-action="switch"]', p).setAttribute("aria-label", "Show chat");
+  head?.setView("upper", FRAMES.call);
+  syncAvatar();
+  app.seconds = 0;
+  app.lines = [{ me: false, text: SITE.greeting }];
+  app.round = 0;
+  $("#chips").hidden = false;
+  $("#try-end").hidden = true;
+  renderChips();
+  drawChat();
+  caption.textContent = "";
+  setStatus("Connecting…");
+  await wait(700);
+  await speak(SITE.greeting);
+}
+
+function initHeroPhone() {
+  const { p } = heroEls();
+  app.lines = [{ me: false, text: SITE.greeting }];
+  renderFaces($("[data-faces]", p));
+  drawChat();
+
+  p.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-action]");
+    if (!b) return;
+    const { caption, muteLabel, switchLabel } = heroEls();
+    switch (b.dataset.action) {
+      case "captions": {
+        if (p.dataset.view !== "video") return;
+        const on = p.dataset.captions !== "on";
+        p.dataset.captions = on ? "on" : "off";
+        b.setAttribute("aria-pressed", String(on));
+        break;
+      }
+      case "mute": {
+        const muted = p.dataset.muted !== "true";
+        p.dataset.muted = String(muted);
+        b.setAttribute("aria-pressed", String(muted));
+        b.setAttribute("aria-label", muted ? "Unmute" : "Mute");
+        muteLabel.textContent = muted ? "Unmute" : "Mute";
+        heroEls().status.textContent = muted ? "Muted" : "Listening";
+        break;
+      }
+      case "switch": {
+        const toChat = p.dataset.view === "video";
+        p.dataset.view = toChat ? "chat" : "video";
+        switchLabel.textContent = toChat ? "Video" : "Chat";
+        b.setAttribute("aria-label", toChat ? "Show video" : "Show chat");
+        syncAvatar();
+        break;
+      }
+      case "end":
+        if (soundOn) speechSynthesis.cancel();
+        head?.streamInterrupt();
+        p.dataset.view = "start";
+        head?.setView("upper", FRAMES.start);
+        syncAvatar();
+        caption.textContent = "";
+        break;
+      case "call":
+        if (!app.busy) { app.busy = true; await startCall(); app.busy = false; }
+        break;
+    }
+  });
+
+  // Try-it answers.
+  $("#chips").addEventListener("click", async (e) => {
+    const b = e.target.closest(".reply");
+    if (!b || app.busy) return;
+    const { caption } = heroEls();
+    if (p.dataset.view === "start") { app.busy = true; await startCall(); app.busy = false; return; }
+    if (p.dataset.muted === "true") { caption.textContent = "You're muted. Tap Unmute to talk."; return; }
+    app.busy = true;
+    const o = SITE.demo[app.round][Number(b.dataset.i)];
+    $$(".reply").forEach((x) => { x.disabled = true; });
+    // Like the app: the caption shows your words while you speak, then she thinks and answers.
+    caption.textContent = o.you;
+    app.lines.push({ me: true, text: o.you });
+    app.thinking = true;
+    drawChat();
+    setStatus("Thinking…");
+    await wait(900);
+    app.thinking = false;
+    app.lines.push({ me: false, text: o.maya });
+    drawChat();
+    await speak(o.maya);
+    app.round += 1;
+    app.busy = false;
+    if (app.round < SITE.demo.length) { renderChips(); $(".reply").focus({ preventScroll: true }); return; }
+    $("#chips").hidden = true;
+    $("#try-end").hidden = false;
+  });
+  renderChips();
+
+  if ("speechSynthesis" in window) {
+    const btn = $("#sound");
+    btn.hidden = false;
+    btn.addEventListener("click", () => {
+      soundOn = !soundOn;
+      btn.setAttribute("aria-pressed", String(soundOn));
+      $("span", btn).textContent = soundOn ? "Sound on" : "Sound off";
+      if (!soundOn) speechSynthesis.cancel();
+    });
+  }
+
+  // Call timer, like the app's (paused on the start screen; static under reduced motion).
+  if (!reduceMotion.matches) {
+    setInterval(() => {
+      if (p.dataset.view === "start") return;
+      app.seconds += 1;
+      heroEls().timer.textContent = `${Math.floor(app.seconds / 60)}:${String(app.seconds % 60).padStart(2, "0")}`;
+    }, 1000);
+  }
 }
 
 renderCharacters();
@@ -399,7 +569,7 @@ renderQuotes();
 renderCount();
 initForms();
 initSticky();
+initHeroPhone();
+renderSteps();
 initMotion();
-initTry();
-initTimer();
 initAvatar();
