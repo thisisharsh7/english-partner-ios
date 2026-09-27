@@ -164,6 +164,7 @@ struct ContentView: View {
                         Button { call.voiceId = v.id } label: {
                             Portrait(voice: v.id, size: selected ? 56 : 48, ring: selected ? .white : nil)
                                 .frame(width: 64, height: 64)
+                                .contentShape(.rect)
                         }
                         .buttonStyle(.plain)
                         .id(v.id)

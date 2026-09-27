@@ -158,9 +158,12 @@ private struct LiveBubble: View {
 }
 
 /// Tap feedback for buttons on dark glass: a slight shrink. Interactive glass flashed white instead.
+/// The whole frame is tappable: without contentShape only the icon's own pixels took taps, and the
+/// glass circle around it (outside the button) felt dead.
 struct PressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .contentShape(.rect)
             .scaleEffect(configuration.isPressed ? 0.9 : 1)
             .opacity(configuration.isPressed ? 0.85 : 1)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
