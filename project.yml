@@ -17,7 +17,12 @@ targets:
   EnglishPartner:
     type: application
     platform: iOS
-    sources: [EnglishPartner]
+    sources:
+      - path: EnglishPartner
+        excludes: ["Web/**"]
+      - path: EnglishPartner/Web  # avatar page + three.js/TalkingHead (scripts/fetch_web_assets.py)
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: FluidAudio
       - framework: vendor/llama.xcframework  # scripts/fetch_vendor.sh downloads this pinned build

@@ -5,7 +5,12 @@ struct ContentView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 16) {
+            VStack(spacing: 12) {
+                AvatarView(avatar: call.avatar)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 300)
+                    .clipShape(.rect(cornerRadius: 20))
+                    .padding(.horizontal)
                 status
                 ScrollViewReader { proxy in
                     ScrollView {

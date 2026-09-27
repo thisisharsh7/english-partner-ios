@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <style>
+    html, body { margin: 0; height: 100%; background: radial-gradient(ellipse at center, #232a38 0%, #12151b 75%); overflow: hidden; }
+    #avatar { position: absolute; inset: 0; }
+    #loading { position: absolute; inset: 0; display: grid; place-items: center; color: #9aa1b2; font: 15px -apple-system, sans-serif; }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./vendor/three/build/three.module.js",
+      "three/addons/": "./vendor/three/examples/jsm/",
+      "talkinghead": "./vendor/talkinghead/modules/talkinghead.mjs"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="avatar"></div>
+  <div id="loading">Loading…</div>
+  <script type="module" src="avatar.js"></script>
+</body>
+</html>

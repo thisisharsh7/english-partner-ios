@@ -12,11 +12,12 @@ final class CallEngine {
     enum Phase: Equatable { case idle, loading(String), listening, thinking, speaking, failed(String) }
     struct Line: Identifiable { let id = UUID(); let fromLearner: Bool; var text: String }
 
-    var phase: Phase = .idle
+    var phase: Phase = .idle { didSet { avatarState() } }
+    let avatar = Avatar()
     var downloadedMB = 0  // grows while first-time models download, so the learner sees progress
     var lines: [Line] = []
     var partial = ""
-    var voiceId = "af_heart"
+    var voiceId = "af_heart" { didSet { avatar.voice = voiceId } }
     enum BrainChoice: String { case standard, smarter }
     var brainChoice: BrainChoice = .standard
     var notice: String?  // e.g. why the smarter brain couldn't be used this time
@@ -217,6 +218,7 @@ final class CallEngine {
                 await transcriber.feed(chunk)
                 silentChunks = result.probability < 0.35 ? silentChunks + 1 : 0
                 guard silentChunks > 0 else { continue }
+                if silentChunks == 1 { await MainActor.run { self.avatar.nod() } }  // a natural pause
                 let finished = silentChunks == 1 ? ((try? smartTurn.probability(turnAudio)) ?? 1) >= 0.5 : false
                 if finished || Double(silentChunks) * 0.256 >= 3.5 {
                     inTurn = false
@@ -242,6 +244,15 @@ final class CallEngine {
         await transcriber.cancel()
     }
 
+    private func avatarState() {
+        switch phase {
+        case .listening: avatar.state("listening")
+        case .thinking: avatar.state("thinking")
+        case .speaking: avatar.state("speaking")
+        default: avatar.state("idle")
+        }
+    }
+
     /// Maya is talking, or stopped less than a second ago (her voice can still echo in the room).
     private var mayaTalking: Bool {
         (audio?.isSpeaking ?? false) || replyTask != nil || Date().timeIntervalSince(mayaStoppedAt) < 1.0
@@ -262,6 +273,7 @@ final class CallEngine {
             replyTask = nil
             revealTask?.cancel()  // the transcript stops at the word she reached
             revealTask = nil
+            avatar.interrupt()
             audio.stopPlayback()
         }
         phase = .listening
@@ -295,10 +307,15 @@ final class CallEngine {
         let weights = words.map { Double($0.count + 1) }
         let total = weights.reduce(0, +)
         var t = 0.0
+        var times: [Double] = [], durations: [Double] = []
         for (w, weight) in zip(words, weights) {
             schedule.append((w, start.addingTimeInterval(t)))
-            t += seconds * weight / total
+            let d = seconds * weight / total
+            times.append(t)
+            durations.append(d * 0.9)
+            t += d
         }
+        avatar.say(words: words, times: times, durations: durations, start: start)
         if revealTask == nil {
             lines.append(Line(fromLearner: false, text: ""))
             let index = lines.count - 1

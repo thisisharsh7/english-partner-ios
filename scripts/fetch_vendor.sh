@@ -26,3 +26,6 @@ if [ ! -d vendor/llama.xcframework ]; then
   curl -L --retry 5 -s -o /tmp/llama-xcf.zip "https://github.com/ggml-org/llama.cpp/releases/download/$LLAMA/llama-$LLAMA-xcframework.zip"
   unzip -q -o /tmp/llama-xcf.zip -d /tmp/llama-xcf && mv /tmp/llama-xcf/build-apple/llama.xcframework vendor/
 fi
+
+# Avatar page assets (three.js, TalkingHead, avatars) bundled into the app.
+[ -f EnglishPartner/Web/vendor/talkinghead/avatars/david.glb ] || python3 scripts/fetch_web_assets.py
