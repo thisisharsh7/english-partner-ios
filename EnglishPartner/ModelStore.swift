@@ -25,6 +25,10 @@ final class ModelStore: NSObject {
     /// same identifier right away leaves the new one dead, so downloads never started.
     private var session: URLSession!
 
+    /// Where a stopped download's resume data is kept, so it continues instead of starting over.
+    nonisolated let resumeURL: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("models/download.resume")
+
     nonisolated let fileURL: URL = {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("models", isDirectory: true)
@@ -59,14 +63,20 @@ final class ModelStore: NSObject {
             return
         }
         session.getAllTasks { $0.forEach { $0.cancel() } }
+        state = .downloading(0)
+        if let resume = try? Data(contentsOf: resumeURL) {
+            try? FileManager.default.removeItem(at: resumeURL)
+            session.downloadTask(withResumeData: resume).resume()  // carries on from where it stopped
+            return
+        }
         var request = URLRequest(url: Self.url)
         request.allowsCellularAccess = !wifiOnly  // per request, so changing the switch needs no new session
-        state = .downloading(0)
         session.downloadTask(with: request).resume()
     }
 
     func cancel() {
         session.getAllTasks { $0.forEach { $0.cancel() } }
+        try? FileManager.default.removeItem(at: resumeURL)
         state = .missing
     }
 
@@ -99,8 +109,30 @@ extension ModelStore: URLSessionDownloadDelegate {
         }
     }
 
+    nonisolated func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
+                                didResumeAtOffset fileOffset: Int64, expectedTotalBytes: Int64) {
+        guard expectedTotalBytes > 0 else { return }
+        let p = Double(fileOffset) / Double(expectedTotalBytes)
+        Task { @MainActor in self.state = .downloading(p) }
+    }
+
+    /// iOS cancels background downloads when the app is swiped away, but hands back resume data the
+    /// next time the app opens. Keep it and carry on, instead of starting the 2.5 GB again.
     nonisolated func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        guard let error, (error as NSError).code != NSURLErrorCancelled else { return }
-        Task { @MainActor in self.state = .failed("Download stopped: \(error.localizedDescription). Tap Download to resume.") }
+        guard let error = error as NSError? else { return }
+        let resume = error.userInfo[NSURLSessionDownloadTaskResumeData] as? Data
+        if let resume { try? resume.write(to: resumeURL) }
+        let forceQuit = (error.userInfo[NSURLErrorBackgroundTaskCancelledReasonKey] as? Int)
+            == NSURLErrorCancelledReasonUserForceQuitApplication
+        if forceQuit, resume != nil {
+            Task { @MainActor in self.download() }
+            return
+        }
+        guard error.code != NSURLErrorCancelled else { return }  // our own Cancel
+        Task { @MainActor in
+            self.state = .failed(resume != nil
+                ? "Download paused (\(error.localizedDescription)). Tap Download to continue."
+                : "Download stopped: \(error.localizedDescription). Tap Download to try again.")
+        }
     }
 }
