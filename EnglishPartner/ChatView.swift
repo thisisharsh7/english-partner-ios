@@ -47,12 +47,15 @@ struct ChatView<Controls: View>: View {
         .defaultScrollAnchor(.bottom)
         .defaultScrollAnchor(.bottom, for: .sizeChanges)
         .onScrollPhaseChange { _, new in phase = new }
-        .onScrollGeometryChange(for: CGFloat.self) { g in
-            // How far the newest line is below the visible area (the controls inset excluded).
-            g.contentSize.height - (g.contentOffset.y + g.containerSize.height - g.contentInsets.bottom)
-        } action: { _, distance in
-            if distance < 24 {
-                following = true
+        .onScrollGeometryChange(for: [CGFloat].self) { g in
+            let visible = g.containerSize.height - g.contentInsets.top - g.contentInsets.bottom
+            // [how far the newest line is below the visible area, how much the chat overflows it]
+            return [g.contentSize.height - (g.contentOffset.y + g.containerSize.height - g.contentInsets.bottom),
+                    g.contentSize.height - visible]
+        } action: { _, v in
+            let distance = v[0], overflow = v[1]
+            if overflow <= 0 || distance < 24 {
+                following = true  // everything fits, or back at the newest line: no "Latest"
             } else if distance > 80 && (phase == .interacting || phase == .decelerating) {
                 following = false
             }

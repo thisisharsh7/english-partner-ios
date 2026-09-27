@@ -388,7 +388,9 @@ struct ContentView: View {
     @ViewBuilder private var chatBackdrop: some View {
         if let chatStill, !reduceTransparency {
             ZStack {
-                Image(uiImage: chatStill).resizable().scaledToFill()
+                // In an overlay on a clear view, so the fill never grows the layout (a bare
+                // scaledToFill image made the screen taller and pushed the controls off).
+                Color.clear.overlay { Image(uiImage: chatStill).resizable().scaledToFill() }.clipped()
                 Color.black.opacity(0.35)
                 LinearGradient(stops: [.init(color: .black.opacity(0.35), location: 0),
                                        .init(color: .clear, location: 0.22),
