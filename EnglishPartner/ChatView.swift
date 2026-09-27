@@ -12,7 +12,11 @@ struct ChatView<Controls: View>: View {
     @ViewBuilder let controls: () -> Controls
 
     @State private var position = ScrollPosition(edge: .bottom)
-    @State private var atBottom = true
+    /// Follow the newest words until the learner drags up to read; back on at the bottom or on "Latest".
+    /// Decided by what the learner did, not by distance alone: new lines grow the content faster than
+    /// any distance threshold, which used to switch following off and leave the button stuck.
+    @State private var following = true
+    @State private var phase: ScrollPhase = .idle
 
     var body: some View {
         ScrollView {
@@ -42,22 +46,37 @@ struct ChatView<Controls: View>: View {
         }
         .scrollPosition($position)
         .defaultScrollAnchor(.bottom)
-        .onScrollGeometryChange(for: Bool.self) { g in
-            g.contentOffset.y + g.containerSize.height >= g.contentSize.height - 60
-        } action: { _, bottom in atBottom = bottom }
+        .defaultScrollAnchor(.bottom, for: .sizeChanges)
+        .onScrollPhaseChange { _, new in phase = new }
+        .onScrollGeometryChange(for: CGFloat.self) { g in
+            // How far the newest line is below the visible area (the controls inset excluded).
+            g.contentSize.height - (g.contentOffset.y + g.containerSize.height - g.contentInsets.bottom)
+        } action: { _, distance in
+            if distance < 24 {
+                following = true
+            } else if distance > 80 && (phase == .interacting || phase == .decelerating) {
+                following = false
+            }
+        }
         .onChange(of: version) {
-            if atBottom { withAnimation(.easeOut(duration: 0.2)) { position.scrollTo(edge: .bottom) } }
+            if following { withAnimation(.easeOut(duration: 0.2)) { position.scrollTo(edge: .bottom) } }
         }
         .safeAreaInset(edge: .top) { header }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 8) {
-                if !atBottom {
-                    Button { withAnimation { position.scrollTo(edge: .bottom) } } label: {
-                        Label("Latest", systemImage: "arrow.down").font(.caption.bold())
-                            .padding(.horizontal, 12).padding(.vertical, 6)
-                    }
-                    .glassEffect(.regular.interactive(), in: .capsule)
+                // Always laid out, only faded in: showing it must not change the inset (that moved the
+                // content, which read as "not at the bottom" and kept the button up).
+                Button {
+                    following = true
+                    withAnimation { position.scrollTo(edge: .bottom) }
+                } label: {
+                    Label("Latest", systemImage: "arrow.down").font(.caption.bold())
+                        .padding(.horizontal, 12).padding(.vertical, 6)
                 }
+                .glassEffect(.regular.interactive(), in: .capsule)
+                .opacity(following ? 0 : 1)
+                .allowsHitTesting(!following)
+                .animation(.easeInOut(duration: 0.2), value: following)
                 controls()
             }
         }
