@@ -162,7 +162,13 @@ final class CallEngine {
                     let words = heard.get().lowercased().split(whereSeparator: { !$0.isLetter && $0 != "'" }).map(String.init)
                     let mayaWords = await MainActor.run { self.mayaRecentWords }
                     let ownEcho = !words.isEmpty && Double(words.filter(mayaWords.contains).count) / Double(words.count) >= 0.6
-                    if !mayaTalking || (words.count >= 2 && !ownEcho) {
+                    if words.count >= 2 && !ownEcho {
+                        candidateSince = nil
+                        inTurn = true
+                        silentChunks = quietChunks
+                        await MainActor.run { self.learnerStarted() }
+                    } else if !mayaTalking && words.count == 1 && !ownEcho {
+                        // A one-word answer ("Yes") after Maya finished is a real turn.
                         candidateSince = nil
                         inTurn = true
                         silentChunks = quietChunks
@@ -184,8 +190,13 @@ final class CallEngine {
                     inTurn = false
                     preRoll = []
                     let turnEnd = Date()
-                    let text = await transcriber.finish()
+                    var text = await transcriber.finish()
                     let asrSecs = Date().timeIntervalSince(turnEnd)
+                    let mayaWords = await MainActor.run { self.mayaRecentWords }
+                    let said = text.lowercased().split(whereSeparator: { !$0.isLetter && $0 != "'" }).map(String.init)
+                    if said.count >= 2, Double(said.filter(mayaWords.contains).count) / Double(said.count) >= 0.8 {
+                        text = ""  // her own voice picked up by the mic, not the learner
+                    }
                     await MainActor.run { self.partial = "" }
                     if !text.isEmpty {
                         await MainActor.run { self.respond(to: text, show: true, turnEnd: turnEnd, asrSecs: asrSecs) }
@@ -196,7 +207,11 @@ final class CallEngine {
         await transcriber.cancel()
     }
 
-    private var mayaTalking: Bool { (audio?.isSpeaking ?? false) || replyTask != nil }
+    /// Maya is talking, or stopped less than a second ago (her voice can still echo in the room).
+    private var mayaTalking: Bool {
+        (audio?.isSpeaking ?? false) || replyTask != nil || Date().timeIntervalSince(mayaStoppedAt) < 1.0
+    }
+    private var mayaStoppedAt = Date.distantPast
     private var showPartial = false
     private var retriedGreeting = false  // only show live words once it's really the learner's turn
     /// Words Maya is saying or just said, to recognise her own voice leaking into the mic.
@@ -289,6 +304,7 @@ final class CallEngine {
             if !Task.isCancelled, let self {
                 self.replyTask = nil
                 self.revealTask = nil
+                self.mayaStoppedAt = Date()
                 self.phase = .listening
             }
         }

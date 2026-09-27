@@ -40,7 +40,7 @@ final class Brain {
         var first = true
         var full = ""
         // A spoken reply is a sentence or two; the cap stops the model rambling on.
-        let options = GenerationOptions(temperature: 0.8, maximumResponseTokens: 90)
+        let options = GenerationOptions(temperature: 0.8, maximumResponseTokens: 120)
         for try await snapshot in session.streamResponse(to: text, options: options) {
             full = Self.spokenOnly(snapshot.content)
             // Stop if it starts looping ("I'm really scared. I'm really scared...").
@@ -55,6 +55,11 @@ final class Brain {
                 let clean = piece.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !clean.isEmpty { cont.yield(clean) }
             }
+        }
+        // If the length cap cut the reply mid-sentence, end at the last complete sentence.
+        if let end = full.lastIndex(where: { ".!?".contains($0) }), full.distance(from: end, to: full.endIndex) > 1,
+           full.distance(from: full.startIndex, to: end) >= said.count {
+            full = String(full[...end])
         }
         let rest = String(full.dropFirst(said.count)).trimmingCharacters(in: .whitespacesAndNewlines)
         if !rest.isEmpty { cont.yield(rest) }
