@@ -1,0 +1,51 @@
+# Speaky landing page
+
+A static page (`index.html`, `style.css`, `main.js`) with no build step. three.js 0.180.0 and TalkingHead
+load from jsDelivr, pinned to the same versions the app uses. Everything else is in `assets/` (about 1.5 MB).
+
+## Preview
+
+```sh
+cd site && python3 -m http.server 8790   # then open http://127.0.0.1:8790
+```
+
+ES modules don't load from `file://`, so open the page through a server.
+
+## Edit the content
+
+The `SITE` block at the top of `main.js` holds the waitlist count, the characters, the testimonials, the
+share text and the "Try it: answer Maya" script. The waitlist count (1,248) and the testimonials are
+**placeholders**, so replace them before a public launch. The FAQ and other copy are in `index.html`.
+
+## Collect emails
+
+Until `FORM_ENDPOINT` in `main.js` is set, a sign-up is only saved in that visitor's browser
+(localStorage), so nobody receives it. To collect emails, set `FORM_ENDPOINT` to one of these:
+
+- **Formspree:** create a form, then use `https://formspree.io/f/<form-id>`. The page POSTs JSON
+  `{ email, source, ref, joinedAt }`.
+- **Google Sheets via Apps Script:** in a sheet, open Extensions > Apps Script and add
+  `function doPost(e) { SpreadsheetApp.getActiveSheet().appendRow([new Date(), e.parameter.email, e.parameter.ref]); return ContentService.createTextOutput("ok"); }`.
+  Deploy it as a web app (access: Anyone) and use the `.../exec` URL. The page sends it a plain form POST
+  (`no-cors`), because Apps Script doesn't answer CORS preflights.
+
+Shared links carry `?ref=share`, which is sent as `ref`, so you can count sign-ups that came from sharing.
+
+## Deploy
+
+- **Netlify or Cloudflare Pages:** drag the `site/` folder onto the dashboard (Netlify Drop, or Pages >
+  Upload assets). No build command is needed.
+- **GitHub Pages:** it can only publish from `/` or `/docs`, so serve `site/` with a Pages workflow
+  (`actions/upload-pages-artifact` with `path: site`). Pages on a private repo needs a paid plan.
+
+After deploying, make `og:image` in `index.html` an absolute URL (for example
+`https://your-domain/assets/og.png`), because some link previews ignore relative image paths.
+
+## Notes
+
+- The hero loads only the 24 KB poster `assets/maya-poster.webp` at first. The live avatar
+  (`assets/avatar/maya.glb`, 1.1 MB after `gltf-transform webp` + `meshopt`) loads after the page goes idle.
+  It never loads on Save-Data. With reduced motion it waits for a "Show Maya in 3D" tap.
+- Portraits and the poster were rendered from the app's own avatars with TalkingHead.
+- Maya's model (`brunette.glb`) and the other character models are CC BY-NC 4.0. They're fine for this
+  non-commercial beta page but not for commercial use.
