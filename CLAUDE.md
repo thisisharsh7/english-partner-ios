@@ -19,3 +19,4 @@ Target: iPhone 16, iOS 26+. Research notes: ~/Developer/research_notes/Offline A
 - Don't add soniqo/speech-swift: it pulls ~30 packages (web server, NIO, WhisperKit, swift-syntax) and hangs resolving. Use FluidAudio (no dependencies) + our own CoreML Smart Turn loader.
 - FluidAudio's VAD runs in 256 ms chunks (4096 samples at 16 kHz); keep the RNN state with processStreamingChunk.
 - Apple's Foundation Model writes script-style stage directions ("(You laugh and say, ...)", "*smiles*"); every reply must go through Brain.spokenOnly before it's spoken or shown, and prompts shouldn't contain bracketed notes.
+- Apple's model follows a seeded Transcript (instructions + example turns + greeting as her reply) much better than a long rule list or a fake bracketed user message; keep instructions under ~120 words with no quoted phrases.

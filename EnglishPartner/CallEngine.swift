@@ -57,7 +57,8 @@ final class CallEngine {
                 voice = try await Voice.load(voice: voiceId)
             }
             let name = Persona.voices.first { $0.id == voiceId }?.name ?? "Maya"
-            brain = Brain(instructions: Persona.instructions(name: name))
+            let greeting = Persona.greeting(name: name)
+            brain = Brain(name: name, greeting: greeting)
             lines = []
             let audio = AudioIO()
             let (frames, sink) = AsyncStream<[Float]>.makeStream(bufferingPolicy: .unbounded)
@@ -65,7 +66,7 @@ final class CallEngine {
             try audio.start()
             self.audio = audio
             listener = Task.detached { [weak self] in await self?.listen(frames) }
-            respond(to: "(The call starts. Greet me and ask your first question.)", show: false)
+            speakGreeting(greeting)
         } catch {
             phase = .failed("Couldn't start: \(error.localizedDescription)")
             end()
@@ -123,6 +124,7 @@ final class CallEngine {
         var inTurn = false
         var silentChunks = 0
         var candidateSince: Date?  // possible interruption while Maya talks, not yet confirmed
+        var startedDuringMaya = false  // only such turns can be her own echo
         var quietChunks = 0
 
         for await frame in frames {
@@ -146,9 +148,11 @@ final class CallEngine {
                         await transcriber.feed(turnAudio)
                         if !mayaTalking {
                             inTurn = true
+                            startedDuringMaya = false
                             silentChunks = 0
                             await MainActor.run { self.learnerStarted() }
                         } else {
+                            startedDuringMaya = true
                             candidateSince = Date()
                             quietChunks = 0
                             await MainActor.run { self.audio?.duck(true) }
@@ -194,7 +198,10 @@ final class CallEngine {
                     let asrSecs = Date().timeIntervalSince(turnEnd)
                     let mayaWords = await MainActor.run { self.mayaRecentWords }
                     let said = text.lowercased().split(whereSeparator: { !$0.isLetter && $0 != "'" }).map(String.init)
-                    if said.count >= 2, Double(said.filter(mayaWords.contains).count) / Double(said.count) >= 0.8 {
+                    // Her own voice picked up by the mic: only possible if it began while she was
+                    // talking. After that, repeating her words ("Oh no, what happened?") is the learner.
+                    if startedDuringMaya, said.count >= 2,
+                       Double(said.filter(mayaWords.contains).count) / Double(said.count) >= 0.8 {
                         text = ""  // her own voice picked up by the mic, not the learner
                     }
                     await MainActor.run { self.partial = "" }
@@ -212,8 +219,7 @@ final class CallEngine {
         (audio?.isSpeaking ?? false) || replyTask != nil || Date().timeIntervalSince(mayaStoppedAt) < 1.0
     }
     private var mayaStoppedAt = Date.distantPast
-    private var showPartial = false
-    private var retriedGreeting = false  // only show live words once it's really the learner's turn
+    private var showPartial = false  // only show live words once it's really the learner's turn
     /// Words Maya is saying or just said, to recognise her own voice leaking into the mic.
     private var mayaRecentWords: Set<String> {
         Set(schedule.suffix(40).map { $0.word.lowercased().filter { $0.isLetter || $0 == "'" } })
@@ -234,6 +240,25 @@ final class CallEngine {
     }
 
     // MARK: - Replying
+
+    /// Maya opens the call with a fixed greeting using her name (it's also her first reply in
+    /// the brain's history), so it's instant and always right.
+    private func speakGreeting(_ text: String) {
+        guard let voice, let audio else { return }
+        replyTask = Task { [weak self] in
+            guard let samples = try? await voice.synthesize(text), !Task.isCancelled, let self else { return }
+            let start = audio.play(samples)
+            self.scheduleWords(text, start: start, seconds: Double(samples.count) / Voice.sampleRate)
+            self.phase = .speaking
+            while !Task.isCancelled, audio.isSpeaking { try? await Task.sleep(for: .milliseconds(100)) }
+            if !Task.isCancelled {
+                self.replyTask = nil
+                self.revealTask = nil
+                self.mayaStoppedAt = Date()
+                self.phase = .listening
+            }
+        }
+    }
 
     /// Spread a spoken piece's words over its audio (longer words take longer) and reveal them
     /// in the transcript as they are heard.
@@ -291,12 +316,6 @@ final class CallEngine {
             } catch {
                 print("reply failed: \(error)")
                 guard let self, !Task.isCancelled else { return }
-                if !show && !self.retriedGreeting {  // the greeting failed: try once more
-                    self.retriedGreeting = true
-                    self.replyTask = nil
-                    self.respond(to: text, show: false)
-                    return
-                }
                 self.lines.append(Line(fromLearner: false, text: "Sorry, could you say that again?"))
             }
             // Wait for the audio to finish, then it's the learner's turn.
