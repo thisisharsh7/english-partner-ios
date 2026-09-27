@@ -3,7 +3,9 @@ import Speech
 
 /// Live speech-to-text with Apple's on-device SpeechAnalyzer, Indian English.
 /// Ported from the Mac app's asr/apple_stream.swift: one analyzer per learner turn,
-/// word-by-word partials, and the final text ~0.1-0.3 s after the turn ends.
+/// word-by-word partials, and the final text ~0.1-0.3 s after the turn ends. The next turn's
+/// analyzer is built and prepared as soon as one ends, so the first words of an interruption
+/// don't wait for a cold start.
 /// Chosen after testing on the learner's voice: it keeps their real mistakes.
 final class Transcriber {
     static let locale = Locale(identifier: "en-IN")
@@ -36,8 +38,10 @@ final class Transcriber {
         converter = format.flatMap { AVAudioConverter(from: inFormat, to: $0) }
         let (stream, cont) = AsyncStream<AnalyzerInput>.makeStream()
         input = cont
-        analyzer = SpeechAnalyzer(inputSequence: stream, modules: [t])
+        let a = SpeechAnalyzer(inputSequence: stream, modules: [t])
+        analyzer = a
         transcriber = t
+        try? await a.prepareToAnalyze(in: format)
         let onPartial = self.onPartial
         results = Task {
             var finals = ""
@@ -48,6 +52,11 @@ final class Transcriber {
             }
             return finals
         }
+    }
+
+    /// Build the next turn's analyzer now, so it's ready before the learner speaks.
+    func prewarm() async {
+        if analyzer == nil { await begin() }
     }
 
     /// Feed 16 kHz mono samples of the current turn (a turn starts on the first call).
