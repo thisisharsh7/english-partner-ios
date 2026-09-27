@@ -23,6 +23,8 @@ final class Avatar {
     func interrupt() { run("avatar.interrupt()") }
     func state(_ s: String) { run("avatar.state('\(s)')") }
     func nod() { run("avatar.nod()") }
+    /// Camera framing: "start" keeps the face in the top third, "call" zooms in a little.
+    func frame(_ name: String) { run("avatar.frame('\(name)')") }
     /// Pause the 3D animation while it's hidden (chat mode) to save battery and GPU.
     func visible(_ on: Bool) { run("avatar.visible(\(on))") }
 

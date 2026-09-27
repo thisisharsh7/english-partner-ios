@@ -20,6 +20,14 @@ const FPS = { speaking: 30, listening: 20, idle: 20, thinking: 10 };
 // Render at the screen's full 3x so faces are sharp; 2x only while the brain is thinking
 // (3x costs ~1.8x the GPU time of 2x; measured in research notes avatar_clarity_backgrounds.md).
 const SHARP = 3, THINKING = 2;
+// Camera framing: the start screen keeps the face in the top third, clear of the picker below;
+// a call zooms in a little. cameraX recenters the "happy" pose, which leans to one side.
+// Higher cameraY moves the face up, higher cameraDistance makes it smaller.
+const FRAMES = {
+  start: { cameraDistance: 1.0, cameraY: 0.55, cameraX: -0.12 },
+  call: { cameraDistance: 0.5, cameraY: 0.42, cameraX: -0.12 },
+};
+let frame = "start";
 // Soft-focus room photos (CC0, see bg/LICENSE.txt) or the plain dark gradient.
 const BACKGROUNDS = {
   cafe: "url(bg/cafe.jpg) center / cover",
@@ -43,7 +51,7 @@ async function init() {
     ttsEndpoint: "",
     lipsyncModules: ["en"],
     cameraView: "upper",
-    cameraX: -0.12,  // the "happy" pose leans to one side; this recenters her in the tall frame
+    cameraRotateEnable: false,  // dragging on the face shouldn't spin the camera
     modelPixelRatio: SHARP / window.devicePixelRatio,
     modelFPS: 20,
     avatarMood: "happy",
@@ -74,6 +82,7 @@ async function character(voice) {
     lipsyncLang: "en",
     ...(a.baseline ? { baseline: a.baseline } : {}),
   });
+  head.setView("upper", FRAMES[frame]);  // refit to this model's height
   if (!streaming) {
     // Only after a character is loaded (TalkingHead needs its face). No audio here: lips follow
     // the mouth shapes Swift sends, timed from Kokoro's own per-sound durations.
@@ -127,6 +136,10 @@ window.avatar = {
     if (loaded) head.streamInterrupt();
     pieces = pieces.filter((q) => q.end > Date.now());
     pieces.forEach(schedule);
+  },
+  frame(name) {
+    frame = name;
+    if (loaded) head.setView("upper", FRAMES[name]);
   },
   background(name) {
     document.body.style.background = BACKGROUNDS[name] || BACKGROUNDS.plain;

@@ -1,14 +1,15 @@
 import SwiftUI
 
-/// Three screens, following common call-app layouts (research notes: call_ui_patterns.md):
-/// a start screen (character portrait, faces to pick from, mode, brain, a big call button),
+/// Three screens, following common call-app layouts (research notes: call_ui_patterns.md,
+/// start_screen_layout.md): a start screen (the character with her face in the top third, her name,
+/// a row of faces, a big call button; settings behind a gear),
 /// a video call (face full screen, name/status/timer on top, captions, labeled controls), and a
 /// chat (header, bubbles that follow the newest message). One avatar view is shared by all of
 /// them so it never reloads.
 struct ContentView: View {
     @State private var call = CallEngine()
     @State private var models = ModelStore.shared
-    @State private var showBrainSheet = false
+    @State private var showSettings = false
     @State private var videoMode = true
     @AppStorage("captions") private var captions = true
     @AppStorage("background") private var background = "cafe"
@@ -42,11 +43,17 @@ struct ContentView: View {
             }
         }
         .preferredColorScheme(.dark)
-        .sheet(isPresented: $showBrainSheet) { brainSheet.presentationDetents([.medium]) }
+        .sheet(isPresented: $showSettings) {
+            // Half height leaves the character visible, so a new background shows live.
+            settingsSheet
+                .presentationDetents([.medium, .large])
+                .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+        }
         // Keep the screen on during setup and calls: if the phone locks, iOS pauses the app.
         .onChange(of: call.inCall || call.isLoading) { _, busy in UIApplication.shared.isIdleTimerDisabled = busy }
         .onChange(of: avatarShown, initial: true) { _, on in call.avatar.visible(on) }
         .onChange(of: background, initial: true) { _, bg in call.avatar.background = bg }
+        .onChange(of: call.inCall, initial: true) { _, inCall in call.avatar.frame(inCall ? "call" : "start") }
     }
 
     private var avatarShown: Bool { !call.inCall || videoMode }
@@ -55,88 +62,97 @@ struct ContentView: View {
     private func avatar(in geo: GeometryProxy) -> some View {
         AvatarView(avatar: call.avatar)
             .ignoresSafeArea()
+            .allowsHitTesting(false)
             .opacity(avatarShown ? 1 : 0)
     }
 
     // MARK: - Start screen
 
     private func setup(in geo: GeometryProxy) -> some View {
-        VStack(spacing: 0) {
-            Text("Speaky").font(.title2.bold()).padding(.top, 12)
-                .shadow(color: .black.opacity(0.5), radius: 6)
+        ZStack {
+            // Same full-width fade as the video call, down to the bottom edge.
+            VStack(spacing: 0) {
+                Spacer()
+                LinearGradient(colors: [.clear, .black.opacity(0.35), .black.opacity(0.75)],
+                               startPoint: .top, endPoint: .bottom)
+                    .frame(height: 320)
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            VStack(spacing: 0) {
+                topBar
+                Spacer()
+                dock
+            }
+        }
+    }
+
+    private var topBar: some View {
+        HStack {
+            Text("Speaky").font(.title3.bold()).shadow(color: .black.opacity(0.5), radius: 6)
             Spacer()
-            VStack(spacing: 16) {
-                characterPicker
-                Button { showBrainSheet = true } label: {
-                    HStack {
-                        Image(systemName: "brain")
-                        Text("Brain")
-                        Spacer()
-                        Text(brainLabel).foregroundStyle(.secondary)
-                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
-                    }
-                    .padding(.horizontal, 14).padding(.vertical, 12)
-                    .background(.white.opacity(0.08), in: .rect(cornerRadius: 12))
-                }
-                .buttonStyle(.plain)
-                .padding(.horizontal, 16)
-                Menu {
-                    Picker("Background", selection: $background) {
-                        ForEach(Self.backgrounds, id: \.0) { Text($0.1).tag($0.0) }
-                    }
-                } label: {
-                    HStack {
-                        Image(systemName: "photo")
-                        Text("Background")
-                        Spacer()
-                        Text(Self.backgrounds.first { $0.0 == background }?.1 ?? "Café").foregroundStyle(.secondary)
-                        Image(systemName: "chevron.up.chevron.down").font(.caption).foregroundStyle(.secondary)
-                    }
-                    .padding(.horizontal, 14).padding(.vertical, 12)
-                    .background(.white.opacity(0.08), in: .rect(cornerRadius: 12))
-                }
-                .buttonStyle(.plain)
-                .padding(.horizontal, 16)
-                if let notice = call.notice {
-                    Text(notice).font(.caption).foregroundStyle(.orange).multilineTextAlignment(.center)
-                        .padding(.horizontal, 16)
-                }
-                callButton.padding(.horizontal, 16)
+            Button { showSettings = true } label: {
+                Image(systemName: "gearshape").font(.title3).frame(width: 44, height: 44)
             }
-            .padding(.top, 60).padding(.bottom, 8)
-            // Fade the face into the controls instead of a hard edge.
-            .background(LinearGradient(colors: [.clear, Color(red: 0.06, green: 0.07, blue: 0.10).opacity(0.85),
-                                                Color(red: 0.06, green: 0.07, blue: 0.10)],
-                                       startPoint: .top, endPoint: .init(x: 0.5, y: 0.45))
-                .ignoresSafeArea(edges: .bottom))
+            .glassEffect(.regular.interactive(), in: .circle)
+            .accessibilityLabel("Settings")
         }
+        .padding(.horizontal, 16).padding(.top, 4)
     }
 
+    /// Name, faces, call: everything below the face, about a quarter of the screen.
+    private var dock: some View {
+        VStack(spacing: 14) {
+            VStack(spacing: 2) {
+                Text(name).font(.title.bold())
+                Text("\(accent) accent").font(.subheadline).foregroundStyle(.white.opacity(0.8))
+            }
+            .shadow(color: .black.opacity(0.5), radius: 8)
+            .contentTransition(.opacity)
+            .animation(.easeInOut(duration: 0.2), value: call.voiceId)
+            characterPicker
+            if call.brainChoice == .smarter, case .downloading(let p) = models.state {
+                Text("Smarter brain downloading · \(Int(p * 100))%").font(.caption).foregroundStyle(.secondary)
+            }
+            if let notice = call.notice {
+                Text(notice).font(.caption).foregroundStyle(.orange).multilineTextAlignment(.center)
+                    .padding(.horizontal, 16)
+            }
+            if case .failed(let msg) = call.phase {
+                Text(msg).font(.caption).foregroundStyle(.orange).multilineTextAlignment(.center)
+                    .padding(.horizontal, 16)
+            }
+            callButton.padding(.horizontal, 16)
+        }
+        .padding(.bottom, 8)
+    }
+
+    private var accent: String { Persona.voices.first { $0.id == call.voiceId }?.label ?? "American" }
+
+    /// Faces only (the chosen one's name is shown above); the chosen face stays centred.
     private var characterPicker: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 16) {
-                ForEach(Persona.voices, id: \.id) { v in
-                    Button { call.voiceId = v.id } label: {
-                        VStack(spacing: 6) {
-                            Portrait(voice: v.id, size: 60, ring: call.voiceId == v.id ? .white : nil)
-                            Text(v.name).font(.caption)
-                            Text(v.label)
-                                .font(.caption2).foregroundStyle(.secondary)
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(Persona.voices, id: \.id) { v in
+                        let selected = call.voiceId == v.id
+                        Button { call.voiceId = v.id } label: {
+                            Portrait(voice: v.id, size: selected ? 56 : 48, ring: selected ? .white : nil)
+                                .frame(width: 64, height: 64)
                         }
+                        .buttonStyle(.plain)
+                        .id(v.id)
+                        .accessibilityLabel("\(v.name), \(v.label) accent")
+                        .accessibilityAddTraits(selected ? .isSelected : [])
                     }
-                    .buttonStyle(.plain)
                 }
+                .padding(.horizontal, 16)
+                .animation(.spring(duration: 0.25), value: call.voiceId)
             }
-            .padding(.horizontal, 16).padding(.vertical, 4)
+            .onAppear { proxy.scrollTo(call.voiceId, anchor: .center) }
+            .onChange(of: call.voiceId) { _, id in withAnimation { proxy.scrollTo(id, anchor: .center) } }
         }
-    }
-
-    private var brainLabel: String {
-        if call.brainChoice == .smarter {
-            if case .downloading(let p) = models.state { return "Smarter · downloading \(Int(p * 100))%" }
-            return models.state == .ready ? "Smarter" : "Smarter (not downloaded)"
-        }
-        return "Standard"
+        .sensoryFeedback(.selection, trigger: call.voiceId)
     }
 
     /// The main button; while getting ready it shows progress inside it, never over the face.
@@ -146,22 +162,21 @@ struct ContentView: View {
             HStack(spacing: 10) {
                 if call.isLoading { ProgressView().tint(.white) }
                 VStack(spacing: 2) {
-                    Text(call.isLoading ? loadingText : "Call \(name)").font(.headline).lineLimit(1)
+                    if call.isLoading {
+                        Text(loadingText).font(.headline).lineLimit(1)
+                    } else {
+                        Label("Call \(name)", systemImage: "phone.fill").font(.headline).lineLimit(1)
+                    }
                     if call.isLoading {
                         Text("Downloaded \(call.downloadedMB) MB · keep this screen open").font(.caption2).opacity(0.8)
                     }
                 }
             }
-            .frame(maxWidth: .infinity).padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: 44).padding(.vertical, 6)
         }
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(.glassProminent)
         .tint(.green)
         .disabled(call.isLoading)
-        .overlay(alignment: .top) {
-            if case .failed(let msg) = call.phase {
-                Text(msg).font(.caption).foregroundStyle(.orange).multilineTextAlignment(.center).offset(y: -36)
-            }
-        }
     }
 
     private var loadingText: String {
@@ -169,18 +184,31 @@ struct ContentView: View {
         return "Connecting…"
     }
 
-    private var brainSheet: some View {
+    /// Set-once options, behind the gear: brain, background, captions.
+    private var settingsSheet: some View {
         NavigationStack {
-            VStack(spacing: 14) {
-                brainCard(.standard, title: "Standard", detail: "Apple's built-in model. No download, fastest replies.")
-                brainCard(.smarter, title: "Smarter", detail: "Qwen3 4B. Better at conversation. One-time \(ModelStore.sizeText) download.")
-                if call.brainChoice == .smarter { downloadControls }
-                Spacer()
+            Form {
+                Section("Brain") {
+                    brainCard(.standard, title: "Standard", detail: "Apple's built-in model. No download, fastest replies.")
+                    brainCard(.smarter, title: "Smarter", detail: "Qwen3 4B. Better at conversation. One-time \(ModelStore.sizeText) download.")
+                    if call.brainChoice == .smarter { downloadControls }
+                }
+                Section("Background") {
+                    Picker("Background", selection: $background) {
+                        ForEach(Self.backgrounds, id: \.0) { Text($0.1).tag($0.0) }
+                    }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                }
+                Section("During calls") {
+                    Toggle("Show captions", isOn: $captions)
+                }
             }
-            .padding()
-            .navigationTitle("Brain")
+            .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Done") { showBrainSheet = false } }
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { showSettings = false } }
+            }
         }
     }
 
@@ -195,8 +223,7 @@ struct ContentView: View {
                 }
                 Spacer()
             }
-            .padding()
-            .background(.white.opacity(0.08), in: .rect(cornerRadius: 14))
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
     }
