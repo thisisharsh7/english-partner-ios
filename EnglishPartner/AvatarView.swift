@@ -8,6 +8,8 @@ final class Avatar {
     fileprivate var ready = false
     private var queued: [String] = []
     var voice = "af_heart" { didSet { if voice != oldValue { run("avatar.character('\(voice)')") } } }
+    /// Room photo behind the character (cafe, lounge, reading) or plain.
+    var background = "cafe" { didSet { if background != oldValue { run("avatar.background('\(background)')") } } }
 
     /// Mouth shapes for one spoken piece, timed from when its sound reaches the speaker. The
     /// start is sent as an absolute time so the page can schedule it exactly (same device clock).
@@ -32,6 +34,7 @@ final class Avatar {
     fileprivate func pageReady() {
         ready = true
         run("avatar.character('\(voice)')")
+        run("avatar.background('\(background)')")
         queued.forEach { webView?.evaluateJavaScript($0) }
         queued = []
     }
@@ -77,7 +80,8 @@ struct AvatarView: UIViewRepresentable {
 /// Serves files from the app bundle's Web folder for app://local/<path>.
 final class BundleSchemeHandler: NSObject, WKURLSchemeHandler {
     private static let types = ["html": "text/html", "js": "text/javascript", "mjs": "text/javascript",
-                                "json": "application/json", "glb": "model/gltf-binary", "css": "text/css"]
+                                "json": "application/json", "glb": "model/gltf-binary", "css": "text/css",
+                                "jpg": "image/jpeg"]
 
     func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
         guard let url = task.request.url,

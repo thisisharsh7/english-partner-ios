@@ -11,6 +11,8 @@ struct ContentView: View {
     @State private var showBrainSheet = false
     @State private var videoMode = true
     @AppStorage("captions") private var captions = true
+    @AppStorage("background") private var background = "cafe"
+    private static let backgrounds = [("cafe", "Café"), ("lounge", "Lounge"), ("reading", "Reading room"), ("plain", "Plain")]
 
     private var name: String { Persona.voices.first { $0.id == call.voiceId }?.name ?? "Maya" }
 
@@ -44,6 +46,7 @@ struct ContentView: View {
         // Keep the screen on during setup and calls: if the phone locks, iOS pauses the app.
         .onChange(of: call.inCall || call.isLoading) { _, busy in UIApplication.shared.isIdleTimerDisabled = busy }
         .onChange(of: avatarShown, initial: true) { _, on in call.avatar.visible(on) }
+        .onChange(of: background, initial: true) { _, bg in call.avatar.background = bg }
     }
 
     private var avatarShown: Bool { !call.inCall || videoMode }
@@ -71,6 +74,23 @@ struct ContentView: View {
                         Spacer()
                         Text(brainLabel).foregroundStyle(.secondary)
                         Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                    }
+                    .padding(.horizontal, 14).padding(.vertical, 12)
+                    .background(.white.opacity(0.08), in: .rect(cornerRadius: 12))
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 16)
+                Menu {
+                    Picker("Background", selection: $background) {
+                        ForEach(Self.backgrounds, id: \.0) { Text($0.1).tag($0.0) }
+                    }
+                } label: {
+                    HStack {
+                        Image(systemName: "photo")
+                        Text("Background")
+                        Spacer()
+                        Text(Self.backgrounds.first { $0.0 == background }?.1 ?? "Café").foregroundStyle(.secondary)
+                        Image(systemName: "chevron.up.chevron.down").font(.caption).foregroundStyle(.secondary)
                     }
                     .padding(.horizontal, 14).padding(.vertical, 12)
                     .background(.white.opacity(0.08), in: .rect(cornerRadius: 12))

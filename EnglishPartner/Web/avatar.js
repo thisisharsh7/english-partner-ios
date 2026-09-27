@@ -17,6 +17,16 @@ const AVATARS = {
 };
 // Smooth while speaking, low while thinking so the brain gets the shared GPU.
 const FPS = { speaking: 30, listening: 20, idle: 20, thinking: 10 };
+// Render at the screen's full 3x so faces are sharp; 2x only while the brain is thinking
+// (3x costs ~1.8x the GPU time of 2x; measured in research notes avatar_clarity_backgrounds.md).
+const SHARP = 3, THINKING = 2;
+// Soft-focus room photos (CC0, see bg/LICENSE.txt) or the plain dark gradient.
+const BACKGROUNDS = {
+  cafe: "url(bg/cafe.jpg) center / cover",
+  lounge: "url(bg/lounge.jpg) center / cover",
+  reading: "url(bg/reading.jpg) center / cover",
+  plain: "radial-gradient(ellipse at center, #232a38 0%, #12151b 75%)",
+};
 
 let head = null;
 let shown = null;
@@ -33,10 +43,22 @@ async function init() {
     ttsEndpoint: "",
     lipsyncModules: ["en"],
     cameraView: "upper",
-    modelPixelRatio: 1.5 / window.devicePixelRatio,
+    cameraX: -0.12,  // the "happy" pose leans to one side; this recenters her in the tall frame
+    modelPixelRatio: SHARP / window.devicePixelRatio,
     modelFPS: 20,
     avatarMood: "happy",
+    // A white key light and softer ambient: the default bluish key washed faces out flat.
+    lightAmbientIntensity: 1.5,
+    lightDirectColor: 0xf2f2ff,
+    lightDirectIntensity: 22,
   });
+  head.renderer.toneMappingExposure = 0.8;
+}
+
+function setSharpness(ratio) {
+  if (head.renderer.getPixelRatio() === ratio) return;
+  head.renderer.setPixelRatio(ratio);
+  head.onResize();
 }
 
 async function character(voice) {
@@ -58,6 +80,15 @@ async function character(voice) {
     await head.streamStart({ gain: 0, lipsyncType: "visemes", waitForAudioChunks: false });
     streaming = true;
   }
+  // Crisper textures on angled surfaces (hair, shoulders); costs next to nothing.
+  const aniso = Math.min(4, head.renderer.capabilities.getMaxAnisotropy());
+  head.armature.traverse((o) => {
+    if (!o.isMesh) return;
+    for (const k of ["map", "normalMap"]) {
+      const t = o.material[k];
+      if (t) { t.anisotropy = aniso; t.needsUpdate = true; }
+    }
+  });
   loaded = true;
   document.getElementById("loading").hidden = true;
 }
@@ -80,6 +111,7 @@ window.avatar = {
   state(s) {
     if (!loaded) return;
     if (FPS[s]) head.animFrameDur = 1000 / FPS[s];
+    if (FPS[s]) setSharpness(s === "thinking" ? THINKING : SHARP);
     if (s === "listening") head.makeEyeContact(4000);
     if (s === "thinking") head.lookAhead(900);
   },
@@ -95,6 +127,9 @@ window.avatar = {
     if (loaded) head.streamInterrupt();
     pieces = pieces.filter((q) => q.end > Date.now());
     pieces.forEach(schedule);
+  },
+  background(name) {
+    document.body.style.background = BACKGROUNDS[name] || BACKGROUNDS.plain;
   },
   nod() {
     const now = Date.now();

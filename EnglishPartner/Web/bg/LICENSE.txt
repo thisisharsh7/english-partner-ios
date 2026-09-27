@@ -1,0 +1,6 @@
+Backgrounds made from Poly Haven HDRIs, CC0 1.0 (public domain, commercial use OK, no attribution required).
+https://polyhaven.com/license
+cafe.jpg    <- https://polyhaven.com/a/comfy_cafe
+lounge.jpg  <- https://polyhaven.com/a/lythwood_lounge
+reading.jpg <- https://polyhaven.com/a/reading_room
+Rectilinear crop (vfov 75, 786x1704), Gaussian blur r14, brightness 0.8, saturation 0.85.
