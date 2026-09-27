@@ -92,32 +92,39 @@ struct ChatView<Controls: View>: View {
             + (call.phase == .thinking ? 1 : 0)
     }
 
+    /// Name capsule and the Video button side by side. The button is its own glass circle, not
+    /// nested inside the capsule's glass (nested glass swallowed its taps).
     private var header: some View {
-        HStack(spacing: 10) {
-            Portrait(voice: call.voiceId, size: 38, ring: ringColor)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(name).font(.headline).fontDesign(.rounded)
-                HStack(spacing: 4) {
-                    Text(status)
-                    if let startedAt = call.startedAt {
-                        Text("·")
-                        Text(startedAt, style: .timer).monospacedDigit()
+        HStack(spacing: 8) {
+            HStack(spacing: 10) {
+                Portrait(voice: call.voiceId, size: 38, ring: ringColor)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(name).font(.headline).fontDesign(.rounded)
+                    HStack(spacing: 4) {
+                        Text(status)
+                        if let startedAt = call.startedAt {
+                            Text("·")
+                            Text(startedAt, style: .timer).monospacedDigit()
+                        }
                     }
+                    .font(.caption).foregroundStyle(.secondary)
                 }
-                .font(.caption).foregroundStyle(.secondary)
+                Spacer()
             }
-            Spacer()
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .glassEffect(.regular, in: .capsule)
             Button(action: switchToVideo) {
-                Image(systemName: "video.fill").font(.body).foregroundStyle(.white).frame(width: 44, height: 44)
+                Image(systemName: "video.fill").font(.title3).foregroundStyle(.white)
+                    .frame(width: 54, height: 54)
+                    .contentShape(.circle)
             }
             .buttonStyle(PressStyle())
             .glassEffect(.regular.tint(.black.opacity(0.35)), in: .circle)
             .accessibilityLabel("Switch to video")
         }
-        .padding(.horizontal, 12).padding(.vertical, 8)
-        .glassEffect(.regular, in: .capsule)
         .padding(.horizontal, 10)
     }
+
 
     private var ringColor: Color? {
         if call.muted { return .red }
