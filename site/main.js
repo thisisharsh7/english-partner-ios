@@ -396,10 +396,18 @@ function initAvatar() {
 const app = { lines: [], thinking: false, busy: false, seconds: 42, round: 0 };
 let soundOn = false;
 
+// Maya is a woman: only ever a female English voice. Known female voices on Apple, Windows and
+// Chrome first (American, then British/Indian); known male ones are never used. If there's no
+// female voice she stays silent (captions only) rather than speaking with a man's voice.
+const FEMALE = /samantha|ava|allison|susan|victoria|karen|moira|tessa|fiona|serena|kate|zoe|nicky|veena|aria|jenny|zira|hazel|libby|sonia|natasha|neerja|heera|female|google us english/i;
+const MALE = /\bmale\b|alex|daniel|fred|aaron|arthur|gordon|rishi|tom|oliver|evan|nathan|david|mark|guy|george|ryan|prabhat|ravi|james|reed|rocko|grandpa/i;
 function pickVoice() {
-  const voices = speechSynthesis.getVoices().filter((v) => v.lang.startsWith("en"));
-  return voices.find((v) => /samantha|female|zira|google us english/i.test(v.name)) || voices[0] || null;
+  const en = speechSynthesis.getVoices().filter((v) => v.lang.startsWith("en") && !MALE.test(v.name.replace(/female/i, "")));
+  const female = en.filter((v) => FEMALE.test(v.name));
+  return female.find((v) => v.lang === "en-US") || female.find((v) => /en-(GB|IN)/.test(v.lang)) || female[0] || null;
 }
+// Voices load asynchronously in some browsers; ask once early so they're ready on the first reply.
+if ("speechSynthesis" in window) speechSynthesis.getVoices();
 
 function heroEls() {
   const p = $("#hero-phone");
@@ -422,10 +430,11 @@ async function speak(line) {
   setStatus("Speaking");
   const ms = 350 + line.length * 62;
   lipSync(line, ms);
-  if (soundOn && "speechSynthesis" in window) {
+  const v = soundOn && "speechSynthesis" in window ? pickVoice() : null;
+  if (v) {
     const u = new SpeechSynthesisUtterance(line);
-    const v = pickVoice();
-    if (v) u.voice = v;
+    u.voice = v;
+    u.lang = v.lang;
     u.rate = 0.95;
     speechSynthesis.cancel();
     const ended = new Promise((r) => { u.onend = r; u.onerror = r; });
