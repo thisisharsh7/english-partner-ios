@@ -2,16 +2,40 @@ import Foundation
 import Network
 import Observation
 
-/// Downloads and keeps the optional "Smarter" brain (Qwen3-4B-Instruct-2507, 4-bit GGUF, ~2.5 GB).
-/// Uses a background URLSession so the download continues while the phone is locked.
+/// Downloads and keeps a downloadable brain (4-bit GGUF): the optional "Smarter" one
+/// (Qwen3-4B-Instruct-2507, ~2.5 GB) and "Basic" (Qwen3-1.7B, ~1.1 GB) for iPhones without Apple
+/// Intelligence. Each uses its own background URLSession, so a download continues while the phone
+/// is locked.
 @MainActor @Observable
 final class ModelStore: NSObject {
     enum State: Equatable { case missing, downloading(Double), ready, failed(String) }
 
-    static let shared = ModelStore()
-    static let sizeText = "2.5 GB"
-    private static let url = URL(string:
-        "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf")!
+    struct Spec: Sendable {
+        let sessionID: String
+        let url: URL
+        let fileName: String
+        let resumeName: String
+        let sizeText: String
+        let spaceNeeded: Int64  // free disk space needed before starting
+    }
+
+    // Smarter keeps its original session id, file and resume names, so existing downloads carry on.
+    static let smarterSpec = Spec(
+        sessionID: "englishpartner.model",
+        url: URL(string: "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf")!,
+        fileName: "qwen3-4b-instruct-2507-q4_k_m.gguf", resumeName: "download.resume",
+        sizeText: "2.5 GB", spaceNeeded: 3_500_000_000)
+    static let basicSpec = Spec(
+        sessionID: "englishpartner.model.basic",
+        url: URL(string: "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf")!,
+        fileName: "qwen3-1.7b-q4_k_m.gguf", resumeName: "download-basic.resume",
+        sizeText: "1.1 GB", spaceNeeded: 1_600_000_000)
+
+    static let shared = ModelStore(spec: smarterSpec)
+    static let basic = ModelStore(spec: basicSpec)
+
+    let spec: Spec
+    var sizeText: String { spec.sizeText }
 
     var state: State = .missing
     var wifiOnly = UserDefaults.standard.object(forKey: "wifiOnly") as? Bool ?? true {
@@ -26,20 +50,19 @@ final class ModelStore: NSObject {
     private var session: URLSession!
 
     /// Where a stopped download's resume data is kept, so it continues instead of starting over.
-    nonisolated let resumeURL: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("models/download.resume")
+    nonisolated let resumeURL: URL
+    nonisolated let fileURL: URL
 
-    nonisolated let fileURL: URL = {
+    init(spec: Spec) {
+        self.spec = spec
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("models", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent("qwen3-4b-instruct-2507-q4_k_m.gguf")
-    }()
-
-    override init() {
+        fileURL = dir.appendingPathComponent(spec.fileName)
+        resumeURL = dir.appendingPathComponent(spec.resumeName)
         super.init()
         state = FileManager.default.fileExists(atPath: fileURL.path) ? .ready : .missing
-        let config = URLSessionConfiguration.background(withIdentifier: "englishpartner.model")
+        let config = URLSessionConfiguration.background(withIdentifier: spec.sessionID)
         config.isDiscretionary = false
         session = URLSession(configuration: config, delegate: self, delegateQueue: nil)
         // Reconnect to a download that was running when the app closed.
@@ -58,8 +81,8 @@ final class ModelStore: NSObject {
         let free = (try? URL(fileURLWithPath: NSHomeDirectory())
             .resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
             .volumeAvailableCapacityForImportantUsage) ?? 0
-        guard free > 3_500_000_000 else {
-            state = .failed("Not enough space: \(Self.sizeText) is needed plus some room. Free up space and try again.")
+        guard free > spec.spaceNeeded else {
+            state = .failed("Not enough space: \(spec.sizeText) is needed plus some room. Free up space and try again.")
             return
         }
         session.getAllTasks { $0.forEach { $0.cancel() } }
@@ -69,7 +92,7 @@ final class ModelStore: NSObject {
             session.downloadTask(withResumeData: resume).resume()  // carries on from where it stopped
             return
         }
-        var request = URLRequest(url: Self.url)
+        var request = URLRequest(url: spec.url)
         request.allowsCellularAccess = !wifiOnly  // per request, so changing the switch needs no new session
         session.downloadTask(with: request).resume()
     }

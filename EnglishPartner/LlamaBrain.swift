@@ -23,9 +23,16 @@ final class LlamaBrain: SpeakingBrain, @unchecked Sendable {
     private let queue = DispatchQueue(label: "llama")
     private let prefix: String  // instructions + example turns + greeting, in ChatML
     private var turns: [String] = []  // recent turns in ChatML, to rebuild when the context fills
-    private let contextSize: Int32 = 4096
+    private let contextSize: Int32
+    /// Where Maya's reply starts. Qwen3 small models think out loud unless given an empty thinking
+    /// block (what their chat template does with thinking off).
+    private let replyStart: String
 
-    init(modelPath: String, name: String, greeting: String) throws {
+    /// `contextSize` 2048 and `thinkingModel` for the Basic brain (Qwen3-1.7B) on smaller iPhones;
+    /// the defaults are the Smarter brain (Qwen3-4B-Instruct-2507, no thinking mode).
+    init(modelPath: String, name: String, greeting: String, contextSize: Int32 = 4096, thinkingModel: Bool = false) throws {
+        self.contextSize = contextSize
+        replyStart = "<|im_start|>assistant\n" + (thinkingModel ? "<think>\n\n</think>\n\n" : "")
         llama_backend_init()
         var mparams = llama_model_default_params()
         mparams.n_gpu_layers = 99
@@ -84,7 +91,7 @@ final class LlamaBrain: SpeakingBrain, @unchecked Sendable {
     private func generate(userTurn: String, cancelled: CancelFlag,
                           into cont: AsyncThrowingStream<String, Error>.Continuation) throws {
         if position() > Int(contextSize) - 600 { try rebuild() }
-        try decode(tokenize(userTurn + "<|im_start|>assistant\n"))
+        try decode(tokenize(userTurn + replyStart))
         var bytes: [UInt8] = []
         var full = ""
         var said = ""

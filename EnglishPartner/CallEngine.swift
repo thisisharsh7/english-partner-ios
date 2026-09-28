@@ -25,6 +25,25 @@ final class CallEngine {
     }
     /// Which brain this call is actually using, shown in the call header.
     var usingSmarter = false
+
+    /// Apple's on-device model can run here (Apple Intelligence phone, turned on and ready). The
+    /// "forceBasic" launch argument (`-forceBasic YES`) pretends it can't, to test the Basic brain on a
+    /// newer iPhone.
+    static var appleBrainAvailable: Bool {
+        guard !UserDefaults.standard.bool(forKey: "forceBasic") else { return false }
+        if case .available = SystemLanguageModel.default.availability { return true }
+        return false
+    }
+
+    /// Why Apple's model can't run, in words the learner can act on.
+    static var appleBrainProblem: String {
+        switch SystemLanguageModel.default.availability {
+        case .unavailable(.appleIntelligenceNotEnabled): "Apple Intelligence is off: turn it on in the iPhone's Settings."
+        case .unavailable(.modelNotReady): "Apple Intelligence is still getting ready: try again later."
+        case .unavailable(.deviceNotEligible): "This iPhone can't use Apple Intelligence."
+        default: "Apple Intelligence isn't available right now."
+        }
+    }
     var notice: String?  // e.g. why the smarter brain couldn't be used this time
     var startedAt: Date?  // for the call timer
     /// Mute: the mic keeps running (echo cancellation needs it) but nothing is listened to.
@@ -52,8 +71,10 @@ final class CallEngine {
         do {
             notice = nil
             let useSmarter = brainChoice == .smarter && ModelStore.shared.state == .ready
-            if !useSmarter, case .unavailable = SystemLanguageModel.default.availability {
-                phase = .failed("Apple Intelligence isn't available. Turn it on in Settings, or download the Smarter brain.")
+            // No Apple Intelligence on this phone: the Basic brain (downloaded once) instead.
+            let useBasic = !useSmarter && !Self.appleBrainAvailable
+            if useBasic && ModelStore.basic.state != .ready {
+                phase = .failed("\(Self.appleBrainProblem) Or open Settings (gear) and download the Basic brain (\(ModelStore.basic.sizeText)) once.")
                 return
             }
             let meter = Task { [weak self] in
@@ -91,13 +112,22 @@ final class CallEngine {
                     brain = llamaBrain
                     usingSmarter = true
                 } else {
-                    notice = "Not enough free memory for the Smarter brain right now, so this call uses Standard. Close other apps and try again."
+                    notice = "Not enough free memory for the Smarter brain right now, so this call uses \(Self.appleBrainAvailable ? "Standard" : "Basic"). Close other apps and try again."
                 }
             } else {
                 llamaBrain = nil  // free its memory
             }
+            if brain == nil && !Self.appleBrainAvailable && ModelStore.basic.state == .ready {
+                phase = .loading("Loading the Basic brain…")
+                let path = ModelStore.basic.fileURL.path
+                llamaBrain = nil
+                llamaBrain = try await Task.detached {
+                    try LlamaBrain(modelPath: path, name: name, greeting: greeting, contextSize: 2048, thinkingModel: true)
+                }.value
+                brain = llamaBrain
+            }
             if brain == nil {
-                guard case .available = SystemLanguageModel.default.availability else {
+                guard Self.appleBrainAvailable else {
                     phase = .failed("Apple Intelligence isn't available. Turn it on in Settings and let its model download.")
                     return
                 }

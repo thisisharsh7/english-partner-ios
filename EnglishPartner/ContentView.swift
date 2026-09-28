@@ -216,16 +216,22 @@ struct ContentView: View {
         NavigationStack {
             Form {
                 Section {
+                    // Without Apple Intelligence, the first choice is the downloadable Basic brain.
                     Picker("Brain", selection: $call.brainChoice) {
-                        Text("Standard").tag(CallEngine.BrainChoice.standard)
+                        Text(apple ? "Standard" : "Basic").tag(CallEngine.BrainChoice.standard)
                         Text("Smarter").tag(CallEngine.BrainChoice.smarter)
                     }
                     .pickerStyle(.menu)
-                    if call.brainChoice == .smarter { downloadControls }
+                    if call.brainChoice == .smarter {
+                        downloadControls(models, fallback: apple ? "Standard" : "Basic")
+                    } else if !apple {
+                        downloadControls(ModelStore.basic, fallback: nil)
+                    }
                 } footer: {
-                    Text(call.brainChoice == .standard
-                         ? "Apple's built-in model. No download, fastest replies."
-                         : "Qwen3 4B. Better at conversation. One-time \(ModelStore.sizeText) download.")
+                    Text(call.brainChoice == .smarter
+                         ? "Qwen3 4B. Better at conversation. One-time \(models.sizeText) download."
+                         : apple ? "Apple's built-in model. No download, fastest replies."
+                         : "Qwen3 1.7B, for iPhones without Apple Intelligence. One-time \(ModelStore.basic.sizeText) download.")
                 }
                 Section {
                     Picker("Background", selection: $background) {
@@ -243,7 +249,10 @@ struct ContentView: View {
         }
     }
 
-    @ViewBuilder private var downloadControls: some View {
+    private var apple: Bool { CallEngine.appleBrainAvailable }
+
+    /// Download state and buttons for one brain; `fallback` is what calls use until it's ready.
+    @ViewBuilder private func downloadControls(_ models: ModelStore, fallback: String?) -> some View {
         switch models.state {
         case .ready:
             HStack {
@@ -256,8 +265,8 @@ struct ContentView: View {
                 ProgressView(value: p)
                 HStack {
                     Text(models.waitingForWiFi
-                         ? "Waiting for Wi-Fi to download \(ModelStore.sizeText)."
-                         : "Downloading \(Int(p * 100))% of \(ModelStore.sizeText). Calls use Standard until it's done.")
+                         ? "Waiting for Wi-Fi to download \(models.sizeText)."
+                         : "Downloading \(Int(p * 100))% of \(models.sizeText)." + (fallback.map { " Calls use \($0) until it's done." } ?? ""))
                         .font(.caption).foregroundStyle(models.waitingForWiFi ? .orange : .secondary)
                     Spacer()
                     Button("Cancel") { models.cancel() }.font(.caption)
@@ -275,8 +284,8 @@ struct ContentView: View {
                 if case .failed(let msg) = models.state {
                     Text(msg).font(.caption).foregroundStyle(.orange)
                 }
-                Button("Download (\(ModelStore.sizeText))") { models.download() }.buttonStyle(.bordered)
-                Toggle("Wi-Fi Only", isOn: $models.wifiOnly).font(.caption)
+                Button("Download (\(models.sizeText))") { models.download() }.buttonStyle(.bordered)
+                Toggle("Wi-Fi Only", isOn: Binding(get: { models.wifiOnly }, set: { models.wifiOnly = $0 })).font(.caption)
             }
         }
     }
