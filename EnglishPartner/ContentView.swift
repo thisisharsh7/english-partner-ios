@@ -287,7 +287,11 @@ struct ContentView: View {
                 } header: {
                     Text("Storage")
                 } footer: {
-                    Text("iOS clears the cache when space runs low. Reset deletes everything above and your settings, like a fresh install. English speech recognition is part of iOS and stays.")
+                    VStack(spacing: 16) {
+                        Text("iOS clears the cache when space runs low. Reset deletes everything above and your settings, like a fresh install. English speech recognition is part of iOS and stays.")
+                        // Testers can say exactly which build they're on.
+                        Text(appVersion).frame(maxWidth: .infinity).textSelection(.enabled)
+                    }
                 }
             }
             .onAppear { refreshStorage() }
@@ -308,6 +312,13 @@ struct ContentView: View {
     }
 
     private var apple: Bool { CallEngine.appleBrainAvailable }
+
+    private var appVersion: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info?["CFBundleVersion"] as? String ?? "?"
+        return "Speaky \(version) (\(build))"
+    }
 
     private func refreshStorage() {
         storageBytes = CallEngine.modelBytes()
