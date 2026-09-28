@@ -27,5 +27,5 @@ if [ ! -d vendor/llama.xcframework ]; then
   unzip -q -o /tmp/llama-xcf.zip -d /tmp/llama-xcf && mv /tmp/llama-xcf/build-apple/llama.xcframework vendor/
 fi
 
-# Avatar page assets (three.js, TalkingHead, avatars) bundled into the app.
-[ -f EnglishPartner/Web/vendor/talkinghead/avatars/holly.glb ] || python3 scripts/fetch_web_assets.py
+# Avatar page assets (three.js, TalkingHead) bundled into the app.
+[ -f EnglishPartner/Web/vendor/talkinghead/modules/talkinghead.mjs ] || python3 scripts/fetch_web_assets.py

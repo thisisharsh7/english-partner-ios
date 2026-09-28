@@ -3,11 +3,11 @@
 import { TalkingHead } from "talkinghead";
 
 const AVATARS = {
-  af_heart: { url: "brunette.glb", body: "F" },
-  af_bella: { url: "female-avatar3.glb", body: "F" },
-  bf_emma: { url: "vroid.glb", body: "F", baseline: { headRotateX: -0.1, eyeBlinkLeft: 0.05, eyeBlinkRight: 0.05 } },
-  am_michael: { url: "male-avatar6.glb", body: "M" },
-  bm_george: { url: "male-avatar4.glb", body: "M" },
+  af_heart: { url: "maya.glb", body: "F" },
+  af_bella: { url: "bella.glb", body: "F" },
+  bf_emma: { url: "emma.glb", body: "F" },
+  am_michael: { url: "michael.glb", body: "M" },
+  bm_george: { url: "george.glb", body: "M" },
   hf_alpha: { url: "priya.glb", body: "F" },
   af_sarah: { url: "mia.glb", body: "F" },
   af_kore: { url: "zoe.glb", body: "F" },
@@ -77,7 +77,7 @@ async function character(voice) {
   shown = a;
   document.getElementById("loading").hidden = false;
   await head.showAvatar({
-    url: "./vendor/talkinghead/avatars/" + a.url,
+    url: "./characters/" + a.url,
     body: a.body,
     avatarMood: "happy",
     lipsyncLang: "en",

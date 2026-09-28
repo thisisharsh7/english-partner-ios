@@ -12,7 +12,7 @@ Research notes: ~/Developer/research_notes/Offline AI English speaking partner/
 
 ## Build
 
-- First checkout: `scripts/fetch_vendor.sh` (FluidAudio and llama.xcframework) and `scripts/fetch_web_assets.py` (three.js, TalkingHead, avatars).
+- First checkout: `scripts/fetch_vendor.sh` (FluidAudio and llama.xcframework) and `scripts/fetch_web_assets.py` (three.js, TalkingHead).
 - Regenerate the Xcode project after editing project.yml or adding files: `tools/xcodegen/bin/xcodegen generate`.
 - Compile check: `xcodebuild -project EnglishPartner.xcodeproj -scheme EnglishPartner -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build`.
 - Test on a device (the app needs iOS 26); use Release, it's several times faster than Debug for FluidAudio. See CLAUDE.md for the install commands.
