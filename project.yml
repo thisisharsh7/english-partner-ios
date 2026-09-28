@@ -36,6 +36,12 @@ targets:
       path: EnglishPartner/Info.plist
       properties:
         CFBundleDisplayName: Speaky
+        # Versions come from build settings, so each TestFlight upload can raise the build number
+        # (scripts/testflight.sh passes CURRENT_PROJECT_VERSION).
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # Only standard HTTPS (model downloads): exempt, so no export-compliance question per upload.
+        ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSMicrophoneUsageDescription: Speaky listens to you so you can practise speaking.
