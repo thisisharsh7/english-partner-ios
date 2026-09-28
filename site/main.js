@@ -248,10 +248,19 @@ function renderCharacters() {
   const list = $("#carousel");
   list.innerHTML = SITE.characters.map((c) => `
     <li class="char">
-      <img src="assets/portraits/${c.portrait}.webp" alt="${c.name}, a 3D character" width="320" height="320" loading="lazy">
+      <video class="char__clip" muted loop playsinline preload="none" poster="assets/characters/${c.portrait}.webp"
+        aria-label="${c.name}, a 3D character"><source src="assets/characters/${c.portrait}.mp4" type="video/mp4"></video>
       <p class="char__name">${c.name}</p>
       <p class="char__accent">${c.accent} accent</p>
     </li>`).join("");
+  // Each character is a short loop of the real 3D model (blinking, breathing), played only while on
+  // screen; with reduced motion the still stays.
+  if (!reduceMotion.matches) {
+    const io = new IntersectionObserver((entries) => entries.forEach((en) => {
+      if (en.isIntersecting) en.target.play().catch(() => {}); else en.target.pause();
+    }), { threshold: 0.4 });
+    $$(".char__clip", list).forEach((v) => io.observe(v));
+  }
   $$("[data-scroll]").forEach((b) => b.addEventListener("click", () => {
     const dir = Number(b.dataset.scroll);
     list.scrollBy({ left: dir * list.clientWidth * 0.8, behavior: reduceMotion.matches ? "auto" : "smooth" });
@@ -266,7 +275,7 @@ function renderQuotes() {
     </figure>`).join("");
 }
 
-// ─── Scroll reveal and phone tilt ────────────────────────────────────────────────────────────
+// ─── Scroll reveal (the phone stays still; only Maya moves) ────────────────────────────────────────────────────────────
 function initMotion() {
   if (reduceMotion.matches) return;
   const targets = $$(".section .h2, .step, .feature, .quote, .final__inner");
@@ -275,17 +284,6 @@ function initMotion() {
   }), { rootMargin: "0px 0px -8% 0px" });
   targets.forEach((el, i) => { el.classList.add("reveal"); el.style.transitionDelay = `${(i % 3) * 60}ms`; io.observe(el); });
 
-  if (!matchMedia("(hover: hover) and (min-width: 961px)").matches) return;
-  const phone = $("#hero-phone");
-  let raf = 0;
-  addEventListener("pointermove", (e) => {
-    cancelAnimationFrame(raf);
-    raf = requestAnimationFrame(() => {
-      const x = e.clientX / innerWidth - 0.5, y = e.clientY / innerHeight - 0.5;
-      phone.style.setProperty("--ry", `${x * 8}deg`);
-      phone.style.setProperty("--rx", `${-y * 6}deg`);
-    });
-  }, { passive: true });
 }
 
 // ─── Live 3D avatar (TalkingHead + three.js from jsDelivr) ───────────────────────────────────
