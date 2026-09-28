@@ -209,15 +209,7 @@ p.trust { display: block; }
 
 /* Status bar and Dynamic Island */
 .statusbar { position: absolute; inset: 0 0 auto; z-index: 5; height: calc(54 * var(--u)); }
-.statusbar__time {
-  position: absolute; left: 0; width: calc(131 * var(--u)); top: calc(19 * var(--u)); text-align: center;
-  font: 600 calc(17 * var(--u))/1 var(--body); letter-spacing: -0.01em;
-}
 .island { position: absolute; top: calc(11 * var(--u)); left: 50%; width: calc(125 * var(--u)); height: calc(37 * var(--u)); transform: translateX(-50%); border-radius: 999px; background: #000; }
-.statusbar__icons { position: absolute; right: 0; width: calc(131 * var(--u)); top: calc(21 * var(--u)); display: flex; justify-content: center; align-items: center; gap: calc(6 * var(--u)); }
-.sb-signal { width: calc(18 * var(--u)); height: calc(12 * var(--u)); }
-.sb-wifi { width: calc(16 * var(--u)); height: calc(12 * var(--u)); }
-.sb-battery { width: calc(27 * var(--u)); height: calc(13 * var(--u)); }
 .statusbar svg, .phone svg { display: block; fill: currentColor; }
 
 /* Dark glass for controls (.glassEffect(.regular.tint(.black.opacity(0.35))) in the app). */

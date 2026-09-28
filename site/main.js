@@ -226,9 +226,8 @@ function renderSteps() {
     p.dataset.view = slot.dataset.clone;
     p.dataset.captions = "on";
     p.removeAttribute("data-muted");
-    // These are pictures of the app's own screens, so they show its status and call timer.
+    // Pictures of the app's own screens: its status, but no made-up clock or call timer.
     p.querySelector(".preview-tag")?.remove();
-    $("[data-timer]", p).hidden = false;
     $("[data-caption]", p).className = "caption";
     $("[data-status]", p).textContent = "Listening";
     p.setAttribute("aria-hidden", "true");
@@ -237,11 +236,9 @@ function renderSteps() {
     p.inert = true;
     if (p.dataset.view === "video") {
       $("[data-status]", p).textContent = "Speaking";
-      $("[data-timer]", p).textContent = "3:17";
       $("[data-caption]", p).textContent = "That sounds fun! What did you cook?";
     }
     if (p.dataset.view === "chat") {
-      $("[data-timer]", p).textContent = "3:24";
       $("[data-switch-label]", p).textContent = "Video";
       renderChat($("[data-chat]", p), SITE.sampleChat, { live: SITE.sampleLive });
     }
