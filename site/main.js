@@ -9,11 +9,10 @@
 // See site/README.md for step-by-step setup.
 const FORM_ENDPOINT = "";
 
-// ─── Placeholder content: edit here ──────────────────────────────────────────────────────────
-// waitlistCount and testimonials are made-up placeholders; replace before a public launch.
+// ─── Page content: edit here ─────────────────────────────────────────────────────────────────
+// Keep it true to the app: no made-up numbers, quotes or ratings.
 const SITE = {
-  waitlistCount: 1248,
-  shareText: "I'm practising spoken English with Speaky: a video call with a friendly 3D character, fully offline on iPhone. Join the free beta:",
+  shareText: "Speaky is an iPhone app for practising spoken English on a video call with a friendly 3D character. It runs on the phone, with no account. Free TestFlight beta coming soon:",
   // Same order as Persona.voices in the app (the start screen's face row).
   characters: [
     { name: "Maya", accent: "American", portrait: "af_heart" },
@@ -28,14 +27,10 @@ const SITE = {
     { name: "Arjun", accent: "Indian", portrait: "hm_omega" },
     { name: "Holly", accent: "British", portrait: "bf_isabella" },
   ],
-  testimonials: [
-    { name: "Aarav S.", place: "Pune", text: "In office meetings I used to stay quiet. After two weeks of calling Priya every night, I spoke first in stand-up. Nobody laughed." },
-    { name: "Sneha R.", place: "Hyderabad", text: "No one is watching me make mistakes, so I just keep talking. I finally stopped translating from Telugu in my head." },
-    { name: "Fatima K.", place: "Dhaka", text: "I practise on the metro with no signal. It still works, and she waits when I think of the word." },
-    { name: "Lucas M.", place: "São Paulo", text: "I interrupt George all the time and he just says “sorry, go on”. It feels like a real call, not an app." },
-  ],
   greeting: "Hi, I'm Maya! How's your day going?",
-  // The hero "Try it" chat: two rounds of tap-to-answer after the greeting.
+  // The hero "Try it" chat: two rounds of tap-to-answer after the greeting. Scripted, but in the
+  // style of the app's Persona.swift: one or two short, casual sentences, then one short question.
+  // She never corrects grammar during a call, so these replies don't either.
   demo: [
     [
       { you: "Pretty good, thanks!", maya: "Glad to hear it! What did you do today?" },
@@ -63,19 +58,12 @@ const STORAGE_KEY = "speaky-waitlist";
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const fmt = (n) => n.toLocaleString("en-US");
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
 // ─── Waitlist ────────────────────────────────────────────────────────────────────────────────
 function readJoined() {
   try { return JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch { return null; }
-}
-
-function renderCount() {
-  const n = SITE.waitlistCount + (readJoined() ? 1 : 0);
-  $$("[data-count]").forEach((el) => { el.textContent = fmt(n); });
-  $$("[data-position]").forEach((el) => { el.textContent = `#${fmt(n)}`; });
 }
 
 // Page URL without the hash, tagged so a future backend can tell shared visits apart.
@@ -91,6 +79,8 @@ function showDone() {
     $(".waitlist__form", f).hidden = true;
     $(".done", f).hidden = false;
   });
+  // Without an endpoint nothing is sent, so the page says so instead of promising an email.
+  $$("[data-preview]").forEach((el) => { el.hidden = !!FORM_ENDPOINT; });
   $("#sticky").hidden = true;
 }
 
@@ -131,7 +121,7 @@ function initForms() {
       const email = input.value.trim();
       if (!EMAIL.test(email) || !input.checkValidity()) {
         input.setAttribute("aria-invalid", "true");
-        msg.textContent = email ? "That email doesn't look right. Check it and try again." : "Enter your email to get your invite.";
+        msg.textContent = email ? "That email doesn't look right. Check it and try again." : "Enter your email to join.";
         input.focus();
         return;
       }
@@ -142,7 +132,6 @@ function initForms() {
         await send(email);
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ email, at: Date.now() })); } catch {}
         showDone();
-        renderCount();
         $(".done__title", form).focus({ preventScroll: true });
       } catch (err) {
         console.warn("Waitlist sign-up failed", err);
@@ -225,6 +214,12 @@ function renderSteps() {
     $$("[aria-live]", p).forEach((el) => el.removeAttribute("aria-live"));
     p.dataset.view = slot.dataset.clone;
     p.dataset.captions = "on";
+    p.removeAttribute("data-muted");
+    // These are pictures of the app's own screens, so they show its status and call timer.
+    p.querySelector(".preview-tag")?.remove();
+    $("[data-timer]", p).hidden = false;
+    $("[data-caption]", p).className = "caption";
+    $("[data-status]", p).textContent = "Listening";
     p.setAttribute("aria-hidden", "true");
     p.removeAttribute("role");
     p.removeAttribute("aria-label");
@@ -243,13 +238,13 @@ function renderSteps() {
   });
 }
 
-// ─── Characters and testimonials ─────────────────────────────────────────────────────────────
+// ─── Characters ──────────────────────────────────────────────────────────────────────────────
 function renderCharacters() {
   const list = $("#carousel");
   list.innerHTML = SITE.characters.map((c) => `
     <li class="char">
       <video class="char__clip" muted loop playsinline preload="none" poster="assets/characters/${c.portrait}.webp"
-        aria-label="${c.name}, a 3D character"><source src="assets/characters/${c.portrait}.mp4" type="video/mp4"></video>
+        aria-hidden="true" tabindex="-1"><source src="assets/characters/${c.portrait}.mp4" type="video/mp4"></video>
       <p class="char__name">${c.name}</p>
       <p class="char__accent">${c.accent} accent</p>
     </li>`).join("");
@@ -267,18 +262,10 @@ function renderCharacters() {
   }));
 }
 
-function renderQuotes() {
-  $("#quotes").innerHTML = SITE.testimonials.map((q) => `
-    <figure class="quote">
-      <blockquote class="quote__text">${q.text}</blockquote>
-      <figcaption class="quote__who"><span class="quote__avatar" aria-hidden="true">${q.name[0]}</span><span><strong>${q.name}</strong> · ${q.place}</span></figcaption>
-    </figure>`).join("");
-}
-
 // ─── Scroll reveal (the phone stays still; only Maya moves) ────────────────────────────────────────────────────────────
 function initMotion() {
   if (reduceMotion.matches) return;
-  const targets = $$(".section .h2, .step, .feature, .quote, .final__inner");
+  const targets = $$(".section .h2, .step, .feature, .expect__col, .final__inner");
   const io = new IntersectionObserver((entries) => entries.forEach((en) => {
     if (en.isIntersecting) { en.target.classList.add("is-in"); io.unobserve(en.target); }
   }), { rootMargin: "0px 0px -8% 0px" });
@@ -391,11 +378,16 @@ function initAvatar() {
 }
 
 // ─── The interactive hero phone and "Try it: answer Maya" ────────────────────────────────────
-// The four call controls behave like the app: Captions, Mute, Chat/Video, End; End shows the
-// start screen and "Call Maya" starts a new call. Sound is off by default; turning it on uses the
-// browser's built-in speech voice, which differs from the app's own voices.
-const app = { lines: [], thinking: false, busy: false, seconds: 42, round: 0 };
+// A scripted preview, and it says so: the page never uses the microphone, so the phone never
+// claims to be "Listening" and shows no ticking call timer. The status pill says whose turn it is
+// ("Your turn", "Thinking…", "Speaking"), and a "Preview" tag sits on the screen. The four call
+// controls still behave like the app's: Captions, Mute, Chat/Video, End; End shows the start
+// screen and "Call Maya" starts again. Captions show a line while it's said and fade soon after,
+// like live captions. Sound is off by default; turning it on uses the browser's own speech voice,
+// which differs from the app's voices.
+const app = { lines: [], thinking: false, busy: false, round: 0 };
 let soundOn = false;
+let captionTimer = 0;
 
 // Maya is a woman: only ever a female English voice. Known female voices on Apple, Windows and
 // Chrome first (American, then British/Indian); known male ones are never used. If there's no
@@ -413,21 +405,43 @@ if ("speechSynthesis" in window) speechSynthesis.getVoices();
 function heroEls() {
   const p = $("#hero-phone");
   return {
-    p, status: $("[data-status]", p), timer: $("[data-timer]", p), caption: $("[data-caption]", p),
+    p, status: $("[data-status]", p), caption: $("[data-caption]", p),
     chat: $("[data-chat]", p), muteLabel: $("[data-mute-label]", p), switchLabel: $("[data-switch-label]", p),
   };
 }
 
-function setStatus(text) {
-  const { p, status } = heroEls();
-  status.textContent = p.dataset.muted === "true" ? "Muted" : text;
+const muted = () => $("#hero-phone").dataset.muted === "true";
+
+// What the pill says between lines: never "Listening", because nothing is listening here.
+function idleStatus() {
+  if (muted()) return "Muted (preview)";
+  return app.round < SITE.demo.length ? "Your turn" : "Preview ended";
 }
+
+function setStatus(text) {
+  heroEls().status.textContent = muted() && text !== "Thinking…" && text !== "Speaking" ? "Muted (preview)" : text;
+}
+
+// A caption line; `you` styles it as the visitor's words. It fades `holdMs` after it's shown
+// (0 keeps it until the next call to showCaption or fadeCaption).
+function showCaption(text, { you = false, holdMs = 0 } = {}) {
+  const { caption } = heroEls();
+  clearTimeout(captionTimer);
+  caption.textContent = text;
+  caption.classList.toggle("is-you", you);
+  caption.classList.remove("is-faded");
+  if (holdMs) captionTimer = setTimeout(fadeCaption, holdMs);
+}
+function fadeCaption() { clearTimeout(captionTimer); heroEls().caption.classList.add("is-faded"); }
+
+// Her latest line, repeated in the Try-it panel so the question stays readable after the caption fades.
+function showAsked(line) { $("#asked").textContent = line; }
 
 function drawChat() { renderChat(heroEls().chat, app.lines, { thinking: app.thinking }); }
 
 async function speak(line) {
-  const { caption } = heroEls();
-  caption.textContent = line;
+  showCaption(line);
+  showAsked(line);
   setStatus("Speaking");
   const ms = 350 + line.length * 62;
   lipSync(line, ms);
@@ -437,14 +451,15 @@ async function speak(line) {
     u.voice = v;
     u.lang = v.lang;
     u.rate = 0.95;
-    speechSynthesis.cancel();
+    // Safari can drop an utterance queued right after cancel(), so only cancel when something plays.
+    if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
     const ended = new Promise((r) => { u.onend = r; u.onerror = r; });
     speechSynthesis.speak(u);
     await Promise.race([ended, wait(ms + 4000)]);
   } else {
     await wait(ms);
   }
-  setStatus("Listening");
+  captionTimer = setTimeout(fadeCaption, 1800);  // like live captions: gone shortly after she stops
   head?.makeEyeContact(2500);
 }
 
@@ -454,23 +469,23 @@ function renderChips() {
 }
 
 async function startCall() {
-  const { p, caption, switchLabel } = heroEls();
+  const { p, switchLabel } = heroEls();
   p.dataset.view = "video";
   switchLabel.textContent = "Chat";
   $('[data-action="switch"]', p).setAttribute("aria-label", "Show chat");
   head?.setView("upper", FRAMES.call);
   syncAvatar();
-  app.seconds = 0;
   app.lines = [{ me: false, text: SITE.greeting }];
   app.round = 0;
   $("#chips").hidden = false;
   $("#try-end").hidden = true;
   renderChips();
   drawChat();
-  caption.textContent = "";
+  fadeCaption();
   setStatus("Connecting…");
   await wait(700);
   await speak(SITE.greeting);
+  setStatus(idleStatus());
 }
 
 function initHeroPhone() {
@@ -478,11 +493,15 @@ function initHeroPhone() {
   app.lines = [{ me: false, text: SITE.greeting }];
   renderFaces($("[data-faces]", p));
   drawChat();
+  // On load it's as if she has just said hello: the caption shows it for a moment, then fades.
+  showCaption(SITE.greeting, { holdMs: 8000 });
+  showAsked(SITE.greeting);
+  setStatus(idleStatus());
 
   p.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-action]");
     if (!b) return;
-    const { caption, muteLabel, switchLabel } = heroEls();
+    const { muteLabel, switchLabel } = heroEls();
     switch (b.dataset.action) {
       case "captions": {
         if (p.dataset.view !== "video") return;
@@ -492,12 +511,12 @@ function initHeroPhone() {
         break;
       }
       case "mute": {
-        const muted = p.dataset.muted !== "true";
-        p.dataset.muted = String(muted);
-        b.setAttribute("aria-pressed", String(muted));
-        b.setAttribute("aria-label", muted ? "Unmute" : "Mute");
-        muteLabel.textContent = muted ? "Unmute" : "Mute";
-        heroEls().status.textContent = muted ? "Muted" : "Listening";
+        const m = !muted();
+        p.dataset.muted = String(m);
+        b.setAttribute("aria-pressed", String(m));
+        b.setAttribute("aria-label", m ? "Unmute" : "Mute");
+        muteLabel.textContent = m ? "Unmute" : "Mute";
+        if (!app.busy) setStatus(idleStatus());
         break;
       }
       case "switch": {
@@ -514,7 +533,7 @@ function initHeroPhone() {
         p.dataset.view = "start";
         head?.setView("upper", FRAMES.start);
         syncAvatar();
-        caption.textContent = "";
+        fadeCaption();
         break;
       case "call":
         if (!app.busy) { app.busy = true; await startCall(); app.busy = false; }
@@ -526,30 +545,38 @@ function initHeroPhone() {
   $("#chips").addEventListener("click", async (e) => {
     const b = e.target.closest(".reply");
     if (!b || app.busy) return;
-    const { caption } = heroEls();
     if (p.dataset.view === "start") { app.busy = true; await startCall(); app.busy = false; return; }
-    if (p.dataset.muted === "true") { caption.textContent = "You're muted. Tap Unmute to talk."; return; }
+    if (muted()) { showCaption("You're muted. Tap Unmute to answer.", { holdMs: 3000 }); return; }
     app.busy = true;
     const o = SITE.demo[app.round][Number(b.dataset.i)];
     $$(".reply").forEach((x) => { x.disabled = true; });
-    // Like the app: the caption shows your words while you speak, then she thinks and answers.
-    caption.textContent = o.you;
+    // Like the app: the caption shows your words first, then she thinks and answers.
+    showCaption(o.you, { you: true });
     app.lines.push({ me: true, text: o.you });
     app.thinking = true;
     drawChat();
     setStatus("Thinking…");
-    await wait(900);
+    await wait(1100);
     app.thinking = false;
     app.lines.push({ me: false, text: o.maya });
     drawChat();
     await speak(o.maya);
     app.round += 1;
     app.busy = false;
+    setStatus(idleStatus());
     if (app.round < SITE.demo.length) { renderChips(); $(".reply").focus({ preventScroll: true }); return; }
     $("#chips").hidden = true;
     $("#try-end").hidden = false;
   });
   renderChips();
+  $("#try-again").addEventListener("click", async () => {
+    if (app.busy) return;
+    app.busy = true;
+    const call = startCall();  // renders the first answers at once: focus them before this button hides
+    $(".reply")?.focus({ preventScroll: true });
+    await call;
+    app.busy = false;
+  });
 
   if ("speechSynthesis" in window) {
     const btn = $("#sound");
@@ -558,26 +585,17 @@ function initHeroPhone() {
       soundOn = !soundOn;
       btn.setAttribute("aria-pressed", String(soundOn));
       $("span", btn).textContent = soundOn ? "Sound on" : "Sound off";
-      if (!soundOn) speechSynthesis.cancel();
+      if (!soundOn) { speechSynthesis.cancel(); return; }
       // iPhone Safari only allows speech that starts from a tap, and her replies come after a
       // "thinking" pause: a silent utterance inside this tap unlocks speech for the rest.
-      else { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); }
+      const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u);
+      // No female English voice in this browser: say so rather than staying silent without a word.
+      setTimeout(() => { if (soundOn && !pickVoice()) $("span", btn).textContent = "No voice in this browser"; }, 400);
     });
-  }
-
-  // Call timer, like the app's (paused on the start screen; static under reduced motion).
-  if (!reduceMotion.matches) {
-    setInterval(() => {
-      if (p.dataset.view === "start") return;
-      app.seconds += 1;
-      heroEls().timer.textContent = `${Math.floor(app.seconds / 60)}:${String(app.seconds % 60).padStart(2, "0")}`;
-    }, 1000);
   }
 }
 
 renderCharacters();
-renderQuotes();
-renderCount();
 initForms();
 initSticky();
 initHeroPhone();

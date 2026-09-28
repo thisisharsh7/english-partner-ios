@@ -13,14 +13,19 @@ ES modules don't load from `file://`, so open the page through a server.
 
 ## Edit the content
 
-The `SITE` block at the top of `main.js` holds the waitlist count, the characters, the testimonials, the
-share text and the "Try it: answer Maya" script. The waitlist count (1,248) and the testimonials are
-**placeholders**, so replace them before a public launch. The FAQ and other copy are in `index.html`.
+The `SITE` block at the top of `main.js` holds the characters, the share text and the "Try it: answer
+Maya" script. The FAQ and other copy are in `index.html`.
+
+Keep every claim true to the app as it is today, and check it against the Swift code: no made-up sign-up
+counts, quotes, ratings or outcome promises. Show real numbers or real quotes only once they exist, with
+permission. The hero phone is a scripted preview and says so ("Preview" tag, "Your turn" instead of
+"Listening", no call timer), because the page never uses the microphone.
 
 ## Collect emails
 
 Until `FORM_ENDPOINT` in `main.js` is set, a sign-up is only saved in that visitor's browser
-(localStorage), so nobody receives it. To collect emails, set `FORM_ENDPOINT` to one of these:
+(localStorage), so nobody receives it, and the confirmation says so ("Preview only: … your email was not
+sent"). Set the endpoint before sharing the page. To collect emails, set `FORM_ENDPOINT` to one of these:
 
 - **Formspree:** create a form, then use `https://formspree.io/f/<form-id>`. The page POSTs JSON
   `{ email, source, ref, joinedAt }`.
@@ -50,5 +55,7 @@ After deploying, make `og:image` in `index.html` an absolute URL (for example
   (`assets/avatar/maya.glb`, 1.1 MB after `gltf-transform webp` + `meshopt`) loads after the page goes idle.
   It never loads on Save-Data. With reduced motion it waits for a "Show Maya in 3D" tap.
 - Portraits and the poster were rendered from the app's own avatars with TalkingHead.
-- Maya's model (`brunette.glb`) and the other character models are CC BY-NC 4.0. They're fine for this
-  non-commercial beta page but not for commercial use.
+- Maya's model (`brunette.glb`) and the DialogLab models (Bella, Michael, George) are CC BY-NC 4.0: fine for
+  this non-commercial beta page but not for commercial use. Priya, Mia, Zoe, Ethan, Arjun and Holly come
+  from public GitHub projects with no stated licence, and Emma (`vroid.glb`) from the TalkingHead repo (see
+  `scripts/fetch_web_assets.py`).

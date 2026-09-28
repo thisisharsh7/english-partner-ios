@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Speaky: practise speaking English on a video call, offline</title>
-  <meta name="description" content="Speaky is an iPhone app where you practise spoken English on a live video call with a friendly 3D character. It runs fully on your phone: offline, private, no account. Join the free TestFlight beta.">
+  <title>Speaky: practise speaking English on a video call, on your iPhone</title>
+  <meta name="description" content="Speaky is an iPhone app for practising spoken English. You talk out loud with a friendly 3D character on a video call. It runs on your iPhone, with no account. The TestFlight beta is coming soon.">
   <meta name="theme-color" content="#ffffff">
   <meta name="color-scheme" content="light">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Speaky">
-  <meta property="og:title" content="Speaky: speak English with confidence, on a real video call">
-  <meta property="og:description" content="Practise spoken English with a friendly 3D character on your iPhone. Offline, private, no account. Join the free TestFlight beta.">
+  <meta property="og:title" content="Speaky: practise speaking English on a video call">
+  <meta property="og:description" content="Talk out loud with a friendly 3D character on your iPhone. It runs on the phone, with no account. Free TestFlight beta coming soon.">
   <meta property="og:image" content="assets/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -71,26 +71,27 @@
     <section class="hero" id="top">
       <div class="wrap hero__grid">
         <div class="hero__copy">
-          <p class="eyebrow"><span class="live" aria-hidden="true"></span> Free TestFlight beta for iPhone</p>
-          <h1 class="display">Speak English with confidence, on a real video call.</h1>
-          <p class="lede">Practise with a friendly 3D character who listens, smiles and talks back. No teacher watching, no one judging. It all runs on your iPhone: offline, private, no account.</p>
+          <p class="eyebrow">iPhone app · Free TestFlight beta coming soon</p>
+          <h1 class="display">Practise speaking English on a video call.</h1>
+          <p class="lede">Talk out loud with a friendly 3D character. She listens and answers you. No teacher is watching. It runs on your iPhone, with no account.</p>
 
           <!-- WAITLIST FORM (the same markup is repeated in the final section) -->
           <form class="waitlist" id="join" novalidate>
             <div class="waitlist__form">
               <label class="sr-only" for="email-hero">Email address</label>
               <div class="waitlist__row">
-                <input id="email-hero" name="email" type="email" inputmode="email" autocomplete="email" placeholder="Your email" required aria-describedby="email-hero-msg">
+                <input id="email-hero" name="email" type="email" inputmode="email" autocomplete="email" placeholder="Your email" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" required aria-describedby="email-hero-msg">
                 <!-- Honeypot: people never see or fill this; bots often do. -->
                 <input class="hp" name="company" tabindex="-1" autocomplete="off" aria-hidden="true">
-                <button class="btn" type="submit">Get my beta invite</button>
+                <button class="btn" type="submit">Join the beta</button>
               </div>
               <p class="waitlist__msg" id="email-hero-msg" role="status" aria-live="polite"></p>
             </div>
             <div class="done" hidden>
-              <p class="done__title" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg> You're on the list!</p>
-              <p class="done__text">We'll email your TestFlight invite. You're <strong data-position>#1,249</strong> in line.</p>
-              <p class="done__share-label">Know someone who's shy to speak English? Send them Speaky.</p>
+              <p class="done__title" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg> Thanks, you're on the list</p>
+              <p class="done__text">We'll email you once, when the TestFlight beta is ready.</p>
+              <p class="done__text done__preview" data-preview hidden>Preview only: this page isn't connected to a sign-up list yet, so your email was not sent.</p>
+              <p class="done__share-label">Know someone who wants to practise speaking English? Send them this page.</p>
               <div class="share">
                 <a class="share__btn" data-share="whatsapp" href="#" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.2-3.9A8 8 0 1 1 8 19z"/></svg>WhatsApp</a>
                 <button class="share__btn" type="button" data-share="copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/></svg><span>Copy link</span></button>
@@ -99,18 +100,18 @@
             </div>
           </form>
 
-          <div class="proof">
-            <span class="faces" aria-hidden="true"><img src="assets/portraits/hf_alpha.webp" alt="" width="30" height="30"><img src="assets/portraits/am_michael.webp" alt="" width="30" height="30"><img src="assets/portraits/bf_emma.webp" alt="" width="30" height="30"></span>
-            <p><strong data-count>1,248</strong> learners on the waitlist</p>
-          </div>
-          <p class="trust">Free · iPhone 15 Pro and newer · Works offline</p>
+          <ul class="trust">
+            <li>Free during the beta</li>
+            <li>iPhone 15 Pro or newer, iOS 26</li>
+            <li>Works offline after a one-time download</li>
+          </ul>
         </div>
 
         <div class="hero__stage">
           <!-- The app's screens, rebuilt from ContentView.swift / ChatView.swift at 393x852 pt.
                data-view: video | chat | start. The hero one is interactive; main.js clones it
                (inert) for the "How it works" section. -->
-          <div class="phone" id="hero-phone" data-view="video" data-captions="on" role="group" aria-label="Speaky app preview: a video call with Maya">
+          <div class="phone" id="hero-phone" data-view="video" data-captions="on" role="group" aria-label="Scripted preview of the Speaky app: a video call with Maya">
             <div class="screen">
               <img class="room" src="assets/rooms/lounge.jpg" alt="" width="786" height="1704">
               <img class="poster poster--call" src="assets/maya-call.webp" alt="Maya, a friendly 3D character, smiling on a video call" width="640" height="1388" fetchpriority="high">
@@ -120,6 +121,7 @@
               <div class="fade fade--call" aria-hidden="true"></div>
               <div class="fade fade--start" aria-hidden="true"></div>
 
+              <span class="preview-tag">Preview</span>
               <div class="statusbar" aria-hidden="true">
                 <span class="statusbar__time">9:41</span>
                 <span class="island"></span>
@@ -147,7 +149,7 @@
               <div class="v-call">
                 <div class="callhead">
                   <p class="callhead__name">Maya</p>
-                  <p class="callhead__pill"><span data-status>Listening</span> <span data-timer>0:42</span></p>
+                  <p class="callhead__pill"><span data-status>Your turn</span> <span data-timer hidden>0:42</span></p>
                 </div>
                 <div class="chatlist" data-chat aria-live="polite" aria-label="Chat transcript"></div>
                 <p class="caption" data-caption aria-live="polite">Hi, I'm Maya! How's your day going?</p>
@@ -174,17 +176,22 @@
           </div>
 
           <!-- Try-it: tap an answer and Maya replies (scripted, runs in the browser). -->
-          <div class="try" id="try" aria-labelledby="try-title">
+          <div class="try" id="try" role="group" aria-labelledby="try-title" aria-describedby="try-note">
             <div class="try__head">
               <p class="try__title" id="try-title">Try it: answer Maya</p>
               <button class="try__sound" type="button" id="sound" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="wave" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg><span>Sound off</span></button>
             </div>
+            <p class="try__note" id="try-note">A short scripted preview. This page doesn't use your microphone: tap an answer to see how a call looks. The real app listens to your voice, and she answers what you actually say.</p>
+            <p class="try__asked"><span>Maya:</span> <span id="asked"></span></p>
             <div class="try__chips" id="chips" role="group" aria-label="Your answer"></div>
             <div class="try__end" id="try-end" hidden>
-              <p>Nice, that was a real English conversation. In the app you just talk out loud, as long as you like.</p>
-              <a class="btn btn--small" href="#join" data-join>Get my beta invite</a>
+              <p>That's the end of the preview. In the app you speak out loud, for as long as you like.</p>
+              <div class="try__end-row">
+                <a class="btn btn--small" href="#join" data-join>Join the beta</a>
+                <button class="chip" type="button" id="try-again">Start again</button>
+              </div>
             </div>
-            <p class="try__hint">The phone works too: tap Chat, Captions, Mute or End.</p>
+            <p class="try__hint">The phone buttons work too: Chat, Captions, Mute and End. Sound uses your browser's voice, not the app's.</p>
           </div>
           <button class="chip" id="load-3d" type="button" hidden>Show Maya in 3D</button>
         </div>
@@ -201,19 +208,19 @@
             <div class="step__phone" data-clone="start"></div>
             <span class="step__n" aria-hidden="true">1</span>
             <h3>Pick a character</h3>
-            <p>Swipe through 11 friendly faces with American, British or Indian accents, then tap the green button.</p>
+            <p>Choose one of 11 characters. Each has an American, British or Indian-sounding voice. Then tap the green button.</p>
           </li>
           <li class="step">
             <div class="step__phone" data-clone="video"></div>
             <span class="step__n" aria-hidden="true">2</span>
             <h3>Just talk</h3>
-            <p>A real video call. She listens, smiles and answers out loud. Interrupt her any time, like with a friend.</p>
+            <p>Speak out loud. No button to hold. When you finish talking, she answers with her voice. You can cut in while she talks.</p>
           </li>
           <li class="step">
             <div class="step__phone" data-clone="chat"></div>
             <span class="step__n" aria-hidden="true">3</span>
             <h3>Read along</h3>
-            <p>Tap Chat to see every word, yours and hers, as you speak. Tap Video to see her face again.</p>
+            <p>Tap Chat to see all the words, yours and hers, while you talk. Tap Video to see her face again.</p>
           </li>
         </ol>
       </div>
@@ -222,38 +229,38 @@
     <!-- FEATURES -->
     <section class="section" id="features" aria-labelledby="features-title">
       <div class="wrap">
-        <p class="kicker">Why Speaky</p>
-        <h2 class="display h2" id="features-title">Built for people who feel shy speaking English</h2>
+        <p class="kicker">What's in the app</p>
+        <h2 class="display h2" id="features-title">Made for people who feel shy speaking English</h2>
         <div class="features">
           <article class="feature">
             <svg class="feature__icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2.5"/><path d="M8 10V7.5a4 4 0 0 1 8 0V10"/></svg>
-            <h3>Offline and private</h3>
-            <p>Your voice never leaves your phone. No account, no cloud, no one listening. Works on a flight or with no signal.</p>
+            <h3>Private, on your phone</h3>
+            <p>Your voice and your words stay on your iPhone. No account. After the first setup, calls work with no internet, even in flight mode.</p>
           </article>
           <article class="feature">
             <svg class="feature__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h3l2-5 3 10 2-5h6"/></svg>
-            <h3>Interrupt any time</h3>
-            <p>Cut in mid-sentence and she stops to listen, like a real conversation. No push-to-talk button.</p>
+            <h3>Talk, don't tap</h3>
+            <p>There is no button to hold. When you pause, she waits up to a few seconds to see if you have finished. You can cut in while she talks, and she stops.</p>
           </article>
           <article class="feature">
             <svg class="feature__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg>
             <h3>Captions and chat</h3>
-            <p>Live captions under her face, or a full chat transcript of the call. Switch whenever you like.</p>
+            <p>See captions under her face, or switch to a chat with all the words from the call. You can switch at any time.</p>
           </article>
           <article class="feature">
             <svg class="feature__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9" r="3.2"/><circle cx="16.5" cy="10" r="2.6"/><path d="M3.5 19c.8-3.2 3-4.8 5.5-4.8s4.7 1.6 5.5 4.8M14.5 14.6c2.6-.4 4.8 1 5.6 4.4"/></svg>
-            <h3>11 characters, 3 accents</h3>
-            <p>American, British and Indian voices, each with their own face and personality.</p>
+            <h3>11 characters, 3 kinds of voice</h3>
+            <p>Six American and three British voices. Priya and Arjun use Hindi voices that speak English, so they sound Indian. Each character has their own face.</p>
           </article>
           <article class="feature">
             <svg class="feature__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>
-            <h3>Smarter brain, if you want</h3>
-            <p>Apple Intelligence out of the box, or download the optional Smarter brain (Qwen3 4B) for richer replies. Still on-device.</p>
+            <h3>Two AI brains</h3>
+            <p>Standard uses Apple Intelligence, with no extra download. Smarter (Qwen3 4B) is an optional 2.5 GB download that is better at conversation. Both run on your iPhone.</p>
           </article>
           <article class="feature">
             <svg class="feature__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/></svg>
             <h3>Room backgrounds</h3>
-            <p>Talk in a café, a lounge, a reading room or a plain backdrop. Pick one in Settings.</p>
+            <p>Talk in a café, a lounge, a reading room or in front of a plain background. Pick one in Settings.</p>
           </article>
         </div>
       </div>
@@ -276,12 +283,32 @@
       <ul class="carousel" id="carousel" tabindex="0" aria-label="The 11 Speaky characters"></ul>
     </section>
 
-    <!-- TESTIMONIALS (placeholder quotes: edit SITE.testimonials in main.js) -->
-    <section class="section" id="voices" aria-labelledby="voices-title">
+    <!-- WHAT TO EXPECT: what the beta does and doesn't do today (checked against the app's code). -->
+    <section class="section" id="expect" aria-labelledby="expect-title">
       <div class="wrap">
-        <p class="kicker">From early testers</p>
-        <h2 class="display h2" id="voices-title">“I finally stopped translating in my head”</h2>
-        <div class="quotes" id="quotes"></div>
+        <p class="kicker">What to expect</p>
+        <h2 class="display h2" id="expect-title">What Speaky does, and what it doesn't</h2>
+        <div class="expect">
+          <div class="expect__col">
+            <h3>It does</h3>
+            <ul class="expect__list expect__list--yes">
+              <li>Give you someone to talk to in English, out loud, at any time.</li>
+              <li>Keep the talk simple: short, friendly answers and a question back.</li>
+              <li>Let you talk without being stopped. She doesn't correct your grammar during the call.</li>
+              <li>Understand English with an Indian accent. It uses Apple's English (India) speech recognition.</li>
+            </ul>
+          </div>
+          <div class="expect__col">
+            <h3>It doesn't</h3>
+            <ul class="expect__list expect__list--no">
+              <li>Teach lessons, give scores or track your progress.</li>
+              <li>Save your calls. Each new call starts with an empty chat.</li>
+              <li>Look things up. It can't check news, weather or scores.</li>
+              <li>Support older iPhones. The beta is made for iPhone 15 Pro and newer.</li>
+            </ul>
+          </div>
+        </div>
+        <p class="expect__note">Speaky is a small beta. Replies come from an on-device AI, so they can be wrong or odd sometimes.</p>
       </div>
     </section>
 
@@ -293,23 +320,27 @@
         <div class="faq">
           <details>
             <summary>Is it free?</summary>
-            <p>Yes. The TestFlight beta is completely free. There are no ads and no account to create.</p>
+            <p>Yes, the TestFlight beta is free. There are no ads and no account to create.</p>
           </details>
           <details>
             <summary>Which iPhones does it work on?</summary>
-            <p>iPhone 15 Pro, iPhone 15 Pro Max and every iPhone 16 and 17 model, running iOS 26 or later. These are the iPhones with Apple Intelligence, which Speaky uses to think on the device.</p>
+            <p>You need iOS 26 and an iPhone that supports Apple Intelligence: iPhone 15 Pro, iPhone 15 Pro Max, iPhone Air, or any iPhone 16 or iPhone 17 model. Apple Intelligence must be turned on in Settings, because the Standard brain uses it. The optional Smarter brain also needs about 3.2 GB of free memory when a call starts. If there isn't enough, that call uses Standard.</p>
           </details>
           <details>
-            <summary>Does it need internet?</summary>
-            <p>Only to install the app and, the first time you pick a new character, to download their voice. After that every call works fully offline, even in flight mode. The optional Smarter brain is a one-time download of about 2.5 GB, which you can limit to Wi-Fi.</p>
+            <summary>Does it need the internet?</summary>
+            <p>Only the first time. Before your first call, the app downloads the speech recognition, the voice and the turn-taking models. Each new character's voice also downloads the first time you call them. After that, calls work with no internet, even in flight mode. The optional Smarter brain is a one-time 2.5 GB download, set to Wi-Fi only unless you change it.</p>
           </details>
           <details>
-            <summary>Is my voice uploaded anywhere?</summary>
-            <p>No. Speech recognition, the AI brain and the voice all run on your iPhone. Your voice and your conversations never leave the device, and there is no account linked to them.</p>
+            <summary>Is my voice recorded or uploaded?</summary>
+            <p>No. Speech recognition, the AI and her voice all run on your iPhone. Your voice and your words are not sent to any server, and the app doesn't save your calls. The only internet use is the model downloads: from Apple (speech recognition) and from Hugging Face (her voice, turn-taking and the Smarter brain). The app has no account and no analytics.</p>
           </details>
           <details>
-            <summary>When is the TestFlight beta?</summary>
-            <p>Soon. We're inviting people from the waitlist in small groups so we can fix things fast. Join with your email and we'll send your invite as soon as there's a spot.</p>
+            <summary>What is it built with?</summary>
+            <p>Apple's on-device speech recognition (English, India) turns your voice into text. Smart Turn, a small model, guesses when you have finished talking; if it isn't sure, she waits up to 3.5 seconds. Apple Intelligence (Standard) or Qwen3 4B (Smarter) writes her answer. Kokoro speaks it, and TalkingHead moves her face and lips.</p>
+          </details>
+          <details>
+            <summary>When does the TestFlight beta open?</summary>
+            <p>Soon. We don't have a date yet. Leave your email and we'll write to you when it opens.</p>
           </details>
         </div>
       </div>
@@ -319,22 +350,23 @@
     <section class="section final" id="final" aria-labelledby="final-title">
       <div class="wrap wrap--narrow final__inner">
         <img class="final__icon" src="assets/icon.svg" alt="" width="72" height="72" loading="lazy">
-        <h2 class="display h2" id="final-title">Your first English call is waiting</h2>
-        <p class="lede">Join the waitlist and we'll send your free TestFlight invite.</p>
+        <h2 class="display h2" id="final-title">Want to try it?</h2>
+        <p class="lede">Leave your email. We'll write to you when the free TestFlight beta opens.</p>
         <form class="waitlist waitlist--center" novalidate>
           <div class="waitlist__form">
             <label class="sr-only" for="email-final">Email address</label>
             <div class="waitlist__row">
-              <input id="email-final" name="email" type="email" inputmode="email" autocomplete="email" placeholder="Your email" required aria-describedby="email-final-msg">
+              <input id="email-final" name="email" type="email" inputmode="email" autocomplete="email" placeholder="Your email" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" required aria-describedby="email-final-msg">
               <input class="hp" name="company" tabindex="-1" autocomplete="off" aria-hidden="true">
-              <button class="btn" type="submit">Get my beta invite</button>
+              <button class="btn" type="submit">Join the beta</button>
             </div>
             <p class="waitlist__msg" id="email-final-msg" role="status" aria-live="polite"></p>
           </div>
           <div class="done" hidden>
-            <p class="done__title" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg> You're on the list!</p>
-            <p class="done__text">We'll email your TestFlight invite. You're <strong data-position>#1,249</strong> in line.</p>
-            <p class="done__share-label">Know someone who's shy to speak English? Send them Speaky.</p>
+            <p class="done__title" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg> Thanks, you're on the list</p>
+            <p class="done__text">We'll email you once, when the TestFlight beta is ready.</p>
+              <p class="done__text done__preview" data-preview hidden>Preview only: this page isn't connected to a sign-up list yet, so your email was not sent.</p>
+            <p class="done__share-label">Know someone who wants to practise speaking English? Send them this page.</p>
             <div class="share">
               <a class="share__btn" data-share="whatsapp" href="#" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.2-3.9A8 8 0 1 1 8 19z"/></svg>WhatsApp</a>
               <button class="share__btn" type="button" data-share="copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/></svg><span>Copy link</span></button>
@@ -342,7 +374,7 @@
             </div>
           </div>
         </form>
-        <p class="trust">Only used for your beta invite. <strong data-count>1,248</strong> learners already joined.</p>
+        <p class="trust trust--center">We only use your email to tell you about the beta.</p>
       </div>
     </section>
   </main>
@@ -355,7 +387,7 @@
       </div>
       <div id="privacy">
         <h2 class="foot__h">Privacy</h2>
-        <p class="foot__small">The app keeps your voice and conversations on your iPhone. This page only collects the email you type into the form, to send your beta invite. <a href="#privacy">Privacy policy</a> (coming soon).</p>
+        <p class="foot__small">The app keeps your voice and your calls on your iPhone. This page only asks for the email you type into the form, to tell you about the beta. Like any website, it loads a font from Google Fonts and the 3D code from jsDelivr, and they can see your IP address.</p>
       </div>
       <div>
         <h2 class="foot__h">Credits and licences</h2>
@@ -364,7 +396,8 @@
           <li>Wordmark in <a href="https://fonts.google.com/specimen/Leckerli+One">Leckerli One</a>, SIL Open Font License.</li>
           <li>3D avatar by <a href="https://github.com/met4citizen/TalkingHead">TalkingHead</a> (MIT) and <a href="https://threejs.org">three.js</a> (MIT).</li>
           <li>Voices by Kokoro and the Smarter brain by Qwen, both Apache-2.0.</li>
-          <li>Character models are placeholders under CC BY-NC 4.0, used only for this non-commercial beta.</li>
+          <li>Speech recognition and the Standard brain by Apple, on the device.</li>
+          <li>Character models are placeholders for this non-commercial beta. Maya's model and several others are CC BY-NC 4.0 (non-commercial use only); some come from public projects with no stated licence.</li>
         </ul>
       </div>
     </div>
@@ -373,7 +406,7 @@
 
   <!-- Sticky call to action on phones, shown while no form is on screen. -->
   <div class="sticky" id="sticky" hidden>
-    <a class="btn" href="#join" data-join>Get my free beta invite</a>
+    <a class="btn" href="#join" data-join>Join the free beta</a>
   </div>
 </body>
 </html>

@@ -1,7 +1,7 @@
 # Speaky (iOS)
 
 Practise speaking English on a live video call with a friendly 3D character. Everything runs on the iPhone:
-offline, private, no account. Native port of ../english-partner (Mac/Python). Target: iPhone 15 Pro and newer, iOS 26+.
+private, no account, and offline after the first-time model downloads. Native port of ../english-partner (Mac/Python). Target: iPhone 15 Pro and newer, iOS 26+.
 
 - Voice in: Apple SpeechAnalyzer (en-IN), with FluidAudio VAD and a CoreML Smart Turn model for turn-taking. You can interrupt her mid-sentence.
 - Brain: Apple Foundation Models ("Standard"), or the optional "Smarter" Qwen3-4B-Instruct-2507 (4-bit GGUF, ~2.5 GB download) via llama.cpp.
