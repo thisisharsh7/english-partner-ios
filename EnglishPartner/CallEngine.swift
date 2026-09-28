@@ -185,7 +185,7 @@ final class CallEngine {
         }
     }
 
-    /// Settings > Reset Speaky: back to a fresh install. Deletes every downloaded model (brains,
+    /// Settings > Reset Saybol: back to a fresh install. Deletes every downloaded model (brains,
     /// voices, voice and end-of-sentence detection) and the app's settings, and drops anything still
     /// loaded, so the next call downloads what it needs again. The system's speech recognition model
     /// is iOS's own and stays.

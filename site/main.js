@@ -1,4 +1,4 @@
-// Speaky landing page. Vanilla ES module, no build step.
+// Saybol landing page. Vanilla ES module, no build step.
 
 // ─── Email endpoint ──────────────────────────────────────────────────────────────────────────
 // Leave empty until there's a backend: sign-ups are then kept only in this browser's
@@ -12,7 +12,7 @@ const FORM_ENDPOINT = "/api/join";  // Cloudflare Pages Function saving to D1 (f
 // ─── Page content: edit here ─────────────────────────────────────────────────────────────────
 // Keep it true to the app: no made-up numbers, quotes or ratings.
 const SITE = {
-  shareText: "Speaky is an iPhone app for practising spoken English on a video call with a friendly 3D character. It runs on the phone, with no account. Free TestFlight beta coming soon:",
+  shareText: "Saybol is an iPhone app for practising spoken English on a video call with a friendly 3D character. It runs on the phone, with no account. Free TestFlight beta coming soon:",
   // Same order as Persona.voices in the app (the start screen's face row).
   characters: [
     { name: "Maya", accent: "American", portrait: "af_heart" },
@@ -155,7 +155,7 @@ function initForms() {
   if (navigator.share) {
     $$('[data-share="native"]').forEach((b) => {
       b.hidden = false;
-      b.addEventListener("click", () => navigator.share({ title: "Speaky", text: SITE.shareText, url: shareUrl() }).catch(() => {}));
+      b.addEventListener("click", () => navigator.share({ title: "Saybol", text: SITE.shareText, url: shareUrl() }).catch(() => {}));
     });
   }
   if (readJoined()) showDone();

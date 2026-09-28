@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Settings > About > Acknowledgements: what Speaky is built with and under which licence. The full
+/// Settings > About > Acknowledgements: what Saybol is built with and under which licence. The full
 /// licence texts ship in Licenses.txt (MIT, BSD-2, Apache-2.0 and OFL require including them).
 struct AcknowledgementsView: View {
     private struct Credit: Identifiable {
@@ -25,9 +25,9 @@ struct AcknowledgementsView: View {
     ]
     private let assets = [
         Credit(name: "Room photos", detail: "Poly Haven, CC0 (public domain)."),
-        Credit(name: "Speaky wordmark", detail: "Drawn with the Leckerli One font, SIL Open Font License, Copyright (c) 2011 Gesine Todt."),
+        Credit(name: "Saybol wordmark", detail: "Drawn with the Leckerli One font, SIL Open Font License, Copyright (c) 2011 Gesine Todt."),
         Credit(name: "Character models", detail: "Beta placeholders, to be replaced before a public release. Maya's model was made with Ready Player Me, from the TalkingHead project, licensed CC BY-NC 4.0 (non-commercial); our images of her are modified renders. Emma's model was made with VRoid Studio, from the TalkingHead project, for non-commercial use."),
-        Credit(name: "Trademarks", detail: "iPhone, Apple Intelligence and TestFlight are trademarks of Apple Inc. Speaky is not affiliated with or endorsed by Apple."),
+        Credit(name: "Trademarks", detail: "iPhone, Apple Intelligence and TestFlight are trademarks of Apple Inc. Saybol is not affiliated with or endorsed by Apple."),
     ]
 
     var body: some View {

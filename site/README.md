@@ -1,4 +1,4 @@
-# Speaky landing page
+# Saybol landing page
 
 A static page (`index.html`, `style.css`, `main.js`) with no build step. three.js 0.180.0 and TalkingHead
 load from jsDelivr, pinned to the same versions the app uses. Everything else is in `assets/` (about 1.5 MB).
@@ -63,7 +63,7 @@ After deploying, make `og:image` in `index.html` an absolute URL (for example
 
 ## Deploy and sign-ups (Cloudflare)
 
-- Live at https://speaky-223.pages.dev (Cloudflare Pages project `speaky`). Publish with `./deploy.sh` after `npx wrangler login` once.
+- Live at https://saybol.pages.dev (Cloudflare Pages project `saybol`). Publish with `./deploy.sh` after `npx wrangler login` once.
 - The form posts to `/api/join` (`functions/api/join.js`), which saves `{email, ref, created_at}` in the D1 database `speaky-waitlist` (table in `schema.sql`). Duplicates are kept once; a hidden `website` field catches bots.
 - See the list: `npx wrangler d1 execute speaky-waitlist --remote --command "SELECT * FROM waitlist ORDER BY created_at"`
   (or Cloudflare dashboard → Storage & Databases → D1 → speaky-waitlist).

@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Speaky</string>
+	<string>Saybol</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -23,7 +23,7 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Speaky listens to you so you can practise speaking.</string>
+	<string>Saybol listens to you so you can practise speaking.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Your speech is turned into text on this iPhone, never sent anywhere.</string>
 	<key>UILaunchScreen</key>

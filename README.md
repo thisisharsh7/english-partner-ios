@@ -1,4 +1,4 @@
-# Speaky (iOS)
+# Saybol (iOS)
 
 Practise speaking English on a live video call with a friendly 3D character. Everything runs on the iPhone:
 private, no account, and offline after the first-time model downloads. Native port of ../english-partner (Mac/Python). Target: iPhone 15 Pro and newer, iOS 26+.

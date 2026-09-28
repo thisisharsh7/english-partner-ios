@@ -1,5 +1,5 @@
 # Cloudflare Pages project for the landing page (deploy with ./deploy.sh).
-name = "speaky"
+name = "saybol"
 pages_build_output_dir = "public"
 compatibility_date = "2026-09-01"
 

@@ -1,4 +1,4 @@
-SPEAKY: THIRD-PARTY LICENCES
+SAYBOL: THIRD-PARTY LICENCES
 
 ==== MIT License ====
 Applies to: TalkingHead (Copyright (c) 2024 Mika Suominen), three.js (Copyright 2010-2025 Three.js Authors), llama.cpp (Copyright (c) 2023-2026 The ggml authors), Silero VAD (Copyright (c) 2020-present Silero Team).
@@ -256,7 +256,7 @@ Applies to: FluidAudio (FluidInference), NeMo text processing (Copyright (c) NVI
 
 
 ==== SIL Open Font License 1.1 ====
-Applies to: Leckerli One (Copyright (c) 2011 Gesine Todt), used for the Speaky wordmark.
+Applies to: Leckerli One (Copyright (c) 2011 Gesine Todt), used for the Saybol wordmark.
 
 Copyright (c) 2011 Gesine Todt  (www.gesine-todt.de), with Reserved
 Font Names "Leckerli" and "Leckerli One".

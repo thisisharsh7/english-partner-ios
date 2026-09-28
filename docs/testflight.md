@@ -4,7 +4,7 @@ Paste these into App Store Connect > TestFlight. Keep them honest; update when t
 
 ## Beta App Description
 
-Speaky lets you practise speaking English out loud with a friendly 3D character, like a video call. She listens and answers in a natural voice, and you can interrupt her. A chat view shows what you both said.
+Saybol lets you practise speaking English out loud with a friendly 3D character, like a video call. She listens and answers in a natural voice, and you can interrupt her. A chat view shows what you both said.
 
 Everything runs on your iPhone: no account, and your voice is not uploaded. The first call downloads the voices and speech tools once (about 150 MB). On iPhones with Apple Intelligence, calls use Apple's built-in model. Other iPhones download the Basic brain (1.1 GB) once. An optional Smarter brain (2.5 GB) is in Settings.
 
@@ -24,8 +24,8 @@ This is an early beta: replies come from an on-device AI and can sometimes be wr
 
 ## Marketing URL / Privacy Policy URL
 
-- https://speaky-223.pages.dev
-- https://speaky-223.pages.dev/privacy
+- https://saybol.pages.dev
+- https://saybol.pages.dev/privacy
 
 ## Beta App Review Information (notes for Apple's reviewer)
 

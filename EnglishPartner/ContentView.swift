@@ -114,7 +114,7 @@ struct ContentView: View {
             // Wordmark: Leckerli One outlines (OFL, design/wordmark.svg) with the icon's smile.
             Image("Wordmark").resizable().renderingMode(.original).scaledToFit().frame(height: 34)
                 .shadow(color: .black.opacity(0.4), radius: 6)
-                .accessibilityLabel("Speaky")
+                .accessibilityLabel("Saybol")
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             Button { showSettings.toggle() } label: {
@@ -287,7 +287,7 @@ struct ContentView: View {
                 Section {
                     LabeledContent("Downloaded Models", value: storageBytes.formatted(.byteCount(style: .file)))
                     LabeledContent("Cache and Temporary Files", value: cacheBytes.formatted(.byteCount(style: .file)))
-                    Button("Reset Speaky…", role: .destructive) { confirmReset = true }
+                    Button("Reset Saybol…", role: .destructive) { confirmReset = true }
                         .disabled(call.inCall)
                 } header: {
                     Text("Storage")
@@ -296,8 +296,8 @@ struct ContentView: View {
                 }
                 // Apple asks for the privacy policy inside the app too (guideline 5.1.1).
                 Section {
-                    Link("Privacy Policy", destination: URL(string: "https://speaky-223.pages.dev/privacy")!)
-                    Link("Website", destination: URL(string: "https://speaky-223.pages.dev")!)
+                    Link("Privacy Policy", destination: URL(string: "https://saybol.pages.dev/privacy")!)
+                    Link("Website", destination: URL(string: "https://saybol.pages.dev")!)
                     NavigationLink("Acknowledgements") { AcknowledgementsView() }
                 } header: {
                     Text("About")
@@ -307,13 +307,13 @@ struct ContentView: View {
                 }
             }
             .onAppear { refreshStorage() }
-            .confirmationDialog("Reset Speaky?", isPresented: $confirmReset, titleVisibility: .visible) {
+            .confirmationDialog("Reset Saybol?", isPresented: $confirmReset, titleVisibility: .visible) {
                 Button("Delete \((storageBytes + cacheBytes).formatted(.byteCount(style: .file))) and Reset", role: .destructive) {
                     call.resetEverything()
                     refreshStorage()
                 }
             } message: {
-                Text("This deletes all downloaded brains and voices and your settings. Speaky downloads what it needs again the next time you call.")
+                Text("This deletes all downloaded brains and voices and your settings. Saybol downloads what it needs again the next time you call.")
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
@@ -326,7 +326,7 @@ struct ContentView: View {
         let info = Bundle.main.infoDictionary
         let version = info?["CFBundleShortVersionString"] as? String ?? "?"
         let build = info?["CFBundleVersion"] as? String ?? "?"
-        return "Speaky \(version) (\(build))"
+        return "Saybol \(version) (\(build))"
     }
 
     private func refreshStorage() {

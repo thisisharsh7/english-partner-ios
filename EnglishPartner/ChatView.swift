@@ -141,7 +141,7 @@ private struct MessageRow: View {
 
     static func reportURL(_ reply: String) -> URL? {
         var c = URLComponents(string: "mailto:9u.harsh@gmail.com")
-        c?.queryItems = [URLQueryItem(name: "subject", value: "Speaky: report a reply"),
+        c?.queryItems = [URLQueryItem(name: "subject", value: "Saybol: report a reply"),
                          URLQueryItem(name: "body", value: "What was wrong with this reply?\n\n\"\(reply)\"")]
         return c?.url
     }
