@@ -293,6 +293,7 @@ struct ContentView: View {
                 Section {
                     Link("Privacy Policy", destination: URL(string: "https://speaky-223.pages.dev/privacy")!)
                     Link("Website", destination: URL(string: "https://speaky-223.pages.dev")!)
+                    NavigationLink("Acknowledgements") { AcknowledgementsView() }
                 } header: {
                     Text("About")
                 } footer: {
