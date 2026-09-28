@@ -157,6 +157,11 @@ struct ContentView: View {
                 Text(msg).font(.caption).foregroundStyle(.orange).multilineTextAlignment(.center)
                     .padding(.horizontal, 16)
             }
+            // Apple asks apps to say before a large download: the first call fetches the voices.
+            if CallEngine.firstDownloadNeeded && !call.isLoading && !call.needsBasic {
+                Text("First call downloads about 150 MB of voices. Use Wi-Fi.")
+                    .font(.caption).foregroundStyle(.white.opacity(0.8))
+            }
             callButton.padding(.horizontal, 16)
         }
         .padding(.bottom, 8)

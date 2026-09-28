@@ -163,7 +163,10 @@ final class CallEngine {
             listener = Task.detached { [weak self] in await self?.listen(frames) }
             speakGreeting(greeting)
         } catch {
-            phase = .failed("Couldn't start: \(error.localizedDescription)")
+            // A first call that couldn't download its models is almost always no internet.
+            phase = .failed(Self.firstDownloadNeeded
+                ? "Couldn't download the voices. Check your internet and try again (only needed once)."
+                : "Couldn't start the call: \(error.localizedDescription)")
             end()
         }
     }
@@ -207,6 +210,17 @@ final class CallEngine {
         brainChoice = .standard
         notice = nil
         phase = .idle
+    }
+
+    /// The voices and speech tools (~140 MB, from Hugging Face) aren't on the phone yet, so the next
+    /// call downloads them first. Checked by folder, not by name: FluidAudio picks its own file names.
+    static var firstDownloadNeeded: Bool {
+        guard let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+        else { return true }
+        let fluid = root.appendingPathComponent("fluidaudio/Models")
+        let hasVoices = !((try? FileManager.default.contentsOfDirectory(atPath: fluid.path)) ?? []).isEmpty
+        let hasTurn = FileManager.default.fileExists(atPath: root.appendingPathComponent("smart-turn/smart_turn.mlmodelc").path)
+        return !(hasVoices && hasTurn)
     }
 
     /// Bytes of models the app downloaded (Application Support). Not Caches: iOS keeps its own
