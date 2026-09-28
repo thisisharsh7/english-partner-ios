@@ -317,9 +317,6 @@ struct ContentView: View {
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { showSettings = false } }
-            }
         }
     }
 
