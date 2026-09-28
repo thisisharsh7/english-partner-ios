@@ -376,7 +376,8 @@ async function lipSync(line, totalMs) {
 }
 
 function initAvatar() {
-  if (!webglOK() || navigator.connection?.saveData) return;
+  // No 3D on Data Saver or phones with 2 GB of memory or less (it would stutter): the still stays.
+  if (!webglOK() || navigator.connection?.saveData || (navigator.deviceMemory || 8) <= 2) return;
   const start = () => loadAvatar().catch((err) => console.warn("3D avatar unavailable, keeping the poster", err));
   if (reduceMotion.matches) {
     const btn = $("#load-3d");
@@ -558,6 +559,9 @@ function initHeroPhone() {
       btn.setAttribute("aria-pressed", String(soundOn));
       $("span", btn).textContent = soundOn ? "Sound on" : "Sound off";
       if (!soundOn) speechSynthesis.cancel();
+      // iPhone Safari only allows speech that starts from a tap, and her replies come after a
+      // "thinking" pause: a silent utterance inside this tap unlocks speech for the rest.
+      else { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); }
     });
   }
 
