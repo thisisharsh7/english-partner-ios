@@ -342,7 +342,7 @@ h1, h2, h3 { margin: 0; }
   border: 1px solid var(--line-2); color: var(--ink); font: 800 18px var(--display);
 }
 .step h3, .feature h3 { font: 800 21px/1.2 var(--display); margin-bottom: 8px; }
-.step p, .feature p { color: var(--muted); }
+.step > p, .feature p { color: var(--muted); }  /* direct child only: not the text inside the step phones */
 
 
 .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
