@@ -291,7 +291,7 @@ struct ContentView: View {
                 }
                 // Apple asks for the privacy policy inside the app too (guideline 5.1.1).
                 Section {
-                    Link("Privacy Policy", destination: URL(string: "https://speaky-223.pages.dev/privacy.html")!)
+                    Link("Privacy Policy", destination: URL(string: "https://speaky-223.pages.dev/privacy")!)
                     Link("Website", destination: URL(string: "https://speaky-223.pages.dev")!)
                 } header: {
                     Text("About")
