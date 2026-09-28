@@ -116,6 +116,11 @@ struct ContentView: View {
             Spacer()
             Button { showSettings.toggle() } label: {
                 Image(systemName: "gearshape.fill").font(.title3).foregroundStyle(.white).frame(width: 44, height: 44)
+                    .overlay(alignment: .topTrailing) {
+                        if call.needsBasic {  // something to do in Settings
+                            Circle().fill(Color.accentColor).frame(width: 10, height: 10).offset(x: -6, y: 6)
+                        }
+                    }
             }
             .buttonStyle(PressStyle())
             // Dark glass without the interactive press glow, which flashed the circle white.
@@ -143,13 +148,44 @@ struct ContentView: View {
                 Text(notice).font(.caption).foregroundStyle(.orange).multilineTextAlignment(.center)
                     .padding(.horizontal, 16)
             }
-            if case .failed(let msg) = call.phase {
+            if call.needsBasic {
+                basicCard.padding(.horizontal, 16)
+            } else if case .failed(let msg) = call.phase {
                 Text(msg).font(.caption).foregroundStyle(.orange).multilineTextAlignment(.center)
                     .padding(.horizontal, 16)
             }
             callButton.padding(.horizontal, 16)
         }
         .padding(.bottom, 8)
+    }
+
+    /// On an iPhone without Apple Intelligence, the reason and the fix in one place: download the
+    /// Basic brain right here, with progress, instead of a message to go and find it in Settings.
+    private var basicCard: some View {
+        let basic = ModelStore.basic
+        return VStack(spacing: 10) {
+            Text(CallEngine.appleBrainProblem).font(.caption).foregroundStyle(.orange).multilineTextAlignment(.center)
+            switch basic.state {
+            case .downloading(let p):
+                ProgressView(value: p).tint(.accentColor)
+                Text(basic.waitingForWiFi ? "Waiting for Wi-Fi to download the Basic brain (\(basic.sizeText))."
+                     : "Downloading the Basic brain · \(Int(p * 100))% of \(basic.sizeText)")
+                    .font(.caption).foregroundStyle(.secondary)
+            default:
+                if case .failed(let msg) = basic.state {
+                    Text(msg).font(.caption).foregroundStyle(.orange).multilineTextAlignment(.center)
+                }
+                Button { basic.download() } label: {
+                    Label("Download the Basic brain (\(basic.sizeText))", systemImage: "arrow.down.circle.fill")
+                        .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.glassProminent)
+                .tint(.accentColor)
+                Text("Once, on Wi-Fi. Then calls work offline.").font(.caption2).foregroundStyle(.secondary)
+            }
+        }
+        .padding(12)
+        .background(.black.opacity(0.45), in: .rect(cornerRadius: 18))
     }
 
     private var accent: String { Persona.voices.first { $0.id == call.voiceId }?.label ?? "American" }
@@ -202,7 +238,7 @@ struct ContentView: View {
         }
         .buttonStyle(.glassProminent)
         .tint(Color(red: 0.13, green: 0.55, blue: 0.25))  // darker than system green: white text stays readable
-        .disabled(call.isLoading)
+        .disabled(call.isLoading || call.needsBasic)
     }
 
     /// Like a phone call: just "Calling Priya…". The engine's internal steps (speech model, voice

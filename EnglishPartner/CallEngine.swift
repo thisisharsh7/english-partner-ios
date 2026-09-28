@@ -35,9 +35,16 @@ final class CallEngine {
         return false
     }
 
+    /// No brain can run yet: no Apple Intelligence, and neither Basic nor a ready Smarter downloaded.
+    var needsBasic: Bool {
+        !Self.appleBrainAvailable && ModelStore.basic.state != .ready
+            && !(brainChoice == .smarter && ModelStore.shared.state == .ready)
+    }
+
     /// Why Apple's model can't run, in words the learner can act on.
     static var appleBrainProblem: String {
-        switch SystemLanguageModel.default.availability {
+        if UserDefaults.standard.bool(forKey: "forceBasic") { return "Test mode: acting like an iPhone without Apple Intelligence." }
+        return switch SystemLanguageModel.default.availability {
         case .unavailable(.appleIntelligenceNotEnabled): "Apple Intelligence is off: turn it on in the iPhone's Settings."
         case .unavailable(.modelNotReady): "Apple Intelligence is still getting ready: try again later."
         case .unavailable(.deviceNotEligible): "This iPhone can't use Apple Intelligence."
