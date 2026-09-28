@@ -53,7 +53,7 @@ final class LlamaBrain: SpeakingBrain, @unchecked Sendable {
         llama_sampler_chain_add(sampler, llama_sampler_init_temp(0.7))
         llama_sampler_chain_add(sampler, llama_sampler_init_dist(UInt32.random(in: 0...UInt32.max)))
 
-        var text = Self.chatml("system", Persona.instructions(name: name))
+        var text = Self.chatml("system", Persona.instructions(name: name) + "\n" + Persona.safety)
         for (learner, reply) in Persona.examples.shuffled().prefix(4) {
             text += Self.chatml("user", learner) + Self.chatml("assistant", reply.replacingOccurrences(of: "{name}", with: name))
         }
@@ -105,6 +105,13 @@ final class LlamaBrain: SpeakingBrain, @unchecked Sendable {
             guard let raw = String(bytes: bytes, encoding: .utf8) else { continue }  // wait for a whole character
             full = Brain.spokenOnly(raw)
             if let looped = Brain.firstRepeat(in: full) { full = looped; break }
+            // Qwen has no built-in content filter: an unsafe word ends the reply with a change of topic.
+            if Brain.unsafe(full) {
+                full = String(full.prefix(said.count)) + " " + Brain.changeTopic
+                cont.yield(Brain.changeTopic)
+                said = full
+                break
+            }
             while let cut = Brain.cut(String(full.dropFirst(said.count)), first: first) {
                 let chunk = String(full.dropFirst(said.count).prefix(cut))
                 said += chunk

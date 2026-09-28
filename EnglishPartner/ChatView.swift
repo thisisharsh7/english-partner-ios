@@ -129,8 +129,21 @@ private struct MessageRow: View {
                 .foregroundStyle(.white)
                 .frame(maxWidth: 300, alignment: line.fromLearner ? .trailing : .leading)
                 .opacity(line.text.isEmpty ? 0 : 1)
+                .contextMenu {
+                    // Press and hold her reply to report it (Apple asks AI chat apps for a way to report).
+                    if !line.fromLearner, let url = Self.reportURL(line.text) {
+                        Link(destination: url) { Label("Report This Reply", systemImage: "exclamationmark.bubble") }
+                    }
+                }
             if !line.fromLearner { Spacer(minLength: 48) }
         }
+    }
+
+    static func reportURL(_ reply: String) -> URL? {
+        var c = URLComponents(string: "mailto:9u.harsh@gmail.com")
+        c?.queryItems = [URLQueryItem(name: "subject", value: "Speaky: report a reply"),
+                         URLQueryItem(name: "body", value: "What was wrong with this reply?\n\n\"\(reply)\"")]
+        return c?.url
     }
 
     /// Rounded bubble; the corner nearest the speaker is tighter on the last bubble of a group.

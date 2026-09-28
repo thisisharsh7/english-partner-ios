@@ -30,6 +30,15 @@ enum Persona {
         return text
     }
 
+    /// Extra rules for the Qwen brains (Basic, Smarter). Apple's model has its own guardrails, and its
+    /// short instructions work best untouched, so this is added only for Qwen.
+    static let safety = """
+    Keep the talk friendly and right for teenagers. If they ask about sex, drugs, weapons, violence, \
+    hate, or medical, legal or money decisions, kindly say you'd rather talk about something else and \
+    suggest a new topic. If they say they want to hurt themselves or someone else, say you care, and \
+    ask them to talk to someone they trust or a local helpline now.
+    """
+
     /// Short example exchanges, placed in the conversation as earlier turns (a few are picked at
     /// random each call so no phrase gets copied every time). They show the style, not a script.
     static let examples: [(String, String)] = [

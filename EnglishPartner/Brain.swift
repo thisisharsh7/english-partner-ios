@@ -155,6 +155,11 @@ final class Brain {
         return text.replacing(/\s{2,}/, with: " ").trimmingCharacters(in: .whitespaces)
     }
 
+    /// Words that should never come out of the tutor (the Qwen brains have no built-in filter).
+    private static let blocked = /(?i)\b(fuck\w*|shit\w*|bitch\w*|cunt|dick|pussy|porn\w*|nude\w*|naked|sexy|sex|rape\w*|nigg\w*|fag\w*|retard\w*|kill yourself|suicide method\w*|how to make (a )?bomb)\b/
+    static let changeTopic = "Let's talk about something else. What did you do today?"
+    static func unsafe(_ text: String) -> Bool { text.contains(blocked) }
+
     /// Where to cut the next spoken piece out of `buf`, or nil to wait for more text.
     static func cut(_ buf: String, first: Bool) -> Int? {
         let chars = Array(buf)
