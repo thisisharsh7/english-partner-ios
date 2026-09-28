@@ -6,3 +6,4 @@ DerivedData/
 vendor/
 EnglishPartner/Web/vendor/
 .wrangler/
+__pycache__/
