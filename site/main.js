@@ -7,7 +7,7 @@
 //   • Google Apps Script: "https://script.google.com/macros/s/<id>/exec"   (form POST, no-cors)
 //   • Anything else that accepts a JSON POST of { email, source, ref, joinedAt }.
 // See site/README.md for step-by-step setup.
-const FORM_ENDPOINT = "";
+const FORM_ENDPOINT = "/api/join";  // Cloudflare Pages Function saving to D1 (functions/api/join.js)
 
 // ─── Page content: edit here ─────────────────────────────────────────────────────────────────
 // Keep it true to the app: no made-up numbers, quotes or ratings.
@@ -86,12 +86,13 @@ function showDone() {
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-async function send(email) {
+async function send(email, form) {
   if (!FORM_ENDPOINT) return;
   const body = {
     email,
     source: location.origin + location.pathname,
     ref: new URLSearchParams(location.search).get("ref") || "",
+    website: form ? $(".trap", form).value : "",  // hidden; only bots fill it
     joinedAt: new Date().toISOString(),
   };
   if (FORM_ENDPOINT.includes("script.google.com")) {
@@ -129,7 +130,7 @@ function initForms() {
       const label = button.textContent;
       button.textContent = "Joining…";
       try {
-        await send(email);
+        await send(email, form);
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ email, at: Date.now() })); } catch {}
         showDone();
         $(".done__title", form).focus({ preventScroll: true });

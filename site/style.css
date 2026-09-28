@@ -528,3 +528,6 @@ p.trust { display: block; }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
   .phone { transform: none; }
 }
+
+/* Hidden field only bots fill in (the sign-up function ignores those). */
+.trap { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }

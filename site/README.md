@@ -60,3 +60,11 @@ After deploying, make `og:image` in `index.html` an absolute URL (for example
   this non-commercial beta page but not for commercial use. Priya, Mia, Zoe, Ethan, Arjun and Holly come
   from public GitHub projects with no stated licence, and Emma (`vroid.glb`) from the TalkingHead repo (see
   `scripts/fetch_web_assets.py`).
+
+## Deploy and sign-ups (Cloudflare)
+
+- Live at https://speaky-223.pages.dev (Cloudflare Pages project `speaky`). Publish with `./deploy.sh` after `npx wrangler login` once.
+- The form posts to `/api/join` (`functions/api/join.js`), which saves `{email, ref, created_at}` in the D1 database `speaky-waitlist` (table in `schema.sql`). Duplicates are kept once; a hidden `website` field catches bots.
+- See the list: `npx wrangler d1 execute speaky-waitlist --remote --command "SELECT * FROM waitlist ORDER BY created_at"`
+  (or Cloudflare dashboard → Storage & Databases → D1 → speaky-waitlist).
+- Export for a spreadsheet: add `--json > waitlist.json` to the command above.
