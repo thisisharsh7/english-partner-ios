@@ -287,11 +287,17 @@ struct ContentView: View {
                 } header: {
                     Text("Storage")
                 } footer: {
-                    VStack(spacing: 16) {
-                        Text("iOS clears the cache when space runs low. Reset deletes everything above and your settings, like a fresh install. English speech recognition is part of iOS and stays.")
-                        // Testers can say exactly which build they're on.
-                        Text(appVersion).frame(maxWidth: .infinity).textSelection(.enabled)
-                    }
+                    Text("iOS clears the cache when space runs low. Reset deletes everything above and your settings, like a fresh install. English speech recognition is part of iOS and stays.")
+                }
+                // Apple asks for the privacy policy inside the app too (guideline 5.1.1).
+                Section {
+                    Link("Privacy Policy", destination: URL(string: "https://speaky-223.pages.dev/privacy.html")!)
+                    Link("Website", destination: URL(string: "https://speaky-223.pages.dev")!)
+                } header: {
+                    Text("About")
+                } footer: {
+                    // Testers can say exactly which build they're on.
+                    Text(appVersion).frame(maxWidth: .infinity).textSelection(.enabled)
                 }
             }
             .onAppear { refreshStorage() }
