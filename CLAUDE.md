@@ -11,7 +11,7 @@ Target: iPhone 16, iOS 26+. Research notes: ~/Developer/research_notes/Offline A
 - Regenerate the Xcode project after editing project.yml or adding files: `tools/xcodegen/bin/xcodegen generate`
   (XcodeGen is downloaded into tools/, not installed via brew).
 - Compile check (no simulator/device needed): `xcodebuild -project EnglishPartner.xcodeproj -scheme EnglishPartner -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build`
-- Install on the iPhone (Release is several times faster than Debug for FluidAudio): `xcodebuild ... -configuration Release -destination 'id=00008140-000878A93CDB801C' -derivedDataPath build -allowProvisioningUpdates build`, then `xcrun devicectl device install app --device 00008140-000878A93CDB801C build/Build/Products/Release-iphoneos/EnglishPartner.app` and `xcrun devicectl device process launch --terminate-existing --device 00008140-000878A93CDB801C com.thisisharsh7.englishpartner`.
+- Install on the iPhone (Release is several times faster than Debug for FluidAudio): `xcodebuild ... -configuration Release -destination 'id=00008140-000878A93CDB801C' -derivedDataPath build -allowProvisioningUpdates build`, then `xcrun devicectl device install app --device 00008140-000878A93CDB801C build/Build/Products/Release-iphoneos/EnglishPartner.app` and `xcrun devicectl device process launch --terminate-existing --device 00008140-000878A93CDB801C com.thisisharsh7.saybol`.
 - Only iOS 18.2 simulators are installed; the app needs iOS 26, so test on the device.
 
 ## Rules learned the hard way

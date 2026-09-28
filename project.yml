@@ -48,7 +48,7 @@ targets:
         NSSpeechRecognitionUsageDescription: Your speech is turned into text on this iPhone, never sent anywhere.
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.thisisharsh7.englishpartner
+        PRODUCT_BUNDLE_IDENTIFIER: com.thisisharsh7.saybol
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon  # design/icon.svg -> Assets.xcassets/AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor  # coral from the app icon, not system blue
         TARGETED_DEVICE_FAMILY: "1"

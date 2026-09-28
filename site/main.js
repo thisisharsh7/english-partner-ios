@@ -54,7 +54,7 @@ const SITE = {
   sampleLive: "Haha, yes, she said I should make it every",
 };
 
-const STORAGE_KEY = "speaky-waitlist";
+const STORAGE_KEY = "saybol-waitlist";
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];

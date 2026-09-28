@@ -21,12 +21,12 @@ final class ModelStore: NSObject {
 
     // Smarter keeps its original session id, file and resume names, so existing downloads carry on.
     static let smarterSpec = Spec(
-        sessionID: "englishpartner.model",
+        sessionID: "saybol.model",
         url: URL(string: "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf")!,
         fileName: "qwen3-4b-instruct-2507-q4_k_m.gguf", resumeName: "download.resume",
         sizeText: "2.5 GB", spaceNeeded: 3_500_000_000)
     static let basicSpec = Spec(
-        sessionID: "englishpartner.model.basic",
+        sessionID: "saybol.model.basic",
         url: URL(string: "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf")!,
         fileName: "qwen3-1.7b-q4_k_m.gguf", resumeName: "download-basic.resume",
         sizeText: "1.1 GB", spaceNeeded: 1_600_000_000)
@@ -74,7 +74,7 @@ final class ModelStore: NSObject {
             let wifi = path.status == .satisfied && path.usesInterfaceType(.wifi)
             Task { @MainActor in self.onWiFi = wifi }
         }
-        monitor.start(queue: DispatchQueue(label: "englishpartner.path"))
+        monitor.start(queue: DispatchQueue(label: "saybol.path"))
     }
 
     func download() {

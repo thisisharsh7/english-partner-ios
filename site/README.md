@@ -64,7 +64,7 @@ After deploying, make `og:image` in `index.html` an absolute URL (for example
 ## Deploy and sign-ups (Cloudflare)
 
 - Live at https://saybol.pages.dev (Cloudflare Pages project `saybol`). Publish with `./deploy.sh` after `npx wrangler login` once.
-- The form posts to `/api/join` (`functions/api/join.js`), which saves `{email, ref, created_at}` in the D1 database `speaky-waitlist` (table in `schema.sql`). Duplicates are kept once; a hidden `website` field catches bots.
-- See the list: `npx wrangler d1 execute speaky-waitlist --remote --command "SELECT * FROM waitlist ORDER BY created_at"`
-  (or Cloudflare dashboard → Storage & Databases → D1 → speaky-waitlist).
+- The form posts to `/api/join` (`functions/api/join.js`), which saves `{email, ref, created_at}` in the D1 database `saybol-waitlist` (table in `schema.sql`). Duplicates are kept once; a hidden `website` field catches bots.
+- See the list: `npx wrangler d1 execute saybol-waitlist --remote --command "SELECT * FROM waitlist ORDER BY created_at"`
+  (or Cloudflare dashboard → Storage & Databases → D1 → saybol-waitlist).
 - Export for a spreadsheet: add `--json > waitlist.json` to the command above.

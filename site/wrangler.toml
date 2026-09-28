@@ -5,5 +5,5 @@ compatibility_date = "2026-09-01"
 
 [[d1_databases]]
 binding = "DB"
-database_name = "speaky-waitlist"
-database_id = "58133833-6e07-487d-83aa-99aeb3d0a1fd"
+database_name = "saybol-waitlist"
+database_id = "da35fa28-5bef-4949-bdad-6f9966a04c71"
