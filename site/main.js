@@ -243,11 +243,18 @@ function renderCharacters() {
   const list = $("#carousel");
   list.innerHTML = SITE.characters.map((c) => `
     <li class="char">
-      <video class="char__clip" muted loop playsinline preload="none" poster="assets/characters/${c.portrait}.webp"
+      <video class="char__clip" muted loop playsinline preload="none" data-poster="assets/characters/${c.portrait}.webp"
         aria-hidden="true" tabindex="-1"><source src="assets/characters/${c.portrait}.mp4" type="video/mp4"></video>
       <p class="char__name">${c.name}</p>
       <p class="char__accent">${c.accent} accent</p>
     </li>`).join("");
+  // Stills load only when the carousel comes near the screen (they're below the fold).
+  const near = new IntersectionObserver((entries) => entries.forEach((en) => {
+    if (!en.isIntersecting) return;
+    en.target.poster = en.target.dataset.poster;
+    near.unobserve(en.target);
+  }), { rootMargin: "400px 0px" });
+  $$(".char__clip", list).forEach((v) => near.observe(v));
   // Each character is a short loop of the real 3D model (blinking, breathing), played only while on
   // screen; with reduced motion the still stays.
   if (!reduceMotion.matches) {
@@ -274,9 +281,10 @@ function initMotion() {
 }
 
 // ─── Live 3D avatar (TalkingHead + three.js from jsDelivr) ───────────────────────────────────
-// The poster image is the LCP element. The avatar (~1.1 MB GLB + ~1 MB of JS) loads only after
-// the page has painted and gone idle, never on Save-Data, and never on its own under
-// prefers-reduced-motion (a "Show Maya in 3D" button loads it on request instead).
+// The poster image is the LCP element. The avatar (~1.1 MB GLB + ~1 MB of JS, several seconds of
+// main-thread work on a mid-range phone) loads only after the visitor first scrolls, taps, types or
+// moves the mouse, so it never blocks the first paint or the first tap. Never on Save-Data, and
+// never on its own under prefers-reduced-motion (a "Show Maya in 3D" button loads it instead).
 // Camera framing copied from the app (Web/avatar.js FRAMES).
 const FRAMES = {
   start: { cameraDistance: 1.0, cameraY: 0.55, cameraX: -0.12 },
@@ -372,9 +380,13 @@ function initAvatar() {
     btn.addEventListener("click", () => { btn.hidden = true; start(); }, { once: true });
     return;
   }
-  const idle = window.requestIdleCallback || ((cb) => setTimeout(cb, 1200));
-  const go = () => idle(start, { timeout: 2500 });
-  if (document.readyState === "complete") go(); else addEventListener("load", go, { once: true });
+  const idle = window.requestIdleCallback || ((cb) => setTimeout(cb, 300));
+  const events = ["pointerdown", "pointermove", "keydown", "scroll", "wheel", "touchstart"];
+  const go = () => {
+    events.forEach((t) => removeEventListener(t, go));
+    idle(start, { timeout: 2000 });
+  };
+  events.forEach((t) => addEventListener(t, go, { once: true, passive: true }));
 }
 
 // ─── The interactive hero phone and "Try it: answer Maya" ────────────────────────────────────

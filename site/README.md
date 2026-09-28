@@ -52,7 +52,8 @@ After deploying, make `og:image` in `index.html` an absolute URL (for example
   ChatView.swift), sized in iOS points. The hero phone works like the app: Captions, Mute, Chat/Video, End, Call.
 - The hero loads only the ~32 KB poster `assets/maya-call.webp` at first (`maya-start.webp` for the start screen;
   both rendered with the app's own camera framing). The live avatar
-  (`assets/avatar/maya.glb`, 1.1 MB after `gltf-transform webp` + `meshopt`) loads after the page goes idle.
+  (`assets/avatar/maya.glb`, 1.1 MB after `gltf-transform webp` + `meshopt`) loads after the visitor first
+  scrolls, taps, types or moves the mouse, so its main-thread work never delays the first paint.
   It never loads on Save-Data. With reduced motion it waits for a "Show Maya in 3D" tap.
 - Portraits and the poster were rendered from the app's own avatars with TalkingHead.
 - Maya's model (`brunette.glb`) and the DialogLab models (Bella, Michael, George) are CC BY-NC 4.0: fine for

@@ -21,8 +21,10 @@
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <!-- Fallback rounded display font for browsers without ui-rounded (everything except Safari). -->
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&display=swap">
+  <!-- Fallback rounded display font for browsers without ui-rounded (everything except Safari).
+       Loaded without blocking the first paint; the system font shows until it arrives. -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&display=swap" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&display=swap"></noscript>
   <link rel="preload" as="image" href="assets/maya-call.webp" fetchpriority="high">
   <link rel="stylesheet" href="style.css">
   <script type="importmap">
