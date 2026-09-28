@@ -227,7 +227,6 @@ function renderSteps() {
     p.dataset.captions = "on";
     p.removeAttribute("data-muted");
     // Pictures of the app's own screens: its status, but no made-up clock or call timer.
-    p.querySelector(".preview-tag")?.remove();
     $("[data-caption]", p).className = "caption";
     $("[data-status]", p).textContent = "Listening";
     p.setAttribute("aria-hidden", "true");
@@ -400,7 +399,7 @@ function initAvatar() {
 // ─── The interactive hero phone and "Try it: answer Maya" ────────────────────────────────────
 // A scripted preview, and it says so: the page never uses the microphone, so the phone never
 // claims to be "Listening" and shows no ticking call timer. The status pill says whose turn it is
-// ("Your turn", "Thinking…", "Speaking"), and a "Preview" tag sits on the screen. The four call
+// ("Your turn", "Thinking…", "Speaking"), and the Try-it panel says it is scripted. The four call
 // controls still behave like the app's: Captions, Mute, Chat/Video, End; End shows the start
 // screen and "Call Maya" starts again. Captions show a line while it's said and fade soon after,
 // like live captions. Sound is off by default; turning it on uses the browser's own speech voice,

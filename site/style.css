@@ -265,13 +265,6 @@ p.trust { display: block; }
 .caption.is-faded { opacity: 0; }
 .caption.is-you { background: rgba(201, 59, 41, 0.8); }  /* the visitor's words, like their chat bubbles */
 [data-captions="off"] .caption, [data-view="chat"] .caption { visibility: hidden; }
-/* Marks the hero phone as a scripted preview, on the screen itself. */
-.preview-tag {
-  position: absolute; z-index: 6; top: calc(64 * var(--u)); left: calc(14 * var(--u));
-  padding: calc(3 * var(--u)) calc(9 * var(--u)); border-radius: 999px;
-  background: rgba(255, 255, 255, 0.92); color: #111317;
-  font: 700 calc(13 * var(--u))/1.3 var(--body); letter-spacing: 0.02em; text-transform: uppercase;
-}
 .controls { display: flex; justify-content: center; align-items: flex-end; gap: calc(18 * var(--u)); }
 .ctl { display: grid; justify-items: center; gap: calc(6 * var(--u)); font-size: calc(12 * var(--u)); line-height: 1.2; }
 .ctl__btn { position: relative; display: grid; place-items: center; width: calc(54 * var(--u)); height: calc(54 * var(--u)); padding: 0; border: 0; color: #fff; cursor: pointer; transition: transform 0.12s ease, opacity 0.2s ease, background-color 0.2s ease; }
@@ -353,9 +346,7 @@ p.trust { display: block; }
 .reply:hover { background: var(--card); border-color: rgba(0, 0, 0, 0.22); }
 .reply:active { transform: scale(0.98); }
 .reply[disabled] { opacity: 0.45; cursor: default; }
-.try__end p { color: var(--muted); font-size: 15px; margin-bottom: 12px; }
 .try__end-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.try__hint { margin-top: 12px; color: var(--faint); font-size: 13px; line-height: 1.45; }
 
 .chip {
   min-height: 44px; padding: 0 18px; border-radius: 999px; cursor: pointer;
@@ -481,6 +472,10 @@ p.trust { display: block; }
 .foot__small a:hover { text-decoration-color: currentColor; }
 .credits { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
 .foot__legal { margin-top: 56px; color: var(--faint); }
+.foot__more summary { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: -12px 0 0; cursor: pointer; list-style: none; }
+.foot__more summary::-webkit-details-marker { display: none; }
+.foot__more summary::after { content: "+"; font-size: 16px; color: var(--muted); }
+.foot__more[open] summary::after { content: "−"; }
 
 /* Sticky phone CTA */
 .sticky {
@@ -503,7 +498,7 @@ p.trust { display: block; }
   .steps { grid-template-columns: 1fr; gap: 56px; }
   .features { grid-template-columns: 1fr 1fr; }
   .foot__grid { grid-template-columns: 1fr 1fr; }
-  .foot__grid > div:last-child { grid-column: 1 / -1; }
+  .foot__grid > :first-child { grid-column: 1 / -1; }
 }
 @media (max-width: 640px) {
   body { font-size: 16px; }
@@ -524,7 +519,7 @@ p.trust { display: block; }
   .row-head { align-items: flex-start; flex-direction: column; gap: 0; }
   .carousel__nav { display: none; }
   .carousel { grid-auto-columns: 148px; gap: 12px; padding-inline: 16px; scroll-padding-inline: 16px; }
-  .foot__grid { grid-template-columns: 1fr; }
+  .foot__grid { grid-template-columns: 1fr; gap: 24px; }
 }
 @media (min-width: 641px) { .sticky { display: none; } }
 
