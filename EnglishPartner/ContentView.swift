@@ -10,6 +10,8 @@ struct ContentView: View {
     @State private var call = CallEngine()
     @State private var models = ModelStore.shared
     @State private var showSettings = false
+    @State private var confirmReset = false
+    @State private var storageBytes: Int64 = 0
     @State private var chatStill: UIImage?  // blurred room + character behind the chat
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var videoMode = true
@@ -276,6 +278,24 @@ struct ContentView: View {
                     .pickerStyle(.menu)
                     Toggle("Captions in Calls", isOn: $captions)
                 }
+                Section {
+                    LabeledContent("Downloaded", value: storageBytes.formatted(.byteCount(style: .file)))
+                    Button("Reset Speaky…", role: .destructive) { confirmReset = true }
+                        .disabled(call.inCall)
+                } header: {
+                    Text("Storage")
+                } footer: {
+                    Text("Deletes downloaded brains and voices and your settings, like a fresh install. English speech recognition is part of iOS and stays.")
+                }
+            }
+            .onAppear { storageBytes = CallEngine.modelBytes() }
+            .confirmationDialog("Reset Speaky?", isPresented: $confirmReset, titleVisibility: .visible) {
+                Button("Delete \(storageBytes.formatted(.byteCount(style: .file))) and Reset", role: .destructive) {
+                    call.resetEverything()
+                    storageBytes = CallEngine.modelBytes()
+                }
+            } message: {
+                Text("This deletes all downloaded brains and voices and your settings. Speaky downloads what it needs again the next time you call.")
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)

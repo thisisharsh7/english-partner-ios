@@ -182,6 +182,33 @@ final class CallEngine {
         }
     }
 
+    /// Settings > Reset Speaky: back to a fresh install. Deletes every downloaded model (brains,
+    /// voices, voice and end-of-sentence detection) and the app's settings, and drops anything still
+    /// loaded, so the next call downloads what it needs again. The system's speech recognition model
+    /// is iOS's own and stays.
+    func resetEverything() {
+        guard !inCall else { return }
+        ModelStore.shared.cancel()
+        ModelStore.basic.cancel()
+        brain = nil
+        llamaBrain = nil
+        voice = nil
+        vad = nil
+        smartTurn = nil
+        let fm = FileManager.default
+        for dir in [FileManager.SearchPathDirectory.applicationSupportDirectory, .cachesDirectory] {
+            guard let root = fm.urls(for: dir, in: .userDomainMask).first,
+                  let items = try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) else { continue }
+            items.forEach { try? fm.removeItem(at: $0) }
+        }
+        ModelStore.shared.delete()
+        ModelStore.basic.delete()
+        if let id = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: id) }
+        brainChoice = .standard
+        notice = nil
+        phase = .idle
+    }
+
     /// Bytes of downloaded models on this phone (Application Support + Caches).
     nonisolated static func modelBytes() -> Int64 {
         let fm = FileManager.default

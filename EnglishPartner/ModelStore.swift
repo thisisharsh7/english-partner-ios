@@ -105,6 +105,7 @@ final class ModelStore: NSObject {
 
     func delete() {
         try? FileManager.default.removeItem(at: fileURL)
+        try? FileManager.default.removeItem(at: resumeURL)
         state = .missing
     }
 }
