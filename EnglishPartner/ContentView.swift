@@ -12,6 +12,7 @@ struct ContentView: View {
     @State private var showSettings = false
     @State private var confirmReset = false
     @State private var storageBytes: Int64 = 0
+    @State private var cacheBytes: Int64 = 0
     @State private var chatStill: UIImage?  // blurred room + character behind the chat
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var videoMode = true
@@ -279,20 +280,21 @@ struct ContentView: View {
                     Toggle("Captions in Calls", isOn: $captions)
                 }
                 Section {
-                    LabeledContent("Downloaded", value: storageBytes.formatted(.byteCount(style: .file)))
+                    LabeledContent("Downloaded Models", value: storageBytes.formatted(.byteCount(style: .file)))
+                    LabeledContent("Cache and Temporary Files", value: cacheBytes.formatted(.byteCount(style: .file)))
                     Button("Reset Speaky…", role: .destructive) { confirmReset = true }
                         .disabled(call.inCall)
                 } header: {
                     Text("Storage")
                 } footer: {
-                    Text("Deletes downloaded brains and voices and your settings, like a fresh install. English speech recognition is part of iOS and stays.")
+                    Text("iOS clears the cache when space runs low. Reset deletes everything above and your settings, like a fresh install. English speech recognition is part of iOS and stays.")
                 }
             }
-            .onAppear { storageBytes = CallEngine.modelBytes() }
+            .onAppear { refreshStorage() }
             .confirmationDialog("Reset Speaky?", isPresented: $confirmReset, titleVisibility: .visible) {
-                Button("Delete \(storageBytes.formatted(.byteCount(style: .file))) and Reset", role: .destructive) {
+                Button("Delete \((storageBytes + cacheBytes).formatted(.byteCount(style: .file))) and Reset", role: .destructive) {
                     call.resetEverything()
-                    storageBytes = CallEngine.modelBytes()
+                    refreshStorage()
                 }
             } message: {
                 Text("This deletes all downloaded brains and voices and your settings. Speaky downloads what it needs again the next time you call.")
@@ -306,6 +308,11 @@ struct ContentView: View {
     }
 
     private var apple: Bool { CallEngine.appleBrainAvailable }
+
+    private func refreshStorage() {
+        storageBytes = CallEngine.modelBytes()
+        cacheBytes = CallEngine.cacheBytes()
+    }
 
     /// Download state and buttons for one brain; `fallback` is what calls use until it's ready.
     @ViewBuilder private func downloadControls(_ models: ModelStore, fallback: String?) -> some View {

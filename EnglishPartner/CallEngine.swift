@@ -196,10 +196,10 @@ final class CallEngine {
         vad = nil
         smartTurn = nil
         let fm = FileManager.default
-        for dir in [FileManager.SearchPathDirectory.applicationSupportDirectory, .cachesDirectory] {
-            guard let root = fm.urls(for: dir, in: .userDomainMask).first,
-                  let items = try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) else { continue }
-            items.forEach { try? fm.removeItem(at: $0) }
+        let roots: [URL?] = [fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first,
+                     fm.urls(for: .cachesDirectory, in: .userDomainMask).first, fm.temporaryDirectory]
+        for root in roots.compactMap({ $0 }) {
+            (try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil))?.forEach { try? fm.removeItem(at: $0) }
         }
         ModelStore.shared.delete()
         ModelStore.basic.delete()
@@ -209,13 +209,24 @@ final class CallEngine {
         phase = .idle
     }
 
-    /// Bytes of downloaded models on this phone (Application Support + Caches).
+    /// Bytes of models the app downloaded (Application Support). Not Caches: iOS keeps its own
+    /// compiled copies of the voice models there (e5rt cache, a fresh one per app install), which
+    /// isn't a download and made "Downloaded" read 11 GB.
     nonisolated static func modelBytes() -> Int64 {
-        let fm = FileManager.default
+        bytes(in: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask))
+    }
+
+    /// iOS's compiled-model cache plus unfinished download pieces in tmp; iOS clears these when
+    /// space runs low, and Reset deletes them.
+    nonisolated static func cacheBytes() -> Int64 {
+        bytes(in: FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)
+              + [FileManager.default.temporaryDirectory])
+    }
+
+    nonisolated private static func bytes(in roots: [URL]) -> Int64 {
         var total: Int64 = 0
-        for dir in [FileManager.SearchPathDirectory.applicationSupportDirectory, .cachesDirectory] {
-            guard let root = fm.urls(for: dir, in: .userDomainMask).first,
-                  let files = fm.enumerator(at: root, includingPropertiesForKeys: [.fileSizeKey]) else { continue }
+        for root in roots {
+            guard let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.fileSizeKey]) else { continue }
             for case let url as URL in files {
                 total += Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
             }
