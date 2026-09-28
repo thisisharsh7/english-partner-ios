@@ -181,6 +181,17 @@ function initSticky() {
   $$(".waitlist").forEach((f) => io.observe(f));
 }
 
+// Header: flat on the page at the top; frosted glass and a soft shadow only once the page scrolls.
+// A 1 px marker at the top of the document tells us, with no scroll listener.
+function initHeader() {
+  const top = $(".top");
+  const mark = document.createElement("div");
+  mark.setAttribute("aria-hidden", "true");
+  mark.style.cssText = "position:absolute;top:0;left:0;width:1px;height:8px;pointer-events:none;visibility:hidden";
+  document.body.prepend(mark);
+  new IntersectionObserver(([en]) => top.classList.toggle("is-stuck", !en.isIntersecting)).observe(mark);
+}
+
 // ─── The app's screens ───────────────────────────────────────────────────────────────────────
 // Chat rows like ChatView.swift: grouped by speaker, her photo beside her last bubble of a group,
 // "…" while she thinks, and the learner's live words in a faded bubble.
@@ -608,6 +619,7 @@ function initHeroPhone() {
 }
 
 renderCharacters();
+initHeader();
 initForms();
 initSticky();
 initHeroPhone();
