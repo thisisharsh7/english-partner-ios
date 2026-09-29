@@ -226,7 +226,7 @@ struct Portrait: View {
     var body: some View {
         Group {
             if let image = UIImage(named: "portrait_\(voice)") {
-                Image(uiImage: image).resizable().scaledToFill()
+                Image(uiImage: image).resizable().scaledToFill().background(backdrop)
             } else {
                 Text(String((Persona.voices.first { $0.id == voice }?.name ?? "?").prefix(1))).fontDesign(.rounded)
                     .font(.system(size: size * 0.45, weight: .bold))
@@ -238,5 +238,16 @@ struct Portrait: View {
         .clipShape(.circle)
         .overlay(Circle().stroke(ring ?? .clear, lineWidth: 2.5).padding(-3))
         .animation(.easeInOut(duration: 0.25), value: ring)
+    }
+
+    /// The character's colour as a soft vertical gradient (top mixed 45% toward white), like the
+    /// website's character cards. Portraits are rendered on a transparent background.
+    private var backdrop: LinearGradient {
+        let hex = Persona.colors[voice] ?? 0x8E8E93
+        let rgb = [Double((hex >> 16) & 0xFF), Double((hex >> 8) & 0xFF), Double(hex & 0xFF)].map { $0 / 255 }
+        let top = rgb.map { $0 + (1 - $0) * 0.45 }
+        return LinearGradient(colors: [Color(red: top[0], green: top[1], blue: top[2]),
+                                       Color(red: rgb[0], green: rgb[1], blue: rgb[2])],
+                              startPoint: .top, endPoint: .bottom)
     }
 }

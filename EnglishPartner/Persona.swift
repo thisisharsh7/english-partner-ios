@@ -4,16 +4,26 @@ import Foundation
 /// paragraph of direct, positive commands saying who the model is and who the learner is; no
 /// quoted phrases (it copies them); rules like "today's date" handled in code, not the prompt.
 enum Persona {
-    /// One character per voice; `label` is the accent shown under the face. Voices other than
-    /// af_heart download on first use. The hf_/hm_ voices speak English with a Hindi timbre.
+    /// One character per voice; `label` is the accent shown under the face. Voices other than af_heart
+    /// all download on the first call (Voice.load). The hf_/hm_ voices speak English with a Hindi timbre.
     static let voices: [(id: String, name: String, label: String)] = [
-        ("af_heart", "Maya", "American"), ("af_bella", "Bella", "American"),
-        ("bf_emma", "Emma", "British"), ("am_michael", "Michael", "American"),
-        ("bm_george", "George", "British"), ("hf_alpha", "Priya", "Indian"),
-        ("af_sarah", "Mia", "American"), ("af_kore", "Zoe", "American"),
-        ("am_puck", "Ethan", "American"), ("hm_omega", "Arjun", "Indian"),
+        // Order matters in the picker: girls and boys alternate where possible, and characters who
+        // share a face or look alike (Ethan/Arjun, Maya/Priya, Priya/Ananya, Emma/Chloe) never sit together.
+        ("af_heart", "Maya", "American"), ("am_michael", "Michael", "American"),
+        ("bf_emma", "Emma", "British"), ("af_kore", "Zoe", "American"),
+        ("am_puck", "Ethan", "American"), ("hf_alpha", "Priya", "Indian"),
+        ("af_bella", "Bella", "American"), ("bm_george", "George", "British"),
         ("bf_isabella", "Holly", "British"), ("hf_beta", "Ananya", "Indian"),
+        ("hm_omega", "Arjun", "Indian"), ("af_sarah", "Mia", "American"),
         ("af_aoede", "Chloe", "American"),
+    ]
+
+    /// Each character's own colour behind their portrait, the same as their card on the website.
+    static let colors: [String: UInt32] = [
+        "af_heart": 0xFF2C54, "af_bella": 0xAD54DC, "bf_emma": 0xFB9700, "am_michael": 0x0078FA,
+        "bm_george": 0x30B1C3, "hf_alpha": 0x009687, "af_sarah": 0x5656D3, "af_kore": 0x37C55B,
+        "am_puck": 0xA28361, "hm_omega": 0xFD3C33, "bf_isabella": 0x5BC7FA, "hf_beta": 0xFDCE00,
+        "af_aoede": 0x02C7BE,
     ]
 
     static func instructions(name: String, topic: String? = nil) -> String {
