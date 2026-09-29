@@ -56,6 +56,25 @@ const SITE = {
   sampleLive: "Haha, yes, she said I should make it every",
 };
 
+// Shown the moment a character card appears, before its still loads: the card's own colours (top and
+// bottom of the still) and the still shrunk to 18×24 (about 250 bytes). Made from assets/characters/<voice>.webp;
+// remake them when a still changes.
+const PREVIEWS = {
+  af_heart: ["#fe849b", "#be4b46", "data:image/webp;base64,UklGRpgAAABXRUJQVlA4IIwAAAAQBQCdASoSABgAPu1iq1AppSOisBgIATAdiWoAnTLogakzuyCCDFgXgNCcmidqwTVAAP5Q60yeiNcAns8bd9NYQKygPYV9IVkd+okIORvpN+ypE/JKyYqHmYHj26ZJ9MdCKXgs7NAN4OmWYcg64SrltaaNYtGf3NzO1yNlSjGddnguRpMKAZOzxQAAAA=="],
+  am_michael: ["#68b1fe", "#747f7c", "data:image/webp;base64,UklGRrgAAABXRUJQVlA4IKwAAACwBQCdASoSABgAPu1orlCppaQiqAqpMB2JbACxHxyEUL60EBnQlapgdvFEErrIkAyqtwUM/TAA/cogzuUYGwnVML3fi21qs8fDAD+ZP1ex6G+/EuuCXGUh0Bbn1xpfCehwgF8XxfXPJYCn4NEXLenEBcvQGyzMPfm7j1dP7UUCYoFLah3LNXzwLW8KSYseh7X0Fo1lbCHn63Z27ZBtKFDdaMHJww5DbedbOgAA"],
+  bf_emma: ["#fec169", "#c1a683", "data:image/webp;base64,UklGRpIAAABXRUJQVlA4IIYAAABwBACdASoSABgAPu1kqU2ppaOsMAgBgB2JbACdMoRwACnH9JOqT35kcdelwAD+0vRR5/n0m9dfTVb8sZ5+KuyNLtYIfyCNDOU5I2zH9UOGHg8SFuvkbgc9jPxpCNjpkmZ4AKpKq5evktcPKVsdGtCQDovn6LEBGHlnAPrB5CP86UXq8T/AAA=="],
+  af_kore: ["#87de9e", "#699c91", "data:image/webp;base64,UklGRq4AAABXRUJQVlA4IKIAAABQBQCdASoSABgAPu1cqk4ppK0iMBgMAaAdiWwAnTKEfuAVGdyU3yTNTeY4jXPTjytTPAAA/q6qLta44ZWeiS6ZaFOmMwybCBq6oMJwQr7JxTaYIJn70lxEx63GNMgDb1q/izNG1TYk69YJVy35r1cPNaCQO1QgXU3ecDkDtnrEcLb50t9mkp8UIbVaHrPhAIojXvpd+DX7ibTPiAoSfAYAAAA="],
+  am_puck: ["#c8b59e", "#333f58", "data:image/webp;base64,UklGRoAAAABXRUJQVlA4IHQAAABQBACdASoSABgAPu1krE4ppaSiKA1RMB2JYgCxH2QBqUD0/SsxmrnvLC/IAP6uoZNMYrxJZsGjzkBs45Ku13pV1XQnWkAaJ07QvhypPXA6EKdrCjdpDxD1zmh+7WDAA0OLAuKj1l/BdKB2k58AI3ApRTAAAA=="],
+  hf_alpha: ["#69c1b8", "#186b6c", "data:image/webp;base64,UklGRpAAAABXRUJQVlA4IIQAAACwBACdASoSABgAPu1qrVCppaQiqAqpMB2JZgC06BEYxjel6I3YhB0+vMlR7NGAAP5QrX5szd1ScLIMqHs7lw3ybO6VJ0AlMG9moSgPvuSmzAKJAKngvwv+vs86LceiWDYbIFNXAkYadsdaJy6XoYvEe89HM5nfRru4SYRMoatuOLR4AAA="],
+  af_bella: ["#c995df", "#93938e", "data:image/webp;base64,UklGRq4AAABXRUJQVlA4IKIAAADQBACdASoSABgAPu1orlCppaQiqAqpMB2JZgCdMuIxgCRhuEYkC68MFuCrw7jgAAD+i5T/xpYp2fkFxshsAFsC7yhmStcvWNrg2irHy8M653N8wMTVYK5wLnWx34AEjQ5HDaBSsqbDd+95/smwcvoks/QHx93m0aP2xsKV6MPB9xbdqkK0J7oY+dtl/4oE36GgDtkHw6duFKwoc1WGZn4wAAA="],
+  bm_george: ["#85d1de", "#819184", "data:image/webp;base64,UklGRrgAAABXRUJQVlA4IKwAAAAQBQCdASoSABgAPu1kq06ppaQiKA1RMB2JbAB4HhAAM6rxQuDyI3jHnTcEyr2/fW88AP6uZq0MNx65Vyg5uaaFR+lqdgeSPdHS7r5b950Cr0Otrv/rs/7iidgeXWTijuGefyhtcLo5lxhTKe9leesaQ8QcNkMcvzdvhSEbj4S50XmpB1UKrY1TtLwKjmAlGI9S7isVlMAwMuirh/yaDFQnXbL1eJABJrCYAAAA"],
+  bf_isabella: ["#9edffb", "#bcd4d6", "data:image/webp;base64,UklGRpwAAABXRUJQVlA4IJAAAADQBACdASoSABgAPu1urlIppiQ3KAgC4B2JbACdMoR+HaAAMJDhRE15YlHWVYyx0AD+3mw+ug7nUKciGduu8O78mnHZLzRndf/aHyqGQ3G6v9kgpFJvn/NtdoZpEFq1Tf8rcPgunS1Q3Er/Fzl+9WM6+jI7rKS/sEDMTbbVF2XKvGGYI6L6nLa63vuoZgknwAA="],
+  hf_beta: ["#fee068", "#ab7e20", "data:image/webp;base64,UklGRu4AAABXRUJQVlA4IOIAAADwBQCdASoSABgAPu1srVCppiQiqAqpMB2JbACdMoR+AdBkhYBAhBonrL9TcZdgTcu4IOs6KrTigAD+5wnfItTtsbtcEMhuPkmWl8OsZjdU2wSyCe6D1eW9A2dtJ9RD/BWrZpcwZDIjPYfezQhtrbPX02fK13+1rB0Gtm/xJEgFhAje2cI4xKiFtqPdnQ97iDhNxNVvwFtTyieaiqH4dFaosc46VamikCezPHk34FqZXvE1T9ptI5rlitDgzN33noheyrB9IlxBr77T/y7J2T9v74PdcON4ph92ufRf0ramgAAA"],
+  hm_omega: ["#f98983", "#6a2931", "data:image/webp;base64,UklGRpoAAABXRUJQVlA4II4AAADwBACdASoSABgAPu1qqVAppaOiqA1RMB2JbACdMzQ+MLRBMXEc7erJMLRrgKmyyoQA/lHu5byWjfROwl0EVOLVQwLYgRIVmnXfyUzqsEhT1u8AHaqwTGIgS+f3HIRYre093j8ftPBQwNGccUErHKXYL/0VwHF6QwVrtqPyyBxcStTsQwharpfSekfAsAAA"],
+  af_sarah: ["#9d9ce6", "#7f7fa2", "data:image/webp;base64,UklGRrgAAABXRUJQVlA4IKwAAADQBACdASoSABgAPu1iqE2ppaOiMBgMATAdiWwAtvfAgOh8s/IJfwVbuNmhQgXrCAD9yiOL+nWjmL0CTWraf0PfkODcmnTgdYjfty8vpJLbaVHt+PZNvQ6TxF8bU3fTaGQCyaya2nskPMyJwcZCHQsFN+kHnM50pyLES5r4janQzNnD1qPWKFy6S876QEi0ww2mxqZJucAtcgSKwcsD9+jOhu5ONM3f08nfQAAA"],
+  af_aoede: ["#69ddd8", "#709bb9", "data:image/webp;base64,UklGRoYAAABXRUJQVlA4IHoAAADwAwCdASoSABgAPu1urlKppiQvqAgB8B2JbACdMzEWAAKccvfNq6CAAP6uZqrNEPFzzrtMOHTSuetEcsofJ/NJFlz7APHiys0WXmsWAbHTW3Qgc3bFABCOmyuJM6wz797f8Ygbk5y9byBhMwN7F8/6D/zDugSBF9gAAA=="],
+};
+
 const STORAGE_KEY = "saybol-waitlist";
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const $ = (s, el = document) => el.querySelector(s);
@@ -251,20 +270,26 @@ function renderSteps() {
 // ─── Characters ──────────────────────────────────────────────────────────────────────────────
 function renderCharacters() {
   const list = $("#carousel");
-  list.innerHTML = SITE.characters.map((c) => `
+  // Each card paints its colours and a tiny blurred still at once, then the still fades in over it
+  // (lazy: they're below the fold), then the clip once it plays. Same first frame, so nothing jumps.
+  list.innerHTML = SITE.characters.map((c) => {
+    const [top, bottom, preview] = PREVIEWS[c.portrait];
+    return `
     <li class="char">
-      <video class="char__clip" muted loop playsinline preload="none" data-poster="assets/characters/${c.portrait}.webp"
-        aria-hidden="true" tabindex="-1"><source src="assets/characters/${c.portrait}.mp4" type="video/mp4"></video>
+      <div class="char__media" style="background-image: url(${preview}), linear-gradient(${top}, ${bottom})">
+        <img class="char__still" src="assets/characters/${c.portrait}.webp" alt="" width="480" height="640" loading="lazy" decoding="async">
+        <video class="char__clip" muted loop playsinline preload="none"
+          aria-hidden="true" tabindex="-1"><source src="assets/characters/${c.portrait}.mp4" type="video/mp4"></video>
+      </div>
       <p class="char__name">${c.name}</p>
       <p class="char__accent">${c.accent} accent</p>
-    </li>`).join("");
-  // Stills load only when the carousel comes near the screen (they're below the fold).
-  const near = new IntersectionObserver((entries) => entries.forEach((en) => {
-    if (!en.isIntersecting) return;
-    en.target.poster = en.target.dataset.poster;
-    near.unobserve(en.target);
-  }), { rootMargin: "400px 0px" });
-  $$(".char__clip", list).forEach((v) => near.observe(v));
+    </li>`;
+  }).join("");
+  $$(".char__still", list).forEach((img) => {
+    if (img.complete && img.naturalWidth) img.classList.add("is-ready");
+    else img.addEventListener("load", () => img.classList.add("is-ready"), { once: true });
+  });
+  $$(".char__clip", list).forEach((v) => v.addEventListener("playing", () => v.classList.add("is-ready"), { once: true }));
   // Each character is a short loop of the real 3D model (blinking, breathing), played only while on
   // screen; with reduced motion the still stays.
   if (!reduceMotion.matches) {

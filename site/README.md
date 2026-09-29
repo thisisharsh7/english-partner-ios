@@ -59,6 +59,9 @@ After deploying, make `og:image` in `index.html` an absolute URL (for example
 - Portraits are the app's `portrait_<voice>` images. The poster and the character clips (`assets/characters/<voice>.mp4`,
   10 s loops, first frame as `.webp`) were rendered from the app's own characters with TalkingHead, with the app's
   lighting and shading.
+- Nothing waits blank for an image: the call poster has an inline 18×39 copy as its CSS background (style.css), and
+  each character card paints its colours and an inline 18×24 still (`PREVIEWS` in main.js) before its still and clip
+  fade in. Remake those previews when a poster or still changes.
 - The characters are based on pixiv's official VRoid Studio sample models (free for commercial use and
   modification, no credit required), recoloured and restyled for Saybol. Face and lip-sync setup from the
   TalkingHead project (MIT, rig and shapes CC0).
