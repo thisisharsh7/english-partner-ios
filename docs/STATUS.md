@@ -26,7 +26,15 @@ Last updated: 29 Sep 2026
 
 ## Next
 
-Candidates from research on 29 Sep (owner to choose):
+Top candidate (29 Sep): **Lessons**. User feedback: "feels like a normal chatting tool". Research
+(user_feedback_language_apps.md, lessons_design.md) says the #1 complaint about AI speaking apps is
+"just a chatbot, no structure". MVP (~1-2 weeks): home "Today's lesson" card + free call + streak in
+minutes spoken; 12 bundled lessons (A1-B1; intros, office small talk, phone calls, cafe, travel,
+first job interview); each = phrase warm-up -> roleplay with 2-4 live-ticking missions and hints ->
+recap with up to 3 "say it better" lines playable in the character's voice; level picked at first
+launch; progress in one local JSON. Show the home/lesson design to the owner before building.
+
+Other candidates from research on 29 Sep (owner to choose):
 - From Duolingo's Video Call (duolingo_video_call.md): better turn-taking for beginners (longer
   wait, "um" tolerance, optional hold-to-talk, "sorry, I missed that"); a ringing screen that hides
   the first reply; a post-call recap with 2-3 "say it more naturally" rewrites; distinct
