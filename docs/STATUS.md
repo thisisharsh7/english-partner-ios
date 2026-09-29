@@ -1,0 +1,74 @@
+# Saybol: where things stand
+
+Read this before starting work; update it before ending a session (move items between sections,
+add dates). Newest first inside each section. Keep it short: details belong in commits,
+research notes or CLAUDE.md rules.
+
+Last updated: 29 Sep 2026
+
+## Current state
+
+- App name **Saybol** (was English Partner, then Speaky). Bundle id `com.thisisharsh7.saybol`.
+  The Xcode project, target and folders are still called `EnglishPartner` on purpose.
+- Branch: `main` (feature/auto-brain was fast-forwarded into it on 29 Sep; both are identical).
+- Brains: Standard (Apple Intelligence), Basic (Qwen3-1.7B, 1.1 GB, for phones without Apple
+  Intelligence), Smarter (Qwen3-4B, 2.5 GB, optional).
+- 13 characters, all VRoid-based (see Characters below). Every character's voice is downloaded on
+  the first call, so later calls work offline.
+- Mac app (`~/Developer/english-partner`, main) is in sync with iOS as of iOS `66e1e67`
+  (Mac `498194e`). Every iOS change gets ported there (see the memory rule / ask Claude).
+- Landing page: https://saybol.pages.dev (Cloudflare Pages project `saybol`, D1 `saybol-waitlist`).
+  Deploy with `site/deploy.sh`.
+
+## In progress
+
+- Landing page: replacing the old (copyrighted) character portraits, clips, 3D hero and share
+  image with the new characters. Not deployed until reviewed.
+
+## Next
+
+1. Review and deploy the landing page update.
+2. Hide the Smarter brain on phones with less than 8 GB of memory.
+3. Test the Basic brain on the phone (launch argument `-forceBasic YES`), and a long-call soak test.
+4. TestFlight (needs the owner): Apple Distribution certificate; App Store Connect record (name
+   Saybol, bundle id above); privacy answers, age rating, EU trader status; paste
+   `docs/testflight.md`; screenshots; then `scripts/testflight.sh`.
+5. Optional: buy saybol.com on Cloudflare Registrar, then point Pages, og/canonical URLs and the
+   app's Privacy/Website links at it; Email Routing for hello@saybol.com.
+6. Three more men (Leo am_fenrir, Oliver bm_fable, Rohan hm_psi) plus a new face so Ethan and
+   Arjun stop sharing one. Needs VRoid Studio (installed in /Applications): either the owner
+   makes them, or Claude drives it once cmux Computer Use works (it reported "onboarding still in
+   progress" on 29 Sep even with both permissions granted).
+
+## Characters
+
+- Built from pixiv's official VRoid sample models (free for commercial use and modification, no
+  credit required), recoloured and restyled by script, converted for TalkingHead with visemes,
+  blinks, hair swing (hair-only dynamic bones) and baked AO. Built without the hinzka donor face
+  (its embedded licence says Redistribution_Prohibited).
+- In the app: `EnglishPartner/Web/characters/*.glb` + `hair.js`, portraits in
+  `Assets.xcassets/portrait_<voiceid>`, voices in `Persona.swift`, model map and ANIME_SHADE
+  shading in `Web/avatar.js`.
+- Build workshop (scripts, presets, base VRMs, Blender VRM add-on, render harness):
+  `/private/tmp/claude-501/-Users-harsh-Developer-laya/08a042e2-64c2-452a-8eeb-887175e07082/scratchpad/charbuild`
+  (README.md inside). It is in a temp folder the system can wipe; copy the scripts somewhere
+  permanent before relying on it.
+- Old characters (Ready Player Me, DialogLab and unlicensed GitHub models, non-commercial or no
+  licence): removed from both apps; backup with licence notes in `~/Developer/saybol-old-characters`.
+- Rejected routes: MakeHuman/MPFB script (looked bad), fully AI-generated characters (not usable
+  yet, see research note ai_3d_characters.md).
+
+## Decisions
+
+- No hosted services in the app: everything runs on the phone; only model downloads use the network.
+- Free only: no paid tools, artists or assets.
+- Characters look 18-24, friendly, modestly dressed; no school uniforms.
+- Keep the app small: ship only what is used (app is ~48 MB before model downloads).
+
+## Where to look
+
+- Build and rules: `CLAUDE.md`. TestFlight texts: `docs/testflight.md`.
+- Research notes: `~/Developer/research_notes/Offline AI English speaking partner/` (character
+  notes: character_workflow.md, character_age.md, more_characters_voices.md, ai_3d_characters.md).
+- Research on the landing page, licences and names from earlier sessions is summarised in the
+  commits of `site/` and in `docs/testflight.md`.
