@@ -22,11 +22,17 @@ Last updated: 29 Sep 2026
 
 ## In progress
 
-- Bella: a younger outfit (her knit henley reads too old).
-- Research: when switching characters the new one keeps the previous one's pose and position;
-  each character should have their own idle stance (notes: character_switch_pose.md).
+- Nothing running. Waiting on the owner's pick of the next feature (see Next).
 
 ## Next
+
+Candidates from research on 29 Sep (owner to choose):
+- From Duolingo's Video Call (duolingo_video_call.md): better turn-taking for beginners (longer
+  wait, "um" tolerance, optional hold-to-talk, "sorry, I missed that"); a ringing screen that hides
+  the first reply; a post-call recap with 2-3 "say it more naturally" rewrites; distinct
+  personalities and visible memory; user-chosen call length.
+- Languages (multiple_languages.md): Hindi UI plus Hindi hints now (~1-2 weeks; Apple's model
+  can't write Hindi, Qwen can); teaching Spanish/French later via a LanguageProfile.
 
 2. Hide the Smarter brain on phones with less than 8 GB of memory.
 3. Test the Basic brain on the phone (launch argument `-forceBasic YES`), and a long-call soak test.

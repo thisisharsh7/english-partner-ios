@@ -5,6 +5,10 @@ people would notice (the full list is `git log`).
 
 ## 29 Sep 2026
 
+- Switching characters is one smooth 0.3 s crossfade; each character appears in their own pose,
+  centred on their head. Bella has a younger outfit (white raglan tee with rose sleeves).
+- Landing page: blurred previews while images load (no blank cards or empty hero phone); Bella's
+  new outfit is live.
 - Landing page live with the 13 new characters (clips, portraits, 3D Maya, share image, credits).
 - Each character's portrait sits on their own colour (same as the website cards) instead of pink;
   picker reordered so look-alikes are never next to each other.
