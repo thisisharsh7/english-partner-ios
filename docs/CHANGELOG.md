@@ -5,6 +5,9 @@ people would notice (the full list is `git log`).
 
 ## 29 Sep 2026
 
+- Landing page live with the 13 new characters (clips, portraits, 3D Maya, share image, credits).
+- Each character's portrait sits on their own colour (same as the website cards) instead of pink;
+  picker reordered so look-alikes are never next to each other.
 - Characters switched to VRoid-based models (from pixiv's free official samples), then made
   sharper, softly shaded and dressed as young adults; skin no longer shows through clothes.
 - Two new characters: Ananya (Indian, voice hf_beta) and Chloe (American, af_aoede). 13 in total.

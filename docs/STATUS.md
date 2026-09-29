@@ -22,12 +22,12 @@ Last updated: 29 Sep 2026
 
 ## In progress
 
-- Landing page: replacing the old (copyrighted) character portraits, clips, 3D hero and share
-  image with the new characters. Not deployed until reviewed.
+- Bella: a younger outfit (her knit henley reads too old).
+- Research: when switching characters the new one keeps the previous one's pose and position;
+  each character should have their own idle stance (notes: character_switch_pose.md).
 
 ## Next
 
-1. Review and deploy the landing page update.
 2. Hide the Smarter brain on phones with less than 8 GB of memory.
 3. Test the Basic brain on the phone (launch argument `-forceBasic YES`), and a long-call soak test.
 4. TestFlight (needs the owner): Apple Distribution certificate; App Store Connect record (name
@@ -41,6 +41,11 @@ Last updated: 29 Sep 2026
    progress" on 29 Sep even with both permissions granted).
 
 ## Characters
+
+- Picker order (Persona.swift, also the site): Maya, Michael, Emma, Zoe, Ethan, Priya, Bella,
+  George, Holly, Ananya, Arjun, Mia, Chloe. Look-alikes never sit together (Ethan/Arjun share a
+  face; Maya/Priya, Priya/Ananya, Emma/Chloe look alike). Each has a colour (Persona.colors)
+  drawn behind a transparent portrait, the same as their card on the website.
 
 - Built from pixiv's official VRoid sample models (free for commercial use and modification, no
   credit required), recoloured and restyled by script, converted for TalkingHead with visemes,
