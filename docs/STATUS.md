@@ -26,13 +26,20 @@ Last updated: 29 Sep 2026
 
 ## Next
 
-Top candidate (29 Sep): **Lessons**. User feedback: "feels like a normal chatting tool". Research
-(user_feedback_language_apps.md, lessons_design.md) says the #1 complaint about AI speaking apps is
-"just a chatbot, no structure". MVP (~1-2 weeks): home "Today's lesson" card + free call + streak in
-minutes spoken; 12 bundled lessons (A1-B1; intros, office small talk, phone calls, cafe, travel,
-first job interview); each = phrase warm-up -> roleplay with 2-4 live-ticking missions and hints ->
-recap with up to 3 "say it better" lines playable in the character's voice; level picked at first
-launch; progress in one local JSON. Show the home/lesson design to the owner before building.
+Top candidate (29 Sep): **Lessons + in-call hints** (awaiting owner go-ahead). User feedback:
+"feels like a normal chatting tool"; the #1 complaint about AI speaking apps is "just a chatbot".
+Research notes: user_feedback_language_apps.md, lessons_design.md, lesson_catalog.md (40 lessons,
+7 categories, first 12 listed), lessons_implementation.md (data model, brain, completion, screens
+with ASCII mockups, 10-step build plan), in_call_hints.md.
+- Lessons all open (no locks). 3-8 min each. Complete = time + own speaking (~1/3 of the time)
+  + 2 of 3 goals; otherwise "Practised, try again", never "failed". Free talk stays.
+- Screens: home "Today's lesson" card + streak pill; lessons list by category; lesson detail;
+  in-call time ring, goals pill, hint lightbulb; recap with "say it better" lines.
+- Hints: lightbulb in the control bar; tap = starter, again = frame, again = full sentence;
+  2-3 options + repair phrase; tap to hear (neutral voice, mic paused); fade when the learner
+  speaks; generated in the background while she talks, canned ones meanwhile.
+- Build order (~2-3 weeks): home + lessons screens (show owner) -> lesson calls -> recap ->
+  hints -> Mac port.
 
 Other candidates from research on 29 Sep (owner to choose):
 - From Duolingo's Video Call (duolingo_video_call.md): better turn-taking for beginners (longer
