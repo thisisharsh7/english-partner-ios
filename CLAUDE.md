@@ -4,7 +4,7 @@ Native iPhone port of ../english-partner (Mac/Python). Fully on-device: Apple Sp
 Apple Foundation Models ("Standard") or Qwen3-4B-Instruct-2507 via llama.cpp ("Smarter", optional 2.5 GB download), Kokoro TTS, TalkingHead avatar in a WKWebView.
 Target: iPhone 16, iOS 26+. Research notes: ~/Developer/research_notes/Offline AI English speaking partner/ios_app_*.md
 
-**Start of every session: read `docs/STATUS.md` (what's done, in progress, next). Update it before finishing.**
+**Start of every session: read `docs/STATUS.md` (what's done, in progress, next). `docs/OVERVIEW.md` explains what the app is and how it works; `docs/CHANGELOG.md` is the history by day. Before finishing, update STATUS.md and add noticeable changes to CHANGELOG.md.**
 
 ## Build
 

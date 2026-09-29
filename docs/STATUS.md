@@ -67,6 +67,7 @@ Last updated: 29 Sep 2026
 
 ## Where to look
 
+- What the app is and how it works: `docs/OVERVIEW.md`. History by day: `docs/CHANGELOG.md`.
 - Build and rules: `CLAUDE.md`. TestFlight texts: `docs/testflight.md`.
 - Research notes: `~/Developer/research_notes/Offline AI English speaking partner/` (character
   notes: character_workflow.md, character_age.md, more_characters_voices.md, ai_3d_characters.md).
