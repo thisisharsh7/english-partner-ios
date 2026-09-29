@@ -26,6 +26,8 @@ const SITE = {
     { name: "Ethan", accent: "American", portrait: "am_puck" },
     { name: "Arjun", accent: "Indian", portrait: "hm_omega" },
     { name: "Holly", accent: "British", portrait: "bf_isabella" },
+    { name: "Ananya", accent: "Indian", portrait: "hf_beta" },
+    { name: "Chloe", accent: "American", portrait: "af_aoede" },
   ],
   greeting: "Hi, I'm Maya! How's your day going?",
   // The hero "Try it" chat: two rounds of tap-to-answer after the greeting. Scripted, but in the
@@ -289,7 +291,7 @@ function initMotion() {
 }
 
 // ─── Live 3D avatar (TalkingHead + three.js from jsDelivr) ───────────────────────────────────
-// The poster image is the LCP element. The avatar (~1.1 MB GLB + ~1 MB of JS, several seconds of
+// The poster image is the LCP element. The avatar (~1.2 MB GLB + ~1 MB of JS, several seconds of
 // main-thread work on a mid-range phone) loads only after the visitor first scrolls, taps, types or
 // moves the mouse, so it never blocks the first paint or the first tap. Never on Save-Data, and
 // never on its own under prefers-reduced-motion (a "Show Maya in 3D" button loads it instead).
@@ -298,6 +300,20 @@ const FRAMES = {
   start: { cameraDistance: 1.0, cameraY: 0.55, cameraX: -0.12 },
   call: { cameraDistance: 0.5, cameraY: 0.42, cameraX: -0.12 },
 };
+
+// Soft anime shading, copied from the app (Web/avatar.js ANIME_SHADE): a fixed key light from the
+// upper left gives a warm shadow, the baked AO in the vertex colours darkens creases, a faint rim.
+const ANIME_SHADE = `#include <emissivemap_fragment>
+  {
+    float lit = smoothstep(-0.35, 0.75, dot(normal, vec3(-0.55, 0.45, 0.70)));
+    vec3 shade = mix(vec3(0.68, 0.558, 0.570), vec3(1.0), lit);
+    #if defined(USE_COLOR) || defined(USE_COLOR_ALPHA)
+      float ao = vColor.r;
+      shade *= mix(vec3(0.8, 0.66, 0.7), vec3(1.0), ao) * ao;
+    #endif
+    float rim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 4.0) * 0.2;
+    totalEmissiveRadiance *= shade + rim;
+  }`;
 
 function webglOK() {
   try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); } catch { return false; }
@@ -319,7 +335,10 @@ function syncAvatar() {
 
 async function loadAvatar() {
   const phone = $("#hero-phone");
-  const { TalkingHead } = await import("talkinghead");
+  const [{ TalkingHead }, hair] = await Promise.all([
+    import("talkinghead"),
+    fetch("assets/avatar/maya-hair.json").then((r) => r.json()),  // hair swing: the app's characters/hair.js "maya"
+  ]);
   head = new TalkingHead($("[data-avatar]", phone), {
     ttsEndpoint: "",
     lipsyncModules: ["en"],
@@ -337,7 +356,23 @@ async function loadAvatar() {
     lightDirectIntensity: 22,
   });
   head.renderer.toneMappingExposure = 0.8;
-  await head.showAvatar({ url: "assets/avatar/maya.glb", body: "F", avatarMood: "happy", lipsyncLang: "en" });
+  await head.showAvatar({ url: "assets/avatar/maya.glb", body: "F", avatarMood: "happy", lipsyncLang: "en", modelDynamicBones: hair });
+  // Same as the app: VRoid textures are drawn flat, so show the texture colour directly (tone mapping
+  // turns the skin grey), then shade it softly. Eyes and mouth stay flat and crisp.
+  head.armature.traverse((o) => {
+    if (!o.isMesh) return;
+    for (const m of [].concat(o.material)) {
+      m.toneMapped = false;
+      m.emissiveMap = m.map;
+      m.emissive.setScalar(0.75);
+      m.color.multiplyScalar(0.1);
+      if (!/eye|mouth|brow|lash/i.test(m.name)) {
+        m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", ANIME_SHADE); };
+        m.customProgramCacheKey = () => "anime";
+      }
+      m.needsUpdate = true;
+    }
+  });
   head.setView("upper", frameFor(phone.dataset.view));
   phone.classList.add("is-live");
   head.makeEyeContact(3000);

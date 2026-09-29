@@ -50,16 +50,18 @@ After deploying, make `og:image` in `index.html` an absolute URL (for example
 
 - The phone screens are HTML/CSS rebuilds of the app's start, video call and chat screens (ContentView.swift,
   ChatView.swift), sized in iOS points. The hero phone works like the app: Captions, Mute, Chat/Video, End, Call.
-- The hero loads only the ~32 KB poster `assets/maya-call.webp` at first (`maya-start.webp` for the start screen;
+- The hero loads only the ~30 KB poster `assets/maya-call.webp` at first (`maya-start.webp` for the start screen;
   both rendered with the app's own camera framing). The live avatar
-  (`assets/avatar/maya.glb`, 1.1 MB after `gltf-transform webp` + `meshopt`) loads after the visitor first
-  scrolls, taps, types or moves the mouse, so its main-thread work never delays the first paint.
+  (`assets/avatar/maya.glb`, 1.2 MB, the app's `Web/characters/maya.glb`, with its hair swing in `maya-hair.json`)
+  loads after the visitor first scrolls, taps, types or moves the mouse, so its main-thread work never delays
+  the first paint. It gets the app's lighting and ANIME_SHADE shading (Web/avatar.js).
   It never loads on Save-Data. With reduced motion it waits for a "Show Maya in 3D" tap.
-- Portraits and the poster were rendered from the app's own avatars with TalkingHead.
-- Maya's model (`brunette.glb`) and the DialogLab models (Bella, Michael, George) are CC BY-NC 4.0: fine for
-  this non-commercial beta page but not for commercial use. Priya, Mia, Zoe, Ethan, Arjun and Holly come
-  from public GitHub projects with no stated licence, and Emma (`vroid.glb`) from the TalkingHead repo (see
-  `scripts/fetch_web_assets.py`).
+- Portraits are the app's `portrait_<voice>` images. The poster and the character clips (`assets/characters/<voice>.mp4`,
+  10 s loops, first frame as `.webp`) were rendered from the app's own characters with TalkingHead, with the app's
+  lighting and shading.
+- The characters are based on pixiv's official VRoid Studio sample models (free for commercial use and
+  modification, no credit required), recoloured and restyled for Saybol. Face and lip-sync setup from the
+  TalkingHead project (MIT, rig and shapes CC0).
 
 ## Deploy and sign-ups (Cloudflare)
 
