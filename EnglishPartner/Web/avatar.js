@@ -1,6 +1,7 @@
 // The avatar inside the iPhone app. Audio plays natively (echo cancellation); this page only
 // moves the face. Swift calls window.avatar.* (see AvatarView.swift).
 import { TalkingHead } from "talkinghead";
+import HAIR from "./characters/hair.js";
 
 const AVATARS = {
   af_heart: { url: "maya.glb", body: "F" },
@@ -81,7 +82,19 @@ async function character(voice) {
     body: a.body,
     avatarMood: "happy",
     lipsyncLang: "en",
-    ...(a.baseline ? { baseline: a.baseline } : {}),
+    modelDynamicBones: HAIR[a.url.replace(".glb", "")] || [],
+  });
+  // VRoid textures are drawn flat (anime); tone mapping washes the skin out to grey, so show the
+  // texture colour directly (tested in charbuild's harness: skin, blush and hair keep their colour).
+  head.armature.traverse((o) => {
+    if (!o.isMesh) return;
+    for (const m of [].concat(o.material)) {
+      m.toneMapped = false;
+      m.emissiveMap = m.map;
+      m.emissive.setScalar(0.8);
+      m.color.multiplyScalar(0.1);
+      m.needsUpdate = true;
+    }
   });
   head.setView("upper", FRAMES[frame]);  // refit to this model's height
   if (!streaming) {

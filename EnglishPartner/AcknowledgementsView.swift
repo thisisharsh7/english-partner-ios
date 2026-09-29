@@ -26,7 +26,7 @@ struct AcknowledgementsView: View {
     private let assets = [
         Credit(name: "Room photos", detail: "Poly Haven, CC0 (public domain)."),
         Credit(name: "Saybol wordmark", detail: "Drawn with the Leckerli One font, SIL Open Font License, Copyright (c) 2011 Gesine Todt."),
-        Credit(name: "Character models", detail: "Made for Saybol with MPFB (MakeHuman) in Blender, from CC0 parts: the MakeHuman base mesh, skins, eyes and brows; hair and clothes by MargaretToigo; visemes and face units by Mika Suominen; the TalkingHead rig and weights."),
+        Credit(name: "Character models", detail: "Based on pixiv's official VRoid Studio sample models (free for commercial use and modification, no credit required), recoloured and restyled for Saybol. Face and lip-sync setup from the TalkingHead project (MIT, rig and shapes CC0)."),
         Credit(name: "Trademarks", detail: "iPhone, Apple Intelligence and TestFlight are trademarks of Apple Inc. Saybol is not affiliated with or endorsed by Apple."),
     ]
 
