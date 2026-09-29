@@ -127,10 +127,61 @@ async function startPose(name) {
     head.poseWeightOnLeft = idle.left;  // false: TalkingHead mirrors the template onto the right leg
     head.setPoseFromTemplate(head.poseTemplates[idle.pose], 1);
   }
-  await new Promise((r) => setTimeout(r, 200));  // a few animation frames
+  await ticks(2);  // the pose is applied on the next animation frame
   const p = head.objectHead.position.clone();
   head.objectHead.getWorldPosition(p);
   headX = p.x;
+}
+
+// Waits for n TalkingHead animation frames (at most half a second, in case it's paused).
+async function ticks(n) {
+  let last = head.animClock;
+  for (const t0 = performance.now(); n > 0 && performance.now() - t0 < 500; ) {
+    await new Promise(requestAnimationFrame);
+    if (head.animClock !== last) { last = head.animClock; n--; }
+  }
+}
+
+// A switch is one crossfade: just before the model is swapped, a still of the old character covers the
+// canvas (room included, so it hides everything under it); the new one is posed and centred underneath,
+// then the still fades out. A DOM canvas faded by CSS runs on the compositor, so it stays smooth even
+// while the new model's textures upload.
+let still = null, holding = false;
+function cover() {
+  if (holding) return;  // still covering an earlier switch: keep that picture, the model under it isn't ready
+  const gl = head.renderer.domElement;
+  if (!still) {
+    still = document.createElement("canvas");
+    still.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none";
+    still.addEventListener("transitionend", () => { if (!holding) still.width = still.height = 0; });  // free it
+    document.getElementById("avatar").after(still);
+  }
+  still.width = gl.width;
+  still.height = gl.height;
+  const g = still.getContext("2d"), w = gl.width, h = gl.height;
+  if (roomImage) {  // like body's "center / cover"
+    const s = Math.max(w / roomImage.width, h / roomImage.height);
+    g.drawImage(roomImage, (w - roomImage.width * s) / 2, (h - roomImage.height * s) / 2, roomImage.width * s, roomImage.height * s);
+  } else {  // the plain gradient: "ellipse at center, #232a38 0%, #12151b 75%"
+    const bg = g.createRadialGradient(0, 0, 0, 0, 0, 1);  // a unit circle stretched to CSS's farthest-corner ellipse
+    bg.addColorStop(0, "#232a38");
+    bg.addColorStop(0.75, "#12151b");
+    g.setTransform(w / Math.SQRT2, 0, 0, h / Math.SQRT2, w / 2, h / 2);
+    g.fillStyle = bg;
+    g.fillRect(-1, -1, 2, 2);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+  }
+  head.renderer.render(head.scene, head.camera);  // WebGL keeps no frame, so draw one and copy it now
+  g.drawImage(gl, 0, 0);
+  still.style.transition = "none";
+  still.style.opacity = 1;
+  holding = true;
+}
+function uncover() {
+  holding = false;
+  head.armature.visible = true;
+  still.style.transition = "opacity 300ms ease-in-out";
+  still.style.opacity = 0;
 }
 
 // FRAMES with cameraX worked out so this model's head is in the middle of the screen. snap: jump there
@@ -141,20 +192,45 @@ function view(snap = false) {
   head.setView("upper", { ...f, cameraX: -headX / (t * (f.cameraDistance + 4.5)) });
 }
 
+let switching = 0;  // the latest character() call; older ones stop at their next step
+const STALE = new Error("stale");
+
 async function character(voice) {
   await ready;
   const a = AVATARS[voice] || AVATARS.af_heart;
   if (shown === a) return;
   shown = a;
+  const my = ++switching;
+  try {
+    await load(a, my);
+  } finally {
+    if (my === switching && holding) uncover();
+  }
+}
+
+async function load(a, my) {
   const name = a.url.replace(".glb", "");
-  document.getElementById("loading").hidden = false;
-  await head.showAvatar({
-    url: "./characters/" + a.url,
-    body: a.body,
-    avatarMood: idleMood(name),
-    lipsyncLang: "en",
-    modelDynamicBones: HAIR[name] || [],
-  });
+  if (!loaded) document.getElementById("loading").hidden = false;  // first character only; later the old one stays until the swap
+  try {
+    await head.showAvatar({
+      url: "./characters/" + a.url,
+      body: a.body,
+      avatarMood: idleMood(name),
+      lipsyncLang: "en",
+      modelDynamicBones: HAIR[name] || [],
+    }, null, () => {
+      // Loaded, and the old model is still on screen: skip it if another character was tapped meanwhile.
+      if (my !== switching) throw STALE;
+      if (loaded) cover();
+    });
+  } catch (e) {
+    if (e === STALE) return;
+    throw e;
+  }
+  if (holding) head.armature.visible = false;  // until it's posed and centred
+  // Crisper textures on angled surfaces (hair, shoulders); costs next to nothing. Set before the first
+  // frame so they upload once.
+  const aniso = Math.min(4, head.renderer.capabilities.getMaxAnisotropy());
   // VRoid textures are drawn flat (anime); tone mapping washes the skin out to grey, so show the
   // texture colour directly, then shade it softly so the character still looks 3D (see ANIME_SHADE).
   head.armature.traverse((o) => {
@@ -171,27 +247,22 @@ async function character(voice) {
         m.customProgramCacheKey = () => "anime";
       }
       m.needsUpdate = true;
+      for (const k of ["map", "normalMap"]) if (m[k]) m[k].anisotropy = aniso;
     }
   });
   await startPose(name);
-  view(true);  // refit to this model's height and centre its head
+  if (my !== switching) return;
+  view(true);  // refit to this model's height and centre its head (under the still, so no jump)
   if (!streaming) {
     // Only after a character is loaded (TalkingHead needs its face). No audio here: lips follow
     // the mouth shapes Swift sends, timed from Kokoro's own per-sound durations.
     await head.streamStart({ gain: 0, lipsyncType: "visemes", waitForAudioChunks: false });
     streaming = true;
   }
-  // Crisper textures on angled surfaces (hair, shoulders); costs next to nothing.
-  const aniso = Math.min(4, head.renderer.capabilities.getMaxAnisotropy());
-  head.armature.traverse((o) => {
-    if (!o.isMesh) return;
-    for (const k of ["map", "normalMap"]) {
-      const t = o.material[k];
-      if (t) { t.anisotropy = aniso; t.needsUpdate = true; }
-    }
-  });
   loaded = true;
   document.getElementById("loading").hidden = true;
+  head.armature.visible = true;
+  await ticks(1);  // one frame of the centred model (its textures uploaded) before the still fades
 }
 
 window.avatar = {
