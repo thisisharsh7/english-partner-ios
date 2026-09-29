@@ -29,6 +29,20 @@ const FRAMES = {
   call: { cameraDistance: 0.5, cameraY: 0.42, cameraX: -0.12 },
 };
 let frame = "start";
+// Soft anime shading for the VRoid characters (picked in charbuild's harness, "anime" v3): a fixed
+// key light from the upper left darkens surfaces turned away (warm shadow), the baked ambient
+// occlusion in the vertex colours darkens creases, and a faint rim lifts the edges. A few ops per pixel.
+const ANIME_SHADE = `#include <emissivemap_fragment>
+  {
+    float lit = smoothstep(-0.35, 0.75, dot(normal, vec3(-0.55, 0.45, 0.70)));
+    vec3 shade = mix(vec3(0.68, 0.558, 0.570), vec3(1.0), lit);
+    #if defined(USE_COLOR) || defined(USE_COLOR_ALPHA)
+      float ao = vColor.r;
+      shade *= mix(vec3(0.8, 0.66, 0.7), vec3(1.0), ao) * ao;
+    #endif
+    float rim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 4.0) * 0.2;
+    totalEmissiveRadiance *= shade + rim;
+  }`;
 // Soft-focus room photos (CC0, see bg/LICENSE.txt) or the plain dark gradient.
 const BACKGROUNDS = {
   cafe: "url(bg/cafe.jpg) center / cover",
@@ -85,14 +99,20 @@ async function character(voice) {
     modelDynamicBones: HAIR[a.url.replace(".glb", "")] || [],
   });
   // VRoid textures are drawn flat (anime); tone mapping washes the skin out to grey, so show the
-  // texture colour directly (tested in charbuild's harness: skin, blush and hair keep their colour).
+  // texture colour directly, then shade it softly so the character still looks 3D (see ANIME_SHADE).
   head.armature.traverse((o) => {
     if (!o.isMesh) return;
     for (const m of [].concat(o.material)) {
       m.toneMapped = false;
       m.emissiveMap = m.map;
-      m.emissive.setScalar(0.8);
+      m.emissive.setScalar(0.75);
       m.color.multiplyScalar(0.1);
+      if (!/eye|mouth|brow|lash/i.test(m.name)) {  // eyes and mouth stay flat and crisp
+        m.onBeforeCompile = (sh) => {
+          sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", ANIME_SHADE);
+        };
+        m.customProgramCacheKey = () => "anime";
+      }
       m.needsUpdate = true;
     }
   });
