@@ -14,7 +14,9 @@ final class Voice {
 
     static func load(voice: String) async throws -> Voice {
         let manager = KokoroAneManager(variant: .english, defaultVoice: voice)
-        try await manager.initialize(preloadVoices: [voice])
+        // Every character's voice, not just this one: each is its own small download, and fetching
+        // them all on the first call keeps later calls with other characters working offline.
+        try await manager.initialize(preloadVoices: Set(Persona.voices.map(\.id)))
         return Voice(manager: manager, name: voice)
     }
 
