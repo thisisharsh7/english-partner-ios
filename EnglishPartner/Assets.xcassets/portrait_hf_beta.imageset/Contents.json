@@ -1,0 +1,12 @@
+{
+  "images" : [
+    {
+      "filename" : "portrait_hf_beta.png",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

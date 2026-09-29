@@ -12,7 +12,8 @@ enum Persona {
         ("bm_george", "George", "British"), ("hf_alpha", "Priya", "Indian"),
         ("af_sarah", "Mia", "American"), ("af_kore", "Zoe", "American"),
         ("am_puck", "Ethan", "American"), ("hm_omega", "Arjun", "Indian"),
-        ("bf_isabella", "Holly", "British"),
+        ("bf_isabella", "Holly", "British"), ("hf_beta", "Ananya", "Indian"),
+        ("af_aoede", "Chloe", "American"),
     ]
 
     static func instructions(name: String, topic: String? = nil) -> String {

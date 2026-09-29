@@ -15,6 +15,8 @@ const AVATARS = {
   am_puck: { url: "ethan.glb", body: "M" },
   hm_omega: { url: "arjun.glb", body: "M" },
   bf_isabella: { url: "holly.glb", body: "F" },
+  hf_beta: { url: "ananya.glb", body: "F" },
+  af_aoede: { url: "chloe.glb", body: "F" },
 };
 // Smooth while speaking, low while thinking so the brain gets the shared GPU.
 const FPS = { speaking: 30, listening: 20, idle: 20, thinking: 10 };
