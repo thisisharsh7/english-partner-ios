@@ -24,13 +24,32 @@ const FPS = { speaking: 30, listening: 20, idle: 20, thinking: 10 };
 // (3x costs ~1.8x the GPU time of 2x; measured in research notes avatar_clarity_backgrounds.md).
 const SHARP = 3, THINKING = 2;
 // Camera framing: the start screen keeps the face in the top third, clear of the picker below;
-// a call zooms in a little. cameraX recenters the "happy" pose, which leans to one side.
-// Higher cameraY moves the face up, higher cameraDistance makes it smaller.
+// a call zooms in a little. Higher cameraY moves the face up, higher cameraDistance makes it
+// smaller. cameraX is worked out per character so their head is centred (see view()).
 const FRAMES = {
-  start: { cameraDistance: 1.0, cameraY: 0.55, cameraX: -0.12 },
-  call: { cameraDistance: 0.5, cameraY: 0.42, cameraX: -0.12 },
+  start: { cameraDistance: 1.0, cameraY: 0.55 },
+  call: { cameraDistance: 0.5, cameraY: 0.42 },
 };
 let frame = "start";
+// Each character's own idle (TalkingHead pose templates): the pose they appear in, which leg carries the
+// weight, and how often the idle loop picks each pose afterwards. TalkingHead carries the previous model's
+// pose over to the next one, so without this every character appears in the last one's pose.
+const IDLE = {
+  maya: { pose: "side", left: true, mix: { side: 0.5, hip: 0.3, straight: 0.2 } },
+  bella: { pose: "side", left: false, mix: { side: 0.6, straight: 0.4 } },
+  emma: { pose: "straight", left: true, mix: { straight: 0.5, side: 0.5 } },
+  mia: { pose: "hip", left: true, mix: { hip: 0.4, side: 0.4, straight: 0.2 } },
+  zoe: { pose: "hip", left: false, mix: { hip: 0.5, side: 0.3, straight: 0.2 } },
+  holly: { pose: "straight", left: false, mix: { straight: 0.6, side: 0.4 } },
+  priya: { pose: "side", left: true, mix: { side: 0.5, straight: 0.5 } },
+  ananya: { pose: "straight", left: true, mix: { straight: 0.5, side: 0.3, hip: 0.2 } },
+  chloe: { pose: "side", left: false, mix: { side: 0.4, hip: 0.4, straight: 0.2 } },
+  michael: { pose: "straight", left: true, mix: { straight: 0.5, side: 0.3, wide: 0.2 } },
+  george: { pose: "side", left: false, mix: { side: 0.6, straight: 0.4 } },
+  ethan: { pose: "wide", left: true, mix: { wide: 0.4, side: 0.4, straight: 0.2 } },
+  arjun: { pose: "side", left: true, mix: { side: 0.4, straight: 0.4, wide: 0.2 } },
+};
+let headX = 0;  // the current model's head, for centring the camera on it
 // Soft anime shading for the VRoid characters (picked in charbuild's harness, "anime" v3): a fixed
 // key light from the upper left darkens surfaces turned away (warm shadow), the baked ambient
 // occlusion in the vertex colours darkens creases, and a faint rim lifts the edges. A few ops per pixel.
@@ -87,18 +106,54 @@ function setSharpness(ratio) {
   head.onResize();
 }
 
+// The "happy" mood with this character's idle pose mix (blinks, breathing, smile and speaking poses unchanged).
+function idleMood(name) {
+  const idle = IDLE[name], key = "happy-" + name, happy = head.animMoods.happy;
+  if (!idle) return "happy";
+  if (!head.animMoods[key]) {
+    const alt = Object.entries(idle.mix).map(([pose, p]) => ({ p, delay: [5000, 30000], vs: { pose: [pose] } }));
+    head.animMoods[key] = { ...happy, anims: happy.anims.map((a) => (a.name === "pose" ? { ...a, idle: { alt } } : a)) };
+  }
+  return key;
+}
+
+// Put the new model straight into its own pose (it has only just appeared, so no transition) and note
+// where its head is once that pose is on screen.
+async function startPose(name) {
+  const idle = IDLE[name];
+  if (idle) {
+    head.poseName = idle.pose;
+    head.poseCurrentTemplate = null;  // not "the same template again", which would mirror it
+    head.poseWeightOnLeft = idle.left;  // false: TalkingHead mirrors the template onto the right leg
+    head.setPoseFromTemplate(head.poseTemplates[idle.pose], 1);
+  }
+  await new Promise((r) => setTimeout(r, 200));  // a few animation frames
+  const p = head.objectHead.position.clone();
+  head.objectHead.getWorldPosition(p);
+  headX = p.x;
+}
+
+// FRAMES with cameraX worked out so this model's head is in the middle of the screen. snap: jump there
+// (a new character), otherwise glide (start -> call).
+function view(snap = false) {
+  const f = FRAMES[frame], t = Math.tan((head.camera.fov * Math.PI) / 360);
+  if (snap) head.cameraClock = null;
+  head.setView("upper", { ...f, cameraX: -headX / (t * (f.cameraDistance + 4.5)) });
+}
+
 async function character(voice) {
   await ready;
   const a = AVATARS[voice] || AVATARS.af_heart;
   if (shown === a) return;
   shown = a;
+  const name = a.url.replace(".glb", "");
   document.getElementById("loading").hidden = false;
   await head.showAvatar({
     url: "./characters/" + a.url,
     body: a.body,
-    avatarMood: "happy",
+    avatarMood: idleMood(name),
     lipsyncLang: "en",
-    modelDynamicBones: HAIR[a.url.replace(".glb", "")] || [],
+    modelDynamicBones: HAIR[name] || [],
   });
   // VRoid textures are drawn flat (anime); tone mapping washes the skin out to grey, so show the
   // texture colour directly, then shade it softly so the character still looks 3D (see ANIME_SHADE).
@@ -118,7 +173,8 @@ async function character(voice) {
       m.needsUpdate = true;
     }
   });
-  head.setView("upper", FRAMES[frame]);  // refit to this model's height
+  await startPose(name);
+  view(true);  // refit to this model's height and centre its head
   if (!streaming) {
     // Only after a character is loaded (TalkingHead needs its face). No audio here: lips follow
     // the mouth shapes Swift sends, timed from Kokoro's own per-sound durations.
@@ -175,7 +231,7 @@ window.avatar = {
   },
   frame(name) {
     frame = name;
-    if (loaded) head.setView("upper", FRAMES[name]);
+    if (loaded) view();
   },
   background(name) {
     document.body.style.background = BACKGROUNDS[name] || BACKGROUNDS.plain;
