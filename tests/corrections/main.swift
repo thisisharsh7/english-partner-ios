@@ -1,0 +1,273 @@
+// Correction-quality check for the recap's "say it better" lines: runs the app's own LessonJudge
+// code (same prompts, same filters) over tests/corrections/sentences.json and scores it.
+// Run: scripts/check_corrections.sh (it compiles this with LessonJudge, Lesson, LlamaBrain, Persona, Brain).
+//   main <sentences.json> apple            Apple's on-device model (FoundationModels)
+//   main <sentences.json> <model.gguf>     a Qwen brain through llama.cpp (--thinking for Qwen3-1.7B)
+//   --baseline   the recap code as it was before this check (kept below for before/after numbers)
+//   --verbose    print every line the brain flagged
+import Foundation
+import FoundationModels
+
+/// LessonJudge asks CallEngine which brain to use; the harness decides that itself.
+enum CallEngine { @MainActor static var appleBrainAvailable = true }
+
+struct Item: Decodable {
+    let id: Int
+    let context: String
+    let text: String
+    let label: String
+    let type: String
+    let fix: [String]?
+    let bad: [String]?
+    let accept: [String]?
+    var hasError: Bool { label == "has_error" }
+}
+struct SentenceFile: Decodable { let items: [Item] }
+
+/// Lowercase, contractions expanded, punctuation gone, padded with spaces for whole-word matching.
+func norm(_ s: String) -> String {
+    var t = " " + s.lowercased().replacingOccurrences(of: "’", with: "'") + " "
+    for (a, b) in [("can't", "can not"), ("won't", "will not"), ("n't", " not"), ("'m", " am"), ("'re", " are"),
+                   ("'ve", " have"), ("'ll", " will"), ("'d", " would"), ("cannot", "can not"),
+                   ("what's", "what is"), ("that's", "that is"), ("it's", "it is"), ("there's", "there is")] {
+        t = t.replacingOccurrences(of: a, with: b)
+    }
+    t = String(t.map { $0.isLetter || $0.isNumber || $0 == "'" ? $0 : " " })
+    return " " + t.split(separator: " ").joined(separator: " ") + " "
+}
+let fillers: Set<String> = ["um", "umm", "uh", "uhh", "er", "erm", "hmm", "ah", "so", "basically", "like", "well", "oh"]
+let stop: Set<String> = ["a", "an", "the", "to", "of", "in", "on", "at", "for", "is", "am", "are", "was", "were", "be",
+                         "been", "i", "you", "he", "she", "it", "we", "they", "my", "your", "me", "and", "do", "does",
+                         "did", "have", "has", "had", "will", "would", "can", "could", "not", "please", "this", "that",
+                         "with", "by", "some", "any", "one", "about", "very", "really", "just", "there", "all"]
+
+struct Outcome {
+    var raw: String?      // what the model proposed for this line (before the code filters)
+    var final: String?    // what the recap would show
+}
+
+struct Score {
+    var correct = 0, errors = 0
+    var falseRaw = 0, falseFinal = 0
+    var flaggedFinal = 0, valid = 0, invented = 0, fillerRaw = 0, fillerFinal = 0
+    var failures: [String] = []
+}
+
+func words(_ s: String) -> [String] { norm(s).split(separator: " ").map(String.init) }
+
+/// The correction only removes fillers or changes punctuation/case.
+func onlyFillers(_ said: String, _ better: String) -> Bool {
+    words(said).filter { !fillers.contains($0) } == words(better).filter { !fillers.contains($0) }
+}
+
+/// New content words the correction brings in that neither the line nor any accepted fix has.
+func inventedWords(_ item: Item, _ better: String) -> [String] {
+    var known = Set(words(item.text))
+    for f in (item.fix ?? []) + (item.accept ?? []) { known.formUnion(words(f)) }
+    return words(better).filter { !known.contains($0) && !stop.contains($0) && !fillers.contains($0) }
+}
+
+func isValid(_ item: Item, _ better: String) -> Bool {
+    let b = norm(better)
+    let fixed = (item.fix ?? []).contains { b.contains(" " + norm($0).trimmingCharacters(in: .whitespaces) + " ") || b.contains(norm($0)) }
+    let clean = !(item.bad ?? []).contains { b.contains(norm($0)) }
+    return fixed && clean && inventedWords(item, better).count < 3
+}
+
+// MARK: - The recap code before this check (verbatim), for the "before" numbers
+
+@Generable
+struct OldRecapLines {
+    @Guide(description: "Up to three of the learner's lines that had a real mistake or sounded unnatural", .maximumCount(3))
+    var lines: [OldBetterLine]
+}
+@Generable
+struct OldBetterLine {
+    @Guide(description: "The learner's line, exactly as it was said")
+    var said: String
+    @Guide(description: "The same meaning said naturally and correctly, short and simple")
+    var better: String
+}
+
+enum Baseline {
+    /// Parses the Qwen brains' plain format: "You said: ..." then "Better: ..." lines.
+    static func parse(_ text: String) -> [SayBetter] {
+        var pairs: [SayBetter] = []
+        var said: String?
+        for raw in text.split(whereSeparator: \.isNewline) {
+            let line = String(raw).replacing(/^[\s\-*•\d.)]+/, with: "").trimmingCharacters(in: .whitespaces)
+            let lower = line.lowercased()
+            let value = { (prefix: String) in
+                String(line.dropFirst(prefix.count)).trimmingCharacters(in: CharacterSet(charactersIn: " :*\"“”"))
+            }
+            if lower.hasPrefix("you said") {
+                said = value("you said")
+            } else if lower.hasPrefix("better"), let s = said {
+                pairs.append(SayBetter(said: s, better: value("better")))
+                said = nil
+            }
+        }
+        return pairs
+    }
+
+    static func useful(_ pairs: [SayBetter]) -> [SayBetter] {
+        var seen = Set<String>()
+        var out: [SayBetter] = []
+        for p in pairs {
+            let said = p.said.trimmingCharacters(in: .whitespacesAndNewlines)
+            let better = p.better.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !said.isEmpty, !better.isEmpty, SayBetter.distance(said, better) >= 2,
+                  seen.insert(Lesson.normalized(said).joined(separator: " ")).inserted else { continue }
+            out.append(SayBetter(said: said, better: better))
+            if out.count == 3 { break }
+        }
+        return out
+    }
+
+    /// Raw pairs and filtered pairs for one recap over `lines`.
+    static func sayItBetter(_ lines: [String], llama: LlamaBrain?) async -> ([SayBetter], [SayBetter]) {
+        let list = lines.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n")
+        let rules = """
+            You are a kind English teacher. From the learner's lines in a speaking practice call, pick up \
+            to three that have a real mistake or sound unnatural, and give a short, natural way to say \
+            each. Indian English forms like only, itself or isn't it are fine. Skip lines that are fine.
+            """
+        if llama == nil {
+            do {
+                let session = LanguageModelSession(instructions: rules)
+                let answer = try await session.respond(to: "The learner's lines:\n\(list)", generating: OldRecapLines.self)
+                let raw = answer.content.lines.map { SayBetter(said: $0.said, better: $0.better) }
+                return (raw, useful(raw))
+            } catch {
+                print("recap failed: \(error)")
+                return ([], [])
+            }
+        }
+        let text = await llama!.answer(system: rules + " Answer only with pairs of lines: You said: then Better:.",
+                                       user: "The learner's lines:\n\(list)")
+        let raw = parse(text ?? "")
+        return (raw, useful(raw))
+    }
+}
+
+/// Which input line a pair is about (the old format quotes the line back, sometimes loosely).
+func match(_ said: String, _ lines: [Item]) -> Item? {
+    let s = words(said).filter { !fillers.contains($0) }
+    return lines.min { a, b in
+        SayBetter.distance(s.joined(separator: " "), words(a.text).filter { !fillers.contains($0) }.joined(separator: " "))
+            < SayBetter.distance(s.joined(separator: " "), words(b.text).filter { !fillers.contains($0) }.joined(separator: " "))
+    }.flatMap { best in
+        SayBetter.distance(said, best.text) <= max(2, words(best.text).count / 2) ? best : nil
+    }
+}
+
+@main
+struct CheckCorrections {
+    static func main() async {
+        let args = CommandLine.arguments
+        guard args.count >= 3 else { print("usage: main <sentences.json> apple|<model.gguf> [--baseline] [--thinking]"); exit(2) }
+        let items = try! JSONDecoder().decode(SentenceFile.self, from: Data(contentsOf: URL(fileURLWithPath: args[1]))).items
+        let baseline = args.contains("--baseline"), verbose = args.contains("--verbose")
+        let catalog = LessonCatalog.load(try! Data(contentsOf: URL(fileURLWithPath: "EnglishPartner/Lessons/lessons.json")))!
+
+        var llama: LlamaBrain?
+        let brainName: String
+        if args[2] == "apple" {
+            guard case .available = SystemLanguageModel.default.availability else {
+                print("SKIP apple: \(SystemLanguageModel.default.availability)"); exit(0)
+            }
+            brainName = "Apple FM"
+        } else {
+            guard FileManager.default.fileExists(atPath: args[2]) else { print("SKIP: no model at \(args[2])"); exit(0) }
+            let thinking = args.contains("--thinking")
+            llama = try! LlamaBrain(modelPath: args[2], name: "Maya", greeting: "Hi!", contextSize: thinking ? 2048 : 4096,
+                                    thinkingModel: thinking)
+            brainName = URL(fileURLWithPath: args[2]).lastPathComponent
+        }
+        await MainActor.run { CallEngine.appleBrainAvailable = llama == nil }
+
+        // One "call" per lesson context, its lines mixed (errors and correct ones interleaved).
+        var outcomes: [Int: Outcome] = [:]
+        let start = Date()
+        var contexts: [String] = []
+        for i in items where !contexts.contains(i.context) { contexts.append(i.context) }
+        for ctx in contexts {
+            let group = items.filter { $0.context == ctx }
+            let good = group.filter { !$0.hasError }, bad = group.filter(\.hasError)
+            var mixed: [Item] = []
+            for k in 0..<max(good.count, bad.count) {
+                if k < bad.count { mixed.append(bad[k]) }
+                if k < good.count { mixed.append(good[k]) }
+            }
+            let lesson = catalog.lesson(ctx)
+            if baseline {
+                // The old recap looked at a call's lines at once and kept at most 3: 4-line calls.
+                for chunk in stride(from: 0, to: mixed.count, by: 4).map({ Array(mixed[$0..<min($0 + 4, mixed.count)]) }) {
+                    let (raw, final) = await Baseline.sayItBetter(chunk.map(\.text), llama: llama)
+                    for p in raw { if let it = match(p.said, chunk) { outcomes[it.id, default: Outcome()].raw = p.better } }
+                    for p in final { if let it = match(p.said, chunk) { outcomes[it.id, default: Outcome()].final = p.better } }
+                }
+            } else {
+                for chunk in stride(from: 0, to: mixed.count, by: 12).map({ Array(mixed[$0..<min($0 + 12, mixed.count)]) }) {
+                    let t0 = Date()
+                    let raw = await LessonJudge.review(chunk.map(\.text), lesson: lesson, llama: llama)
+                    FileHandle.standardError.write("\(ctx): \(chunk.count) lines in \(String(format: "%.1f", Date().timeIntervalSince(t0))) s\n".data(using: .utf8)!)
+                    for p in raw {
+                        guard let it = chunk.first(where: { $0.text == p.said }) else { continue }
+                        outcomes[it.id, default: Outcome()].raw = p.better
+                        if SayBetter.isFix(said: p.said, better: p.better) { outcomes[it.id, default: Outcome()].final = p.better }
+                    }
+                }
+            }
+        }
+        let seconds = Date().timeIntervalSince(start)
+
+        var s = Score()
+        var byType: [String: (Int, Int)] = [:]
+        for it in items {
+            let o = outcomes[it.id] ?? Outcome()
+            if verbose, let r = o.raw { print("#\(it.id) [\(it.label)] \(it.text)\n    -> \(r)\(o.final == nil ? "   (dropped by code)" : "")") }
+            if it.hasError {
+                s.errors += 1
+                var t = byType[it.type] ?? (0, 0); t.1 += 1
+                if let b = o.final {
+                    s.flaggedFinal += 1
+                    if isValid(it, b) { s.valid += 1; t.0 += 1 } else {
+                        s.failures.append("MISFIX #\(it.id) \(it.text) -> \(b)")
+                    }
+                    if inventedWords(it, b).count >= 3 { s.invented += 1 }
+                } else {
+                    s.failures.append("MISSED #\(it.id) \(it.text)\(o.raw.map { "  (model: \($0), dropped)" } ?? "")")
+                }
+                byType[it.type] = t
+            } else {
+                s.correct += 1
+                if let r = o.raw, words(r) != words(it.text) { s.falseRaw += 1 }
+                if let r = o.raw, onlyFillers(it.text, r) { s.fillerRaw += 1 }
+                if let b = o.final {
+                    s.falseFinal += 1
+                    if onlyFillers(it.text, b) { s.fillerFinal += 1 }
+                    s.failures.append("FALSE #\(it.id) \(it.text) -> \(b)")
+                }
+                if let b = o.final, inventedWords(it, b).count >= 3 { s.invented += 1 }
+            }
+        }
+        let pct = { (a: Int, b: Int) in b == 0 ? "-" : String(format: "%.0f%%", 100 * Double(a) / Double(b)) }
+        print("\n== \(brainName)\(baseline ? " (baseline: old prompt + filter)" : "") — \(items.count) lines, \(String(format: "%.0f", seconds)) s")
+        print("| metric | result | target |")
+        print("|---|---|---|")
+        print("| false corrections on correct lines (shown) | \(s.falseFinal)/\(s.correct) | <= 1 |")
+        print("| correct lines the model changed (before code filters) | \(s.falseRaw)/\(s.correct) | - |")
+        print("| error recall (flagged with a valid fix) | \(s.valid)/\(s.errors) = \(pct(s.valid, s.errors)) | >= 85% |")
+        print("| correction validity (valid / flagged) | \(s.valid)/\(s.flaggedFinal) = \(pct(s.valid, s.flaggedFinal)) | high |")
+        print("| invented content (3+ new words) | \(s.invented) | 0 |")
+        print("| filler/punctuation-only corrections (raw -> shown) | \(s.fillerRaw) -> \(s.fillerFinal) | 0 shown |")
+        print("\nrecall by error type: " + byType.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value.0)/\($0.value.1)" }.joined(separator: ", "))
+        print("\nfailures:")
+        for f in s.failures { print("  " + f) }
+        let pass = s.falseFinal <= 1 && Double(s.valid) >= 0.85 * Double(s.errors)
+        print(pass ? "\nPASS" : "\nFAIL")
+        llama = nil  // free llama.cpp before exit (Metal aborts on exit otherwise)
+        exit(pass ? 0 : 1)
+    }
+}

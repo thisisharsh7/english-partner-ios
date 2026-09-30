@@ -1,0 +1,605 @@
+{
+  "schema": 1,
+  "version": "2026-09-29",
+  "lessons": [
+    {
+      "id": "a1-nice-to-meet-you",
+      "rev": 1,
+      "title": "Nice to meet you",
+      "summary": "Say who you are and ask about the other person",
+      "category": "Everyday",
+      "level": "A1",
+      "minutes": 3,
+      "role": {
+        "character": "a friendly member of an English conversation club",
+        "learner": "a new member on their first visit",
+        "scene": "A small English club meeting on a Saturday afternoon.",
+        "direction": "Ask simple questions one at a time.",
+        "voice": "af_heart"
+      },
+      "phrases": [
+        { "text": "My name is ...", "hint": "Say your name" },
+        { "text": "I'm from ...", "hint": "Your city or state" },
+        { "text": "I'm a student.", "hint": null },
+        { "text": "I work as ...", "hint": "Your job" },
+        { "text": "Nice to meet you.", "hint": null },
+        { "text": "What about you?", "hint": "Ask the same question back" }
+      ],
+      "goals": [
+        {
+          "id": "name",
+          "text": "Say your name",
+          "hint": "Try: My name is ...",
+          "keywords": [["my name"], ["name is"], ["im called"], ["i am called"], ["call me"], ["myself"]],
+          "judge": true
+        },
+        {
+          "id": "from",
+          "text": "Say where you're from",
+          "hint": "Try: I'm from ...",
+          "keywords": [["im from"], ["i am from"], ["i come from"], ["i live in"], ["i stay in"], ["i live"], ["hometown"], ["native place"], ["born in"], ["my city"], ["my town"], ["my village"], ["my state"], ["from", "i"]],
+          "judge": true
+        },
+        {
+          "id": "ask",
+          "text": "Ask {name} one question",
+          "hint": "Try: What about you?",
+          "keywords": [["what about you"], ["and you"], ["how about you"], ["where are you"], ["what do you"], ["do you"], ["are you"], ["what is your"], ["whats your"], ["how are you"], ["how long"], ["why do you"], ["can you"], ["have you"], ["where do you"], ["tell me about"]],
+          "judge": true
+        }
+      ],
+      "opener": "Hi! I'm {name}. Is this your first time here?",
+      "closer": "It was really nice to meet you! See you at the next meeting.",
+      "completion": { "speakSeconds": 60, "goals": 2 }
+    },
+    {
+      "id": "a2-coffee-wifi",
+      "rev": 1,
+      "title": "Coffee and Wi-Fi",
+      "summary": "Order politely and ask for what you need",
+      "category": "Everyday",
+      "level": "A2",
+      "minutes": 4,
+      "role": {
+        "character": "a barista at a small cafe",
+        "learner": "a customer",
+        "scene": "A busy cafe on a weekday morning.",
+        "direction": "Make up prices and the Wi-Fi password.",
+        "voice": "af_bella"
+      },
+      "phrases": [
+        { "text": "Can I get a ..., please?", "hint": "Polite way to order" },
+        { "text": "A medium ..., please.", "hint": "Small, medium or large" },
+        { "text": "For here, please. / To take away, please.", "hint": null },
+        { "text": "How much is it?", "hint": "Ask the price" },
+        { "text": "What's the Wi-Fi password?", "hint": null }
+      ],
+      "goals": [
+        {
+          "id": "order",
+          "text": "Order a drink with a size",
+          "hint": "Try: Can I get a medium latte, please?",
+          "keywords": [["small"], ["medium"], ["large"], ["regular"], ["big one"], ["can i get"], ["can i have"], ["could i get"], ["could i have"], ["id like"], ["i would like"], ["ill have"], ["ill take"], ["i will have"], ["i will take"], ["i want", "coffee"], ["i want", "tea"], ["give me"], ["one coffee"], ["one tea"], ["latte"], ["cappuccino"], ["espresso"], ["hot chocolate"], ["cold coffee"], ["americano"], ["mocha"], ["filter coffee"]],
+          "judge": false
+        },
+        {
+          "id": "price",
+          "text": "Ask the price",
+          "hint": "Try: How much is it?",
+          "keywords": [["how much"], ["price"], ["cost"], ["what do i owe"], ["total"], ["rupees"], ["amount"], ["bill"], ["charge"], ["how many rupees"]],
+          "judge": true
+        },
+        {
+          "id": "wifi",
+          "text": "Ask for the Wi-Fi",
+          "hint": "Try: What's the Wi-Fi password?",
+          "keywords": [["wifi"], ["password"], ["internet"], ["wireless"], ["network"], ["net connection"], ["hotspot"]],
+          "judge": false
+        }
+      ],
+      "opener": "Hi there! What can I get for you today?",
+      "closer": "Here you go, your drink's ready. Enjoy, and have a lovely day!",
+      "completion": { "speakSeconds": 80, "goals": 2 }
+    },
+    {
+      "id": "a2-small-talk",
+      "rev": 1,
+      "title": "Small talk with someone new",
+      "summary": "Keep a light chat going with a new classmate",
+      "category": "Social",
+      "level": "A2",
+      "minutes": 4,
+      "role": {
+        "character": "a friendly new classmate",
+        "learner": "a student eating lunch alone",
+        "scene": "The college canteen at lunchtime; you haven't met before.",
+        "direction": "Share small things about your week so the learner can find something in common.",
+        "voice": "af_kore"
+      },
+      "phrases": [
+        { "text": "How's your week going?", "hint": null },
+        { "text": "Oh really? How come?", "hint": "Ask for more" },
+        { "text": "Me too!", "hint": "Something in common" },
+        { "text": "What do you do for fun?", "hint": null }
+      ],
+      "goals": [
+        {
+          "id": "share",
+          "text": "Tell {name} something about yourself",
+          "hint": "Try: I'm studying ..., and I love ...",
+          "keywords": [["im a"], ["i am a"], ["i study"], ["im studying"], ["i am studying"], ["i work"], ["my name"], ["im from"], ["i am from"], ["i live"], ["i like"], ["i love"], ["i enjoy"], ["my hobby"], ["my hobbies"], ["im in"], ["i am in"], ["my week"]],
+          "judge": true
+        },
+        {
+          "id": "followup",
+          "text": "Ask a follow-up question",
+          "hint": "Try: Oh really? How come?",
+          "keywords": [["what about you"], ["and you"], ["how about you"], ["do you"], ["are you"], ["what do you"], ["how come"], ["really"], ["why"], ["which"], ["how was"], ["hows"], ["have you"], ["where do you"], ["what kind"], ["tell me more"]],
+          "judge": true
+        },
+        {
+          "id": "common",
+          "text": "Find one thing in common",
+          "hint": "Try: Me too! I love that.",
+          "keywords": [["me too"], ["same here"], ["i also"], ["me also"], ["so do i"], ["so am i"], ["i too"], ["same"], ["we both"], ["both of us"], ["neither do i"], ["me neither"], ["i like that too"], ["i love that too"], ["i do too"]],
+          "judge": true
+        }
+      ],
+      "opener": "Hi! I don't think we've met. I'm {name}. Is this seat free?",
+      "closer": "Oh, that's the bell! It was so nice chatting. Let's have lunch again sometime!",
+      "completion": { "speakSeconds": 80, "goals": 2 }
+    },
+    {
+      "id": "a2-weekend",
+      "rev": 1,
+      "title": "How was your weekend?",
+      "summary": "Talk about what you did, in the past tense",
+      "category": "Social",
+      "level": "A2",
+      "minutes": 4,
+      "role": {
+        "character": "a good friend",
+        "learner": "your friend",
+        "scene": "Monday morning, catching up before work or class.",
+        "direction": "Share a little about your own weekend when asked.",
+        "voice": "am_michael"
+      },
+      "phrases": [
+        { "text": "I went to ...", "hint": "go becomes went" },
+        { "text": "It was really ...", "hint": "fun, relaxing, tiring" },
+        { "text": "We ended up ...", "hint": "What happened in the end" },
+        { "text": "What did you do?", "hint": null }
+      ],
+      "goals": [
+        {
+          "id": "did",
+          "text": "Say what you did, in the past tense",
+          "hint": "Try: I went to ... and I watched ...",
+          "keywords": [["i went"], ["we went"], ["i watched"], ["we watched"], ["i visited"], ["we visited"], ["i played"], ["we played"], ["i met"], ["i saw"], ["i ate"], ["we ate"], ["i had"], ["we had"], ["i stayed"], ["i cooked"], ["i slept"], ["i did"], ["we did"], ["i spent"], ["i called"], ["i cleaned"], ["i studied"], ["i bought"], ["i read"], ["i made"], ["i took"], ["i relaxed"], ["i helped"], ["i finished"], ["i tried"], ["i came"], ["i got"]],
+          "judge": true
+        },
+        {
+          "id": "felt",
+          "text": "Say how it felt",
+          "hint": "Try: It was really relaxing.",
+          "keywords": [["it was"], ["was fun"], ["i felt"], ["i enjoyed"], ["i loved"], ["i liked"], ["relaxing"], ["boring"], ["tiring"], ["amazing"], ["great"], ["nice"], ["awesome"], ["tired"], ["happy"], ["exciting"], ["fantastic"], ["lovely"], ["wonderful"], ["good"]],
+          "judge": false
+        },
+        {
+          "id": "ask",
+          "text": "Ask about {name}'s weekend",
+          "hint": "Try: What did you do?",
+          "keywords": [["what about you"], ["and you"], ["how about you"], ["how was your"], ["what did you"], ["did you"], ["your weekend"], ["hows your"], ["how was yours"], ["what about your"], ["how about your"]],
+          "judge": true
+        }
+      ],
+      "opener": "Hey! Happy Monday. How was your weekend?",
+      "closer": "Ha, sounds like a good one! Okay, I've got to run. Have a great week!",
+      "completion": { "speakSeconds": 80, "goals": 2 }
+    },
+    {
+      "id": "a2-airport-checkin",
+      "rev": 1,
+      "title": "Airport check-in",
+      "summary": "Check in, luggage, seat and gate",
+      "category": "Travel and errands",
+      "level": "A2",
+      "minutes": 5,
+      "role": {
+        "character": "an airline check-in agent",
+        "learner": "a passenger",
+        "scene": "The check-in counter at Mumbai airport, early morning.",
+        "direction": "Ask for the passport and bags; make up the gate and times.",
+        "voice": "bf_isabella"
+      },
+      "phrases": [
+        { "text": "I'd like to check in for ...", "hint": "Your flight" },
+        { "text": "Could I have a window seat?", "hint": "Or an aisle seat" },
+        { "text": "Is this OK as hand luggage?", "hint": null },
+        { "text": "Which gate is it?", "hint": null },
+        { "text": "What time does boarding start?", "hint": null }
+      ],
+      "goals": [
+        {
+          "id": "where",
+          "text": "Say where you're flying",
+          "hint": "Try: I'm flying to Delhi.",
+          "keywords": [["flying to"], ["going to"], ["travelling to"], ["traveling to"], ["flight to"], ["im flying"], ["i am flying"], ["my destination"], ["check in for"], ["checkin for"], ["im going"], ["i am going"], ["to delhi"], ["to london"], ["to dubai"], ["to bangalore"], ["to bengaluru"], ["to chennai"], ["to kolkata"], ["to goa"], ["to singapore"], ["to new york"], ["to toronto"], ["to hyderabad"], ["to pune"]],
+          "judge": true
+        },
+        {
+          "id": "seat",
+          "text": "Ask for a seat",
+          "hint": "Try: Could I have a window seat?",
+          "keywords": [["window"], ["aisle"], ["seat"], ["sit"], ["legroom"], ["leg room"], ["front row"], ["next to"]],
+          "judge": false
+        },
+        {
+          "id": "gate",
+          "text": "Ask the gate or boarding time",
+          "hint": "Try: Which gate is it?",
+          "keywords": [["gate"], ["boarding"], ["board"], ["what time"], ["when does"], ["departure"], ["take off"], ["takeoff"], ["depart"], ["leave"]],
+          "judge": false
+        }
+      ],
+      "opener": "Good morning. Where are you flying to today?",
+      "closer": "Here's your boarding pass. Have a lovely flight!",
+      "completion": { "speakSeconds": 90, "goals": 2 }
+    },
+    {
+      "id": "b1-booking-phone",
+      "rev": 1,
+      "title": "Booking by phone",
+      "summary": "Book an appointment on a call",
+      "category": "Travel and errands",
+      "level": "B1",
+      "minutes": 5,
+      "role": {
+        "character": "a receptionist at a clinic, answering the phone",
+        "learner": "a caller who wants an appointment",
+        "scene": "A phone call to Sunrise Clinic on a weekday afternoon.",
+        "direction": "Offer a few days and times, and ask for the caller's name.",
+        "voice": "hf_beta"
+      },
+      "phrases": [
+        { "text": "Hi, I'm calling to book ...", "hint": "Say why you're calling" },
+        { "text": "Do you have anything on Thursday?", "hint": null },
+        { "text": "Could we make it a bit later?", "hint": null },
+        { "text": "Could you spell that?", "hint": null },
+        { "text": "Just to confirm, ...", "hint": "Read the booking back" }
+      ],
+      "goals": [
+        {
+          "id": "why",
+          "text": "Say why you're calling",
+          "hint": "Try: Hi, I'm calling to book an appointment.",
+          "keywords": [["calling to"], ["call to"], ["book"], ["appointment"], ["see the doctor"], ["see a doctor"], ["meet the doctor"], ["reschedule"], ["checkup"], ["check up"], ["consultation"]],
+          "judge": false
+        },
+        {
+          "id": "time",
+          "text": "Agree a day and time",
+          "hint": "Try: Thursday at five works for me.",
+          "keywords": [["monday"], ["tuesday"], ["wednesday"], ["thursday"], ["friday"], ["saturday"], ["sunday"], ["tomorrow"], ["morning"], ["afternoon"], ["evening"], ["oclock"], ["that works"], ["works for me"], ["sounds good"], ["that time"], ["that day"], ["fine with me"], ["is fine"], ["a bit later"], ["a bit earlier"]],
+          "judge": true
+        },
+        {
+          "id": "confirm",
+          "text": "Read the booking back",
+          "hint": "Try: Just to confirm, that's Thursday at five?",
+          "keywords": [["to confirm"], ["confirm"], ["so thats"], ["so that is"], ["so its"], ["so it is"], ["so my appointment"], ["so the appointment"], ["let me repeat"], ["just to be sure"], ["just to check"]],
+          "judge": true
+        }
+      ],
+      "opener": "Good afternoon, Sunrise Clinic, {name} speaking. How can I help?",
+      "closer": "Perfect, you're all booked. We'll see you then. Take care!",
+      "completion": { "speakSeconds": 100, "goals": 2 }
+    },
+    {
+      "id": "b1-complaint",
+      "rev": 1,
+      "title": "Complaining politely",
+      "summary": "Late food delivery: get a fix without being rude",
+      "category": "Travel and errands",
+      "level": "B1",
+      "minutes": 5,
+      "role": {
+        "character": "a customer care agent for QuickBite, a food delivery app",
+        "learner": "a customer whose dinner arrived late and cold",
+        "scene": "A support phone call about tonight's food order.",
+        "direction": "First offer only a small coupon; agree to a refund only after the learner politely asks again.",
+        "voice": "hm_omega"
+      },
+      "phrases": [
+        { "text": "I'm calling about my order ...", "hint": null },
+        { "text": "Unfortunately, it arrived ...", "hint": "late, cold, wrong" },
+        { "text": "I'd appreciate it if ...", "hint": "A polite request" },
+        { "text": "Could you please ...?", "hint": null },
+        { "text": "That works, thank you.", "hint": null }
+      ],
+      "goals": [
+        {
+          "id": "problem",
+          "text": "Explain the problem with details",
+          "hint": "Try: Unfortunately, it arrived an hour late and cold.",
+          "keywords": [["late"], ["cold"], ["wrong"], ["missing"], ["spilled"], ["spilt"], ["damaged"], ["delayed"], ["hour"], ["didnt get"], ["did not get"], ["not received"], ["never arrived"], ["arrived"], ["my order"]],
+          "judge": false
+        },
+        {
+          "id": "fix",
+          "text": "Ask for a specific fix",
+          "hint": "Try: Could you please give me a refund?",
+          "keywords": [["refund"], ["money back"], ["replace"], ["replacement"], ["new order"], ["send again"], ["send it again"], ["resend"], ["another order"], ["compensation"], ["credit"], ["return my money"], ["cancel"]],
+          "judge": true
+        },
+        {
+          "id": "polite",
+          "text": "Stay polite when first refused",
+          "hint": "Try: I understand, but I'd appreciate it if ...",
+          "keywords": [["i understand"], ["i appreciate"], ["id appreciate"], ["i would appreciate"], ["could you please"], ["would you please"], ["can you please"], ["is it possible"], ["would it be possible"], ["i see"], ["unfortunately"], ["thank you"], ["thanks"], ["please"]],
+          "judge": true
+        }
+      ],
+      "opener": "Thank you for calling QuickBite support, this is {name}. How may I help you?",
+      "closer": "I've processed that for you now, and I'm really sorry again. Thank you for your patience!",
+      "completion": { "speakSeconds": 100, "goals": 2 }
+    },
+    {
+      "id": "b1-tell-me-about-yourself",
+      "rev": 1,
+      "title": "Tell me about yourself",
+      "summary": "A clear self-introduction and follow-up answers",
+      "category": "Work and career",
+      "level": "B1",
+      "minutes": 6,
+      "role": {
+        "character": "a job interviewer",
+        "learner": "a candidate for a junior role",
+        "scene": "A video interview for an entry-level job.",
+        "direction": "Ask one question at a time, and near the end ask if they have any questions.",
+        "voice": "bm_george"
+      },
+      "phrases": [
+        { "text": "I recently graduated in ... from ...", "hint": null },
+        { "text": "Currently, I'm ...", "hint": "What you do now" },
+        { "text": "One thing I'm proud of is ...", "hint": "An achievement" },
+        { "text": "I'm looking for a role where ...", "hint": null }
+      ],
+      "goals": [
+        {
+          "id": "intro",
+          "text": "Talk about your studies and experience",
+          "hint": "Try: I recently graduated in ... and I did an internship at ...",
+          "keywords": [["graduated"], ["graduation"], ["degree"], ["college"], ["university"], ["studied"], ["studying"], ["b tech"], ["btech"], ["engineering"], ["bachelor"], ["master"], ["mba"], ["bcom"], ["b com"], ["bsc"], ["experience"], ["internship"], ["intern"], ["worked"], ["working"], ["currently"]],
+          "judge": true
+        },
+        {
+          "id": "example",
+          "text": "Answer with an example",
+          "hint": "Try: For example, in my final project I ...",
+          "keywords": [["for example"], ["for instance"], ["one time"], ["i remember"], ["project"], ["proud"], ["achievement"], ["achieved"], ["i led"], ["i built"], ["i managed"], ["i solved"], ["i handled"], ["i organised"], ["i organized"], ["i created"]],
+          "judge": true
+        },
+        {
+          "id": "question",
+          "text": "Ask a question at the end",
+          "hint": "Try: Could you tell me more about the team?",
+          "keywords": [["can i ask"], ["may i ask"], ["i have a question"], ["what does the"], ["what would"], ["how does the"], ["how big"], ["how many people"], ["is there"], ["are there"], ["the team"], ["next step"], ["growth"], ["training"], ["culture"], ["tell me more about"]],
+          "judge": true
+        }
+      ],
+      "opener": "Thanks for joining. To start, could you tell me a bit about yourself?",
+      "closer": "That's all from my side. Thank you, it was good to talk to you, and we'll be in touch soon.",
+      "completion": { "speakSeconds": 150, "goals": 2 }
+    },
+    {
+      "id": "b2-hr-round",
+      "rev": 1,
+      "title": "HR round",
+      "summary": "Strengths, a weakness, why us, salary and notice period",
+      "category": "Work and career",
+      "level": "B2",
+      "minutes": 8,
+      "role": {
+        "character": "an HR manager",
+        "learner": "a candidate in the final HR round",
+        "scene": "The HR round at a software company in Bengaluru.",
+        "direction": "Ask one question at a time about strengths, a weakness, why this company, salary and notice period.",
+        "voice": "hf_alpha"
+      },
+      "phrases": [
+        { "text": "My greatest strength is ..., for example ...", "hint": null },
+        { "text": "Something I'm working on is ...", "hint": "A weakness, honestly" },
+        { "text": "What attracted me to this company is ...", "hint": null },
+        { "text": "My expected CTC is ..., but I'm open to discussion.", "hint": null },
+        { "text": "I can join within ...", "hint": "Notice period" }
+      ],
+      "goals": [
+        {
+          "id": "strength",
+          "text": "Back a strength with an example",
+          "hint": "Try: My greatest strength is ..., for example ...",
+          "keywords": [["strength"], ["good at"], ["im good"], ["i am good"], ["strong at"], ["hardworking"], ["hard working"], ["quick learner"], ["team player"], ["for example"], ["for instance"]],
+          "judge": true
+        },
+        {
+          "id": "weakness",
+          "text": "Share a weakness and how you're fixing it",
+          "hint": "Try: Something I'm working on is ...",
+          "keywords": [["weakness"], ["working on"], ["improve"], ["improving"], ["struggle"], ["not good at"], ["not very good"], ["weak"], ["learning to"], ["trying to"]],
+          "judge": true
+        },
+        {
+          "id": "salary",
+          "text": "Answer salary and notice period clearly",
+          "hint": "Try: My expected CTC is ..., and I can join within 30 days.",
+          "keywords": [["ctc"], ["salary"], ["lakh"], ["lpa"], ["per annum"], ["package"], ["notice"], ["join"], ["joining"], ["immediately"], ["days"], ["month"], ["weeks"], ["expect"]],
+          "judge": true
+        }
+      ],
+      "opener": "Hello, I'm {name} from HR. This round is just to get to know you. Shall we begin?",
+      "closer": "Thank you, that covers everything from HR. We'll share the next steps by email soon.",
+      "completion": { "speakSeconds": 200, "goals": 2 }
+    },
+    {
+      "id": "b1-ielts-part1",
+      "rev": 1,
+      "title": "IELTS Speaking Part 1",
+      "summary": "Short questions on home, work or study, and hobbies",
+      "category": "Exams",
+      "level": "B1",
+      "minutes": 5,
+      "role": {
+        "character": "an IELTS speaking examiner",
+        "learner": "a candidate in Speaking Part 1",
+        "scene": "The IELTS speaking test, Part 1: short questions about everyday life.",
+        "direction": "Ask one short question at a time about home, work or study, and hobbies. Give no feedback.",
+        "voice": "bf_emma"
+      },
+      "phrases": [
+        { "text": "Well, actually ...", "hint": "A natural start" },
+        { "text": "I'd say ...", "hint": null },
+        { "text": "The main reason is ...", "hint": "Give a reason" },
+        { "text": "It depends, but usually ...", "hint": null }
+      ],
+      "goals": [
+        {
+          "id": "home",
+          "text": "Talk about your home or town",
+          "hint": "Try: I live in ..., and what I like most is ...",
+          "keywords": [["i live"], ["my home"], ["my house"], ["my flat"], ["apartment"], ["my town"], ["my city"], ["hometown"], ["i stay"], ["family"], ["neighbourhood"], ["neighborhood"], ["village"]],
+          "judge": false
+        },
+        {
+          "id": "work",
+          "text": "Talk about your work or studies",
+          "hint": "Try: I'm studying ... at ...",
+          "keywords": [["i study"], ["im studying"], ["i am studying"], ["student"], ["college"], ["university"], ["school"], ["i work"], ["im working"], ["i am working"], ["my job"], ["course"], ["degree"], ["office"], ["company"]],
+          "judge": false
+        },
+        {
+          "id": "reason",
+          "text": "Give reasons in your answers",
+          "hint": "Try: The main reason is ...",
+          "keywords": [["because"], ["the reason"], ["thats why"], ["that is why"], ["since"], ["so that"], ["which is why"], ["due to"], ["as it"]],
+          "judge": false
+        }
+      ],
+      "opener": "Good morning. My name is {name}. Can you tell me your full name, please?",
+      "closer": "Thank you. That's the end of Part 1 of the test.",
+      "completion": { "speakSeconds": 120, "goals": 2 }
+    },
+    {
+      "id": "b2-ielts-part2",
+      "rev": 1,
+      "title": "IELTS Part 2 cue card",
+      "summary": "Talk for one to two minutes from a cue card",
+      "category": "Exams",
+      "level": "B2",
+      "minutes": 4,
+      "role": {
+        "character": "an IELTS speaking examiner",
+        "learner": "a candidate in Speaking Part 2",
+        "scene": "The IELTS speaking test, Part 2: a one to two minute talk about a person who helped the learner.",
+        "direction": "Let the learner talk without interrupting, then ask one short question about it.",
+        "voice": "bm_george"
+      },
+      "card": [
+        "Describe a person who helped you.",
+        "You should say:",
+        "who this person is",
+        "how you know them",
+        "how they helped you",
+        "and explain why their help mattered to you."
+      ],
+      "phrases": [
+        { "text": "I'm going to talk about ...", "hint": "Start clearly" },
+        { "text": "It matters to me because ...", "hint": null },
+        { "text": "What I remember most is ...", "hint": null },
+        { "text": "Looking back, ...", "hint": "Finish with a reflection" }
+      ],
+      "goals": [
+        {
+          "id": "who",
+          "text": "Say who the person is and how you know them",
+          "hint": "Try: I'm going to talk about my uncle, who ...",
+          "keywords": [["talk about"], ["describe"], ["my father"], ["my mother"], ["my dad"], ["my mom"], ["my teacher"], ["my friend"], ["my brother"], ["my sister"], ["my uncle"], ["my aunt"], ["my grandfather"], ["my grandmother"], ["my boss"], ["my manager"], ["my mentor"], ["my neighbour"], ["my neighbor"], ["my cousin"], ["my professor"], ["i know"], ["i met"]],
+          "judge": true
+        },
+        {
+          "id": "how",
+          "text": "Say how they helped you",
+          "hint": "Try: She helped me when ...",
+          "keywords": [["helped"], ["help"], ["taught"], ["teach"], ["supported"], ["support"], ["guided"], ["encouraged"], ["showed me"], ["advice"], ["advised"]],
+          "judge": true
+        },
+        {
+          "id": "why",
+          "text": "Explain why it mattered to you",
+          "hint": "Try: Looking back, it mattered because ...",
+          "keywords": [["because"], ["mattered"], ["matters"], ["important"], ["grateful"], ["thankful"], ["changed my"], ["i learned"], ["i learnt"], ["looking back"], ["means a lot"], ["meant a lot"]],
+          "judge": true
+        }
+      ],
+      "opener": "I'd like you to talk for one to two minutes. Here's your card: describe a person who helped you. You can start when you're ready.",
+      "closer": "Thank you. That's the end of Part 2.",
+      "completion": { "speakSeconds": 90, "goals": 2 }
+    },
+    {
+      "id": "b1-office-english",
+      "rev": 1,
+      "title": "Office English for global calls",
+      "summary": "Say do the needful, revert back and prepone the international way",
+      "category": "Fix common mistakes",
+      "level": "B1",
+      "minutes": 3,
+      "role": {
+        "character": "a colleague from the company's US office",
+        "learner": "a colleague from the India office",
+        "scene": "A quick video call about an email the learner sent.",
+        "direction": "Ask what the learner means by do the needful, revert back, prepone and out of station, one at a time.",
+        "voice": "am_michael"
+      },
+      "phrases": [
+        { "text": "Could you please take care of this?", "hint": "Not: do the needful" },
+        { "text": "Please get back to me by ...", "hint": "Not: revert back" },
+        { "text": "Can we move it earlier?", "hint": "Not: prepone" },
+        { "text": "I'll be out of town.", "hint": "Not: out of station" },
+        { "text": "I have a question.", "hint": "Not: I have a doubt" }
+      ],
+      "goals": [
+        {
+          "id": "needful",
+          "text": "Say plainly what you need",
+          "hint": "Try: Could you please send me the report?",
+          "keywords": [["could you please"], ["can you please"], ["please take care"], ["take care of"], ["please handle"], ["please check"], ["please send"], ["please review"], ["please update"], ["please fix"], ["i need you to"], ["what i need"], ["i need"], ["could you"], ["can you"]],
+          "judge": true
+        },
+        {
+          "id": "reply",
+          "text": "Ask for a reply, not revert back",
+          "hint": "Try: Please get back to me by Friday.",
+          "keywords": [["get back to me"], ["get back"], ["reply"], ["respond"], ["let me know"], ["write back"], ["answer me"]],
+          "judge": true
+        },
+        {
+          "id": "earlier",
+          "text": "Ask to meet earlier, not prepone",
+          "hint": "Try: Can we move the meeting earlier?",
+          "keywords": [["earlier"], ["move it"], ["move the meeting"], ["bring it forward"], ["bring forward"], ["reschedule"], ["sooner"], ["advance"]],
+          "judge": true
+        },
+        {
+          "id": "away",
+          "text": "Say you'll be away, not out of station",
+          "hint": "Try: I'll be out of town next week.",
+          "keywords": [["out of town"], ["away"], ["travelling"], ["traveling"], ["on leave"], ["on vacation"], ["out of office"], ["out of the office"], ["not in the office"], ["holiday"], ["visiting"]],
+          "judge": true
+        }
+      ],
+      "opener": "Quick thing, I'm reading your email and I'm not sure what do the needful means. What do you need from me?",
+      "closer": "Got it, that's really clear now. Thanks, this helps a lot!",
+      "completion": { "speakSeconds": 60, "goals": 3 }
+    }
+  ]
+}

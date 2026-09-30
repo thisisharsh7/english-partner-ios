@@ -14,6 +14,7 @@ Target: iPhone 16, iOS 26+. Research notes: ~/Developer/research_notes/Offline A
   (XcodeGen is downloaded into tools/, not installed via brew).
 - Compile check (no simulator/device needed): `xcodebuild -project EnglishPartner.xcodeproj -scheme EnglishPartner -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build`
 - Install on the iPhone (Release is several times faster than Debug for FluidAudio): `xcodebuild ... -configuration Release -destination 'id=00008140-000878A93CDB801C' -derivedDataPath build -allowProvisioningUpdates build`, then `xcrun devicectl device install app --device 00008140-000878A93CDB801C build/Build/Products/Release-iphoneos/EnglishPartner.app` and `xcrun devicectl device process launch --terminate-existing --device 00008140-000878A93CDB801C com.thisisharsh7.saybol`.
+- Lesson logic checks (catalogue, keyword goals, completion rule, streak, progress file): `scripts/check_lessons.sh` (swiftc needs `-enable-bare-slash-regex` for the app's regex literals).
 - Only iOS 18.2 simulators are installed; the app needs iOS 26, so test on the device.
 
 ## Rules learned the hard way
@@ -31,3 +32,6 @@ Target: iPhone 16, iOS 26+. Research notes: ~/Developer/research_notes/Offline A
 - A full-screen image behind content goes in `Color.clear.overlay { Image(...).scaledToFill() }.clipped()`; a bare scaledToFill image grows the ZStack and pushes the controls off screen.
 - Landing page (site/): never paint expensive effects (blur/backdrop-filter, the blurred chat still) while hidden; an invisible full-screen blur cost ~1.4 s of main-thread blocking on mobile Lighthouse. Load the 3D avatar on first interaction, not on idle. Never put invented testimonials, counts or queue positions on the page.
 - Storage numbers: "downloaded" = Application Support only. Caches holds iOS's compiled CoreML copies (com.apple.e5rt.e5bundlecache, a fresh ~93 MB set per app install, so dev reinstalls pile up GBs) and tmp holds unfinished CFNetworkDownload pieces; show them separately and clear them on Reset.
+- When a turn ends is decided by TurnPacing.swift (Smart Turn plus the transcript's last words, per patience step), never by Smart Turn alone: it scored 0.8-0.97 after "I think" and "experience in" on test audio. Fillers never barge in or get a reply.
+- Who is talking is decided in TurnGate.swift (pure, checked by `scripts/check_turn_gate.sh`), not inline in CallEngine.listen(); the learner's level is measured with voice processing's AGC off (AudioIO.gainControl), so changing that setting means re-tuning.
+- Any path that stops her mid-line goes through CallEngine.learnerStarted(), which works out the heard words from `schedule` and calls `brain.interrupted(heard:)`; a new brain must implement it (roll the history back to the heard text), or "what were you saying?" answers from words the learner never heard.

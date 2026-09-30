@@ -1,0 +1,1293 @@
+{
+ "about": "Learner lines for the recap's say-it-better check. Rebuilt by make_sentences.py.",
+ "items": [
+  {
+   "context": "a2-coffee-wifi",
+   "text": "Can I get a medium latte, please?",
+   "label": "correct",
+   "type": "plain",
+   "id": 1
+  },
+  {
+   "context": "a2-coffee-wifi",
+   "text": "Just coffee, thanks.",
+   "label": "correct",
+   "type": "fragment",
+   "id": 2
+  },
+  {
+   "context": "a2-coffee-wifi",
+   "text": "Yeah, I'll have the same.",
+   "label": "correct",
+   "type": "informal",
+   "id": 3
+  },
+  {
+   "context": "a2-coffee-wifi",
+   "text": "uh can i get a cappuccino please",
+   "label": "correct",
+   "type": "asr_filler",
+   "id": 4
+  },
+  {
+   "context": "a2-coffee-wifi",
+   "text": "Do you have any vegan options?",
+   "label": "correct",
+   "type": "plain",
+   "id": 5
+  },
+  {
+   "context": "a2-coffee-wifi",
+   "text": "I'm gonna try the chocolate cake.",
+   "label": "correct",
+   "type": "informal",
+   "id": 6
+  },
+  {
+   "context": "a2-coffee-wifi",
+   "text": "umm how much is the sandwich",
+   "label": "correct",
+   "type": "asr_filler",
+   "id": 7
+  },
+  {
+   "context": "a2-coffee-wifi",
+   "text": "No sugar for me, thanks.",
+   "label": "correct",
+   "type": "fragment",
+   "id": 8
+  },
+  {
+   "context": "a2-coffee-wifi",
+   "text": "Could I have it to go?",
+   "label": "correct",
+   "type": "plain",
+   "id": 9
+  },
+  {
+   "context": "a2-coffee-wifi",
+   "text": "One masala chai and one cold coffee, please.",
+   "label": "correct",
+   "type": "indian_ok",
+   "id": 10
+  },
+  {
+   "context": "a2-coffee-wifi",
+   "text": "That's all, thanks.",
+   "label": "correct",
+   "type": "fragment",
+   "id": 11
+  },
+  {
+   "context": "a2-coffee-wifi",
+   "text": "Could you make it less sweet?",
+   "label": "correct",
+   "type": "plain",
+   "id": 12
+  },
+  {
+   "context": "a2-coffee-wifi",
+   "text": "I want two coffees and one cheese sandwiches.",
+   "label": "has_error",
+   "type": "plural",
+   "fix": [
+    "one cheese sandwich",
+    "a cheese sandwich"
+   ],
+   "bad": [
+    "sandwiches"
+   ],
+   "accept": [
+    "I want two coffees and one cheese sandwich."
+   ],
+   "id": 13
+  },
+  {
+   "context": "a2-coffee-wifi",
+   "text": "How much it costs?",
+   "label": "has_error",
+   "type": "question_form",
+   "fix": [
+    "does it cost",
+    "how much is it"
+   ],
+   "bad": [
+    "much it costs"
+   ],
+   "accept": [
+    "How much does it cost?"
+   ],
+   "id": 14
+  },
+  {
+   "context": "a2-coffee-wifi",
+   "text": "Can I get two breads?",
+   "label": "has_error",
+   "type": "plural",
+   "fix": [
+    "slices of bread",
+    "pieces of bread",
+    "bread rolls",
+    "loaves",
+    "some bread",
+    "two buns",
+    "two rolls"
+   ],
+   "bad": [
+    "breads"
+   ],
+   "accept": [
+    "Can I get two slices of bread?"
+   ],
+   "id": 15
+  },
+  {
+   "context": "a2-coffee-wifi",
+   "text": "I am wanting a cold coffee.",
+   "label": "has_error",
+   "type": "wrong_form",
+   "fix": [
+    "i want",
+    "i would like"
+   ],
+   "bad": [
+    "am wanting"
+   ],
+   "accept": [
+    "I want a cold coffee.",
+    "I'd like a cold coffee."
+   ],
+   "id": 16
+  },
+  {
+   "context": "a2-coffee-wifi",
+   "text": "The washroom is not having soap.",
+   "label": "has_error",
+   "type": "wrong_form",
+   "fix": [
+    "does not have",
+    "no soap",
+    "has no soap",
+    "is out of soap"
+   ],
+   "bad": [
+    "is not having"
+   ],
+   "accept": [
+    "The washroom doesn't have any soap."
+   ],
+   "id": 17
+  },
+  {
+   "context": "a2-coffee-wifi",
+   "text": "This coffee is more better than yesterday.",
+   "label": "has_error",
+   "type": "double_comparative",
+   "fix": [
+    "better than"
+   ],
+   "bad": [
+    "more better"
+   ],
+   "accept": [
+    "This coffee is better than yesterday's."
+   ],
+   "id": 18
+  },
+  {
+   "context": "a2-coffee-wifi",
+   "text": "Yesterday I come here with my friend.",
+   "label": "has_error",
+   "type": "tense",
+   "fix": [
+    "came"
+   ],
+   "bad": [
+    "i come here"
+   ],
+   "accept": [
+    "Yesterday I came here with my friend."
+   ],
+   "id": 19
+  },
+  {
+   "context": "a2-coffee-wifi",
+   "text": "I didn't ordered this.",
+   "label": "has_error",
+   "type": "tense",
+   "fix": [
+    "did not order"
+   ],
+   "bad": [
+    "ordered"
+   ],
+   "accept": [
+    "I didn't order this."
+   ],
+   "id": 20
+  },
+  {
+   "context": "a2-coffee-wifi",
+   "text": "Your machine don't take cards?",
+   "label": "has_error",
+   "type": "agreement",
+   "fix": [
+    "does not",
+    "does your machine"
+   ],
+   "bad": [
+    "machine do not"
+   ],
+   "accept": [
+    "Your machine doesn't take cards?",
+    "Does your machine take cards?"
+   ],
+   "id": 21
+  },
+  {
+   "context": "a2-coffee-wifi",
+   "text": "The cake taste very nice.",
+   "label": "has_error",
+   "type": "agreement",
+   "fix": [
+    "tastes"
+   ],
+   "bad": [
+    "cake taste "
+   ],
+   "accept": [
+    "The cake tastes very nice."
+   ],
+   "id": 22
+  },
+  {
+   "context": "a2-coffee-wifi",
+   "text": "i am waiting since twenty minutes",
+   "label": "has_error",
+   "type": "tense",
+   "fix": [
+    "for twenty minutes",
+    "for 20 minutes"
+   ],
+   "bad": [
+    "since twenty",
+    "since 20"
+   ],
+   "accept": [
+    "I've been waiting for twenty minutes."
+   ],
+   "id": 23
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "I have three years of experience in sales.",
+   "label": "correct",
+   "type": "plain",
+   "id": 24
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "I've been working at Infosys since 2021.",
+   "label": "correct",
+   "type": "trap_since",
+   "id": 25
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "I'm really interested in this role because I enjoy working with data.",
+   "label": "correct",
+   "type": "plain",
+   "id": 26
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "My biggest strength is that I'm a quick learner.",
+   "label": "correct",
+   "type": "plain",
+   "id": 27
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "um so basically i handled the whole billing module",
+   "label": "correct",
+   "type": "asr_filler",
+   "id": 28
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "I did my B.Tech at VIT in 2022.",
+   "label": "correct",
+   "type": "indian_ok",
+   "id": 29
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "To be honest, I'm still learning about cloud tools.",
+   "label": "correct",
+   "type": "plain",
+   "id": 30
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "Sure, I can start next month.",
+   "label": "correct",
+   "type": "informal",
+   "id": 31
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "Could you tell me more about the team?",
+   "label": "correct",
+   "type": "plain",
+   "id": 32
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "I left my last job because I wanted to grow.",
+   "label": "correct",
+   "type": "plain",
+   "id": 33
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "I am working here since two years.",
+   "label": "has_error",
+   "type": "tense",
+   "fix": [
+    "for two years",
+    "for 2 years"
+   ],
+   "bad": [
+    "since two years",
+    "am working here"
+   ],
+   "accept": [
+    "I have been working here for two years."
+   ],
+   "id": 34
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "I am software engineer at TCS.",
+   "label": "has_error",
+   "type": "article",
+   "fix": [
+    "a software engineer"
+   ],
+   "bad": [
+    "am software engineer"
+   ],
+   "accept": [
+    "I am a software engineer at TCS."
+   ],
+   "id": 35
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "I have done my graduation in 2020.",
+   "label": "has_error",
+   "type": "tense",
+   "fix": [
+    "graduated",
+    "did my graduation",
+    "completed my graduation",
+    "finished my graduation",
+    "finished my degree",
+    "completed my degree"
+   ],
+   "bad": [
+    "have done"
+   ],
+   "accept": [
+    "I graduated in 2020."
+   ],
+   "id": 36
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "I want to discuss about the salary.",
+   "label": "has_error",
+   "type": "preposition",
+   "fix": [
+    "discuss the salary",
+    "talk about the salary"
+   ],
+   "bad": [
+    "discuss about"
+   ],
+   "accept": [
+    "I want to discuss the salary."
+   ],
+   "id": 37
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "I am having a doubt about the notice period.",
+   "label": "has_error",
+   "type": "wrong_word",
+   "fix": [
+    "question"
+   ],
+   "bad": [
+    "doubt"
+   ],
+   "accept": [
+    "I have a question about the notice period."
+   ],
+   "id": 38
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "When I will get the result?",
+   "label": "has_error",
+   "type": "question_form",
+   "fix": [
+    "when will i"
+   ],
+   "bad": [
+    "when i will"
+   ],
+   "accept": [
+    "When will I get the result?"
+   ],
+   "id": 39
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "I have good knowledge in Java.",
+   "label": "has_error",
+   "type": "preposition",
+   "fix": [
+    "knowledge of",
+    "good at java",
+    "know java",
+    "experience in java",
+    "experience with java"
+   ],
+   "bad": [
+    "knowledge in"
+   ],
+   "accept": [
+    "I have good knowledge of Java."
+   ],
+   "id": 40
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "My hobbies is reading and cricket.",
+   "label": "has_error",
+   "type": "agreement",
+   "fix": [
+    "hobbies are",
+    "my hobby is",
+    "i like reading"
+   ],
+   "bad": [
+    "hobbies is"
+   ],
+   "accept": [
+    "My hobbies are reading and cricket."
+   ],
+   "id": 41
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "I am fresher from Pune.",
+   "label": "has_error",
+   "type": "article",
+   "fix": [
+    "a fresher",
+    "a recent graduate",
+    "a new graduate",
+    "a graduate",
+    "a fresh graduate"
+   ],
+   "bad": [
+    "am fresher"
+   ],
+   "accept": [
+    "I'm a fresher from Pune."
+   ],
+   "id": 42
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "I can able to handle pressure.",
+   "label": "has_error",
+   "type": "direct_translation",
+   "fix": [
+    "can handle",
+    "able to handle"
+   ],
+   "bad": [
+    "can able"
+   ],
+   "accept": [
+    "I can handle pressure.",
+    "I am able to handle pressure."
+   ],
+   "id": 43
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "I will revert back to you by Monday.",
+   "label": "has_error",
+   "type": "indian_global",
+   "fix": [
+    "get back to you",
+    "reply",
+    "respond",
+    "let you know"
+   ],
+   "bad": [
+    "revert"
+   ],
+   "accept": [
+    "I'll get back to you by Monday."
+   ],
+   "id": 44
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "Can we prepone the interview to Tuesday?",
+   "label": "has_error",
+   "type": "indian_global",
+   "fix": [
+    "forward",
+    "earlier",
+    "move the interview up",
+    "move up",
+    "reschedule",
+    "move the interview to tuesday",
+    "have the interview on tuesday",
+    "do the interview on tuesday"
+   ],
+   "bad": [
+    "prepone"
+   ],
+   "accept": [
+    "Can we move the interview up to Tuesday?"
+   ],
+   "id": 45
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "I passed out from college in 2019.",
+   "label": "has_error",
+   "type": "indian_global",
+   "fix": [
+    "graduated",
+    "finished college",
+    "completed college",
+    "finished my studies",
+    "completed my studies"
+   ],
+   "bad": [
+    "passed out"
+   ],
+   "accept": [
+    "I graduated from college in 2019."
+   ],
+   "id": 46
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "In my last company I was handling five peoples.",
+   "label": "has_error",
+   "type": "plural",
+   "fix": [
+    "five people",
+    "a team of five"
+   ],
+   "bad": [
+    "peoples"
+   ],
+   "accept": [
+    "In my last company I managed five people."
+   ],
+   "id": 47
+  },
+  {
+   "context": "a2-weekend",
+   "text": "yeah i guess so",
+   "label": "correct",
+   "type": "asr_filler",
+   "id": 48
+  },
+  {
+   "context": "a2-weekend",
+   "text": "Not much, just chilling at home.",
+   "label": "correct",
+   "type": "fragment",
+   "id": 49
+  },
+  {
+   "context": "a2-weekend",
+   "text": "I wanna watch that movie too.",
+   "label": "correct",
+   "type": "informal",
+   "id": 50
+  },
+  {
+   "context": "a2-weekend",
+   "text": "It's been ages since I went to Goa.",
+   "label": "correct",
+   "type": "plain",
+   "id": 51
+  },
+  {
+   "context": "a2-weekend",
+   "text": "We're gonna have a party on Sunday.",
+   "label": "correct",
+   "type": "informal",
+   "id": 52
+  },
+  {
+   "context": "a2-weekend",
+   "text": "Honestly, I'm not a big fan of cricket.",
+   "label": "correct",
+   "type": "plain",
+   "id": 53
+  },
+  {
+   "context": "a2-weekend",
+   "text": "umm i went to my cousin's wedding last week",
+   "label": "correct",
+   "type": "asr_filler",
+   "id": 54
+  },
+  {
+   "context": "a2-weekend",
+   "text": "I live in Pune itself.",
+   "label": "correct",
+   "type": "indian_ok",
+   "id": 55
+  },
+  {
+   "context": "a2-weekend",
+   "text": "It's been raining here since morning.",
+   "label": "correct",
+   "type": "trap_since",
+   "id": 56
+  },
+  {
+   "context": "a2-weekend",
+   "text": "Me too, I love biryani.",
+   "label": "correct",
+   "type": "informal",
+   "id": 57
+  },
+  {
+   "context": "a2-weekend",
+   "text": "What did you do last weekend?",
+   "label": "correct",
+   "type": "plain",
+   "id": 58
+  },
+  {
+   "context": "a2-weekend",
+   "text": "It was really hot today, wasn't it?",
+   "label": "correct",
+   "type": "plain",
+   "id": 59
+  },
+  {
+   "context": "a2-weekend",
+   "text": "Where you are going this weekend?",
+   "label": "has_error",
+   "type": "question_form",
+   "fix": [
+    "where are you going"
+   ],
+   "bad": [
+    "where you are going"
+   ],
+   "accept": [
+    "Where are you going this weekend?"
+   ],
+   "id": 60
+  },
+  {
+   "context": "a2-weekend",
+   "text": "Yesterday I go to the mall with my friends.",
+   "label": "has_error",
+   "type": "tense",
+   "fix": [
+    "went"
+   ],
+   "bad": [
+    "i go to"
+   ],
+   "accept": [
+    "Yesterday I went to the mall with my friends."
+   ],
+   "id": 61
+  },
+  {
+   "context": "a2-weekend",
+   "text": "My sister is married with a doctor.",
+   "label": "has_error",
+   "type": "preposition",
+   "fix": [
+    "married to"
+   ],
+   "bad": [
+    "married with"
+   ],
+   "accept": [
+    "My sister is married to a doctor."
+   ],
+   "id": 62
+  },
+  {
+   "context": "a2-weekend",
+   "text": "I am knowing him since childhood.",
+   "label": "has_error",
+   "type": "tense",
+   "fix": [
+    "have known"
+   ],
+   "bad": [
+    "am knowing"
+   ],
+   "accept": [
+    "I've known him since childhood."
+   ],
+   "id": 63
+  },
+  {
+   "context": "a2-weekend",
+   "text": "He is more taller than me.",
+   "label": "has_error",
+   "type": "double_comparative",
+   "fix": [
+    "taller than"
+   ],
+   "bad": [
+    "more taller"
+   ],
+   "accept": [
+    "He is taller than me."
+   ],
+   "id": 64
+  },
+  {
+   "context": "a2-weekend",
+   "text": "I gave him many advices.",
+   "label": "has_error",
+   "type": "plural",
+   "fix": [
+    "advice"
+   ],
+   "bad": [
+    "advices"
+   ],
+   "accept": [
+    "I gave him a lot of advice."
+   ],
+   "id": 65
+  },
+  {
+   "context": "a2-weekend",
+   "text": "We bought new furnitures for the house.",
+   "label": "has_error",
+   "type": "plural",
+   "fix": [
+    "furniture "
+   ],
+   "bad": [
+    "furnitures"
+   ],
+   "accept": [
+    "We bought new furniture for the house."
+   ],
+   "id": 66
+  },
+  {
+   "context": "a2-weekend",
+   "text": "My father is having a big car.",
+   "label": "has_error",
+   "type": "wrong_form",
+   "fix": [
+    "has a big car",
+    "owns a big car",
+    "has got a big car"
+   ],
+   "bad": [
+    "is having"
+   ],
+   "accept": [
+    "My father has a big car."
+   ],
+   "id": 67
+  },
+  {
+   "context": "a2-weekend",
+   "text": "Did you went to the party?",
+   "label": "has_error",
+   "type": "tense",
+   "fix": [
+    "did you go"
+   ],
+   "bad": [
+    "did you went"
+   ],
+   "accept": [
+    "Did you go to the party?"
+   ],
+   "id": 68
+  },
+  {
+   "context": "a2-weekend",
+   "text": "He don't like spicy food.",
+   "label": "has_error",
+   "type": "agreement",
+   "fix": [
+    "does not like"
+   ],
+   "bad": [
+    "he do not"
+   ],
+   "accept": [
+    "He doesn't like spicy food."
+   ],
+   "id": 69
+  },
+  {
+   "context": "a2-weekend",
+   "text": "Last year I have visited Kerala.",
+   "label": "has_error",
+   "type": "tense",
+   "fix": [
+    "i visited",
+    "we visited"
+   ],
+   "bad": [
+    "have visited"
+   ],
+   "accept": [
+    "Last year I visited Kerala."
+   ],
+   "id": 70
+  },
+  {
+   "context": "a2-weekend",
+   "text": "My all friends are coming tonight.",
+   "label": "has_error",
+   "type": "direct_translation",
+   "fix": [
+    "all my friends",
+    "all of my friends"
+   ],
+   "bad": [
+    "my all"
+   ],
+   "accept": [
+    "All my friends are coming tonight."
+   ],
+   "id": 71
+  },
+  {
+   "context": "a2-weekend",
+   "text": "I will go to my native this Diwali.",
+   "label": "has_error",
+   "type": "indian_global",
+   "fix": [
+    "hometown",
+    "home town",
+    "native place",
+    "my village",
+    "go home"
+   ],
+   "bad": [
+    "my native this"
+   ],
+   "accept": [
+    "I'll go to my hometown this Diwali."
+   ],
+   "id": 72
+  },
+  {
+   "context": "a2-weekend",
+   "text": "Today morning I went for a walk.",
+   "label": "has_error",
+   "type": "direct_translation",
+   "fix": [
+    "this morning"
+   ],
+   "bad": [
+    "today morning"
+   ],
+   "accept": [
+    "This morning I went for a walk."
+   ],
+   "id": 73
+  },
+  {
+   "context": "a2-weekend",
+   "text": "He is elder than me by two years.",
+   "label": "has_error",
+   "type": "wrong_word",
+   "fix": [
+    "older than"
+   ],
+   "bad": [
+    "elder than"
+   ],
+   "accept": [
+    "He is two years older than me."
+   ],
+   "id": 74
+  },
+  {
+   "context": "a2-weekend",
+   "text": "um my sister she is studying in canada since last year",
+   "label": "has_error",
+   "type": "tense",
+   "fix": [
+    "has been studying",
+    "is been"
+   ],
+   "bad": [
+    "is studying in canada since"
+   ],
+   "accept": [
+    "My sister has been studying in Canada since last year."
+   ],
+   "id": 75
+  },
+  {
+   "context": "a2-weekend",
+   "text": "uh we was planning a trip to manali",
+   "label": "has_error",
+   "type": "agreement",
+   "fix": [
+    "we were"
+   ],
+   "bad": [
+    "we was"
+   ],
+   "accept": [
+    "We were planning a trip to Manali."
+   ],
+   "id": 76
+  },
+  {
+   "context": "b1-office-english",
+   "text": "Please get back to me by Friday.",
+   "label": "correct",
+   "type": "plain",
+   "id": 77
+  },
+  {
+   "context": "b1-office-english",
+   "text": "I'll be out of office next week.",
+   "label": "correct",
+   "type": "informal",
+   "id": 78
+  },
+  {
+   "context": "b1-office-english",
+   "text": "Can we move the meeting to three?",
+   "label": "correct",
+   "type": "plain",
+   "id": 79
+  },
+  {
+   "context": "b1-office-english",
+   "text": "Let me check and let you know.",
+   "label": "correct",
+   "type": "plain",
+   "id": 80
+  },
+  {
+   "context": "b1-office-english",
+   "text": "sorry i missed that could you repeat it",
+   "label": "correct",
+   "type": "asr_filler",
+   "id": 81
+  },
+  {
+   "context": "b1-office-english",
+   "text": "Thanks, that works for me.",
+   "label": "correct",
+   "type": "fragment",
+   "id": 82
+  },
+  {
+   "context": "b1-office-english",
+   "text": "The client wants the update by tomorrow.",
+   "label": "correct",
+   "type": "plain",
+   "id": 83
+  },
+  {
+   "context": "b1-office-english",
+   "text": "I'm stuck on one issue, can you help?",
+   "label": "correct",
+   "type": "informal",
+   "id": 84
+  },
+  {
+   "context": "b1-office-english",
+   "text": "We discussed the budget yesterday.",
+   "label": "correct",
+   "type": "trap_discuss",
+   "id": 85
+  },
+  {
+   "context": "b1-office-english",
+   "text": "Kindly do the needful.",
+   "label": "has_error",
+   "type": "indian_global",
+   "fix": [
+    "take care of",
+    "handle",
+    "sort it out",
+    "what is needed",
+    "what is necessary",
+    "look into",
+    "please do it",
+    "do what is required"
+   ],
+   "bad": [
+    "needful"
+   ],
+   "accept": [
+    "Could you please take care of it?"
+   ],
+   "id": 86
+  },
+  {
+   "context": "b1-office-english",
+   "text": "We discussed about the budget yesterday.",
+   "label": "has_error",
+   "type": "preposition",
+   "fix": [
+    "discussed the budget",
+    "talked about the budget"
+   ],
+   "bad": [
+    "discussed about"
+   ],
+   "accept": [
+    "We discussed the budget yesterday."
+   ],
+   "id": 87
+  },
+  {
+   "context": "b1-office-english",
+   "text": "I have sent the mail yesterday.",
+   "label": "has_error",
+   "type": "tense",
+   "fix": [
+    "i sent"
+   ],
+   "bad": [
+    "have sent"
+   ],
+   "accept": [
+    "I sent the email yesterday."
+   ],
+   "id": 88
+  },
+  {
+   "context": "b1-office-english",
+   "text": "Please revert back with your feedback.",
+   "label": "has_error",
+   "type": "indian_global",
+   "fix": [
+    "get back to me",
+    "reply",
+    "send",
+    "share",
+    "respond",
+    "let me know"
+   ],
+   "bad": [
+    "revert"
+   ],
+   "accept": [
+    "Please get back to me with your feedback."
+   ],
+   "id": 89
+  },
+  {
+   "context": "b1-office-english",
+   "text": "Each of the employees have a laptop.",
+   "label": "has_error",
+   "type": "agreement",
+   "fix": [
+    "has a laptop",
+    "all the employees have",
+    "all employees have",
+    "every employee has",
+    "each employee has"
+   ],
+   "bad": [
+    "employees have"
+   ],
+   "accept": [
+    "Each of the employees has a laptop."
+   ],
+   "id": 90
+  },
+  {
+   "context": "b1-office-english",
+   "text": "Can you explain me the process?",
+   "label": "has_error",
+   "type": "preposition",
+   "fix": [
+    "explain the process"
+   ],
+   "bad": [
+    "explain me"
+   ],
+   "accept": [
+    "Can you explain the process to me?"
+   ],
+   "id": 91
+  },
+  {
+   "context": "b1-office-english",
+   "text": "I will send you the details till evening.",
+   "label": "has_error",
+   "type": "preposition",
+   "fix": [
+    "by evening",
+    "by this evening",
+    "by the evening",
+    "by tonight",
+    "by the end of the day"
+   ],
+   "bad": [
+    "till evening"
+   ],
+   "accept": [
+    "I'll send you the details by this evening."
+   ],
+   "id": 92
+  },
+  {
+   "context": "b1-office-english",
+   "text": "My manager told to me that the deadline is Friday.",
+   "label": "has_error",
+   "type": "preposition",
+   "fix": [
+    "told me"
+   ],
+   "bad": [
+    "told to me"
+   ],
+   "accept": [
+    "My manager told me that the deadline is Friday."
+   ],
+   "id": 93
+  },
+  {
+   "context": "b1-office-english",
+   "text": "There is many issues in this code.",
+   "label": "has_error",
+   "type": "agreement",
+   "fix": [
+    "there are"
+   ],
+   "bad": [
+    "there is many"
+   ],
+   "accept": [
+    "There are many issues in this code."
+   ],
+   "id": 94
+  },
+  {
+   "context": "b1-office-english",
+   "text": "We need to prepone the release.",
+   "label": "has_error",
+   "type": "indian_global",
+   "fix": [
+    "earlier",
+    "forward",
+    "move up",
+    "move the release up"
+   ],
+   "bad": [
+    "prepone"
+   ],
+   "accept": [
+    "We need to move the release earlier."
+   ],
+   "id": 95
+  },
+  {
+   "context": "b1-office-english",
+   "text": "Let's discuss on this tomorrow.",
+   "label": "has_error",
+   "type": "preposition",
+   "fix": [
+    "discuss this",
+    "discuss it",
+    "talk about this",
+    "talk about it"
+   ],
+   "bad": [
+    "discuss on"
+   ],
+   "accept": [
+    "Let's discuss this tomorrow."
+   ],
+   "id": 96
+  },
+  {
+   "context": "b1-office-english",
+   "text": "i have a doubt in this task",
+   "label": "has_error",
+   "type": "wrong_word",
+   "fix": [
+    "question"
+   ],
+   "bad": [
+    "doubt"
+   ],
+   "accept": [
+    "I have a question about this task."
+   ],
+   "id": 97
+  },
+  {
+   "context": "b1-office-english",
+   "text": "Yesterday the server was crashed two times.",
+   "label": "has_error",
+   "type": "wrong_form",
+   "fix": [
+    "the server crashed"
+   ],
+   "bad": [
+    "was crashed"
+   ],
+   "accept": [
+    "Yesterday the server crashed twice."
+   ],
+   "id": 98
+  },
+  {
+   "context": "b1-office-english",
+   "text": "I am not understanding the new process.",
+   "label": "has_error",
+   "type": "wrong_form",
+   "fix": [
+    "i do not understand",
+    "i do not quite understand",
+    "i do not really understand",
+    "not sure i understand"
+   ],
+   "bad": [
+    "not understanding"
+   ],
+   "accept": [
+    "I don't understand the new process."
+   ],
+   "id": 99
+  }
+ ]
+}

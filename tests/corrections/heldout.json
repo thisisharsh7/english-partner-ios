@@ -1,0 +1,391 @@
+{
+ "about": "Held-out lines for the code rules. Rebuilt by make_heldout.py.",
+ "items": [
+  {
+   "context": "a2-weekend",
+   "text": "We are having dinner at eight.",
+   "label": "correct",
+   "type": "trap_rule",
+   "id": 1
+  },
+  {
+   "context": "a2-weekend",
+   "text": "She's having a baby in May.",
+   "label": "correct",
+   "type": "trap_rule",
+   "id": 2
+  },
+  {
+   "context": "a2-weekend",
+   "text": "I've known him since school.",
+   "label": "correct",
+   "type": "trap_rule",
+   "id": 3
+  },
+  {
+   "context": "a2-coffee-wifi",
+   "text": "I have been waiting since morning.",
+   "label": "correct",
+   "type": "trap_rule",
+   "id": 4
+  },
+  {
+   "context": "a2-weekend",
+   "text": "I'm staying here for two weeks.",
+   "label": "correct",
+   "type": "trap_rule",
+   "id": 5
+  },
+  {
+   "context": "a2-weekend",
+   "text": "I left early since it was late.",
+   "label": "correct",
+   "type": "trap_rule",
+   "id": 6
+  },
+  {
+   "context": "b1-office-english",
+   "text": "Can you explain the plan to me?",
+   "label": "correct",
+   "type": "trap_rule",
+   "id": 7
+  },
+  {
+   "context": "a2-weekend",
+   "text": "My native language is Marathi.",
+   "label": "correct",
+   "type": "trap_rule",
+   "id": 8
+  },
+  {
+   "context": "a2-weekend",
+   "text": "He is older than me.",
+   "label": "correct",
+   "type": "trap_rule",
+   "id": 9
+  },
+  {
+   "context": "b1-office-english",
+   "text": "Let's discuss the plan tomorrow.",
+   "label": "correct",
+   "type": "trap_rule",
+   "id": 10
+  },
+  {
+   "context": "b1-office-english",
+   "text": "I have some doubts about this plan.",
+   "label": "correct",
+   "type": "trap_rule",
+   "id": 11
+  },
+  {
+   "context": "b1-office-english",
+   "text": "We moved the meeting up to Monday.",
+   "label": "correct",
+   "type": "trap_rule",
+   "id": 12
+  },
+  {
+   "context": "a2-weekend",
+   "text": "I'll come there only.",
+   "label": "correct",
+   "type": "indian_ok",
+   "id": 13
+  },
+  {
+   "context": "a2-weekend",
+   "text": "He's from Kochi itself.",
+   "label": "correct",
+   "type": "indian_ok",
+   "id": 14
+  },
+  {
+   "context": "a2-coffee-wifi",
+   "text": "uh just a small one please",
+   "label": "correct",
+   "type": "asr_filler",
+   "id": 15
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "I'm gonna be honest with you.",
+   "label": "correct",
+   "type": "informal",
+   "id": 16
+  },
+  {
+   "context": "a2-weekend",
+   "text": "She's been living in Delhi since 2019.",
+   "label": "correct",
+   "type": "trap_rule",
+   "id": 17
+  },
+  {
+   "context": "b1-office-english",
+   "text": "I'm not really understanding why, to be honest",
+   "label": "correct",
+   "type": "trap_rule",
+   "id": 18
+  },
+  {
+   "context": "a2-weekend",
+   "text": "I am having three sisters.",
+   "label": "has_error",
+   "type": "wrong_form",
+   "fix": [
+    "have three sisters"
+   ],
+   "bad": [
+    "am having"
+   ],
+   "accept": [],
+   "id": 19
+  },
+  {
+   "context": "a2-weekend",
+   "text": "She is not knowing the answer.",
+   "label": "has_error",
+   "type": "wrong_form",
+   "fix": [
+    "does not know"
+   ],
+   "bad": [
+    "not knowing"
+   ],
+   "accept": [],
+   "id": 20
+  },
+  {
+   "context": "a2-weekend",
+   "text": "We are living here since 2018.",
+   "label": "has_error",
+   "type": "tense",
+   "fix": [
+    "have been living",
+    "have lived"
+   ],
+   "bad": [
+    "are living here since"
+   ],
+   "accept": [],
+   "id": 21
+  },
+  {
+   "context": "b1-office-english",
+   "text": "Can we prepone the call to four?",
+   "label": "has_error",
+   "type": "indian_global",
+   "fix": [
+    "move the call up",
+    "move up the call",
+    "earlier",
+    "forward"
+   ],
+   "bad": [
+    "prepone"
+   ],
+   "accept": [],
+   "id": 22
+  },
+  {
+   "context": "b1-office-english",
+   "text": "They discussed about the plan.",
+   "label": "has_error",
+   "type": "preposition",
+   "fix": [
+    "discussed the plan",
+    "talked about the plan"
+   ],
+   "bad": [
+    "discussed about"
+   ],
+   "accept": [],
+   "id": 23
+  },
+  {
+   "context": "a2-weekend",
+   "text": "Today evening I have a class.",
+   "label": "has_error",
+   "type": "direct_translation",
+   "fix": [
+    "this evening"
+   ],
+   "bad": [
+    "today evening"
+   ],
+   "accept": [],
+   "id": 24
+  },
+  {
+   "context": "b1-office-english",
+   "text": "Can you explain me this?",
+   "label": "has_error",
+   "type": "preposition",
+   "fix": [
+    "explain this to me",
+    "explain this"
+   ],
+   "bad": [
+    "explain me"
+   ],
+   "accept": [],
+   "id": 25
+  },
+  {
+   "context": "a2-weekend",
+   "text": "She is more smarter than her brother.",
+   "label": "has_error",
+   "type": "double_comparative",
+   "fix": [
+    "smarter than"
+   ],
+   "bad": [
+    "more smarter"
+   ],
+   "accept": [],
+   "id": 26
+  },
+  {
+   "context": "a2-weekend",
+   "text": "She go to college by bus.",
+   "label": "has_error",
+   "type": "agreement",
+   "fix": [
+    "goes to college"
+   ],
+   "bad": [
+    "she go "
+   ],
+   "accept": [],
+   "id": 27
+  },
+  {
+   "context": "a2-weekend",
+   "text": "I have seen him yesterday.",
+   "label": "has_error",
+   "type": "tense",
+   "fix": [
+    "i saw him"
+   ],
+   "bad": [
+    "have seen"
+   ],
+   "accept": [],
+   "id": 28
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "He can speaks English well.",
+   "label": "has_error",
+   "type": "agreement",
+   "fix": [
+    "can speak"
+   ],
+   "bad": [
+    "can speaks"
+   ],
+   "accept": [],
+   "id": 29
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "I am student of class twelve.",
+   "label": "has_error",
+   "type": "article",
+   "fix": [
+    "a student"
+   ],
+   "bad": [
+    "am student"
+   ],
+   "accept": [],
+   "id": 30
+  },
+  {
+   "context": "a2-weekend",
+   "text": "There is two cars outside.",
+   "label": "has_error",
+   "type": "agreement",
+   "fix": [
+    "there are two"
+   ],
+   "bad": [
+    "there is two"
+   ],
+   "accept": [],
+   "id": 31
+  },
+  {
+   "context": "a2-weekend",
+   "text": "Why you did not come?",
+   "label": "has_error",
+   "type": "question_form",
+   "fix": [
+    "why did you not",
+    "why did not you",
+    "why did you"
+   ],
+   "bad": [
+    "why you did"
+   ],
+   "accept": [],
+   "id": 32
+  },
+  {
+   "context": "a2-weekend",
+   "text": "I did not went there.",
+   "label": "has_error",
+   "type": "tense",
+   "fix": [
+    "did not go"
+   ],
+   "bad": [
+    "did not went"
+   ],
+   "accept": [],
+   "id": 33
+  },
+  {
+   "context": "a2-weekend",
+   "text": "Many peoples came to the party.",
+   "label": "has_error",
+   "type": "plural",
+   "fix": [
+    "many people"
+   ],
+   "bad": [
+    "peoples"
+   ],
+   "accept": [],
+   "id": 34
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "I am boring in this class.",
+   "label": "has_error",
+   "type": "wrong_word",
+   "fix": [
+    "bored"
+   ],
+   "bad": [
+    "am boring"
+   ],
+   "accept": [],
+   "id": 35
+  },
+  {
+   "context": "a2-coffee-wifi",
+   "text": "umm she don't want sugar",
+   "label": "has_error",
+   "type": "agreement",
+   "fix": [
+    "does not want"
+   ],
+   "bad": [
+    "she do not"
+   ],
+   "accept": [],
+   "id": 36
+  }
+ ]
+}

@@ -56,9 +56,49 @@ final class CallEngine {
     /// Mute: the mic keeps running (echo cancellation needs it) but nothing is listened to.
     var muted = false { didSet { muteFlag.set(muted ? "1" : "") } }
     private let muteFlag = LatestText()
+    /// In-call hints ("What could I say?"), for free talk and lessons.
+    let hints = HintEngine()
+    /// A hint is playing (and for 0.5 s after): the mic is ignored, so the learner never hears it
+    /// back as their own turn and it never counts as her echo.
+    private(set) var hintPlaying = false { didSet { hintFlag.set(hintPlaying ? "1" : "") } }
+    private let hintFlag = LatestText()
+    private var hintTask: Task<Void, Never>?
+    private var hintLevel: HintLevel = .b1
     var micLevel: Double = 0  // 0-1, for the level meter while the learner talks
     var voiceActive = false  // the mic hears a voice right now (from loudness, not the recognizer, so no lag)
     private var lastLevelUpdate = Date.distantPast
+    /// Quietest level (dB) that counts as the learner (their level minus the gate's margin), so a TV
+    /// doesn't light the meter or block the lesson's closing line; nil until their level is known.
+    private var learnerFloor: Float?
+
+    /// Hold to talk (Settings, for noisy rooms): read when the call starts. The mic button is then
+    /// press-and-hold; only what's said while it's held is heard, with no loudness check.
+    private(set) var holdMode = false
+    /// How long she waits in the learner's pauses: Settings > Listening > Give Me More Time, plus
+    /// the level and lesson type. Read when the call starts.
+    private(set) var pacing = TurnPacing(patience: .standard)
+    /// The learner's last words, while her reply to them is being prepared.
+    private var lastPrompt: String?
+    /// Her reply to these words was cancelled before she said anything, because the learner went
+    /// on talking. The brain forgot them (`interrupted(heard: "")`), so they're sent again with the
+    /// learner's next words; if those were only "umm", she answers these words after all.
+    private var lostReply: String?
+    /// What she's saying: a reply, or a lesson's closing line (both in the brain's history, so an
+    /// interruption cuts them there too), or anything else (the greeting, left as it is).
+    private enum SpokenLine { case other, reply, closer }
+    private var speaking = SpokenLine.other
+    /// Every piece of the current reply is in `schedule` (the brain has finished writing it).
+    private var replyWritten = true
+    /// The learner cut her off mid-line this turn: a turn of only "mm-hmm" or "yeah" then isn't answered.
+    private var cutHer = false
+    /// The learner is holding the mic button (hold-to-talk calls).
+    var holding = false { didSet { holdFlag.set(holding ? "1" : "") } }
+    private let holdFlag = LatestText()
+    /// Turns dropped this call for being quieter than the learner (a TV or people nearby).
+    private var quietDrops = 0
+    /// Suggest Voice Isolation in the call (after background voices were ignored twice).
+    var micTip = false
+    private var micTipShown = false
 
     private var audio: AudioIO?
     private var voice: Voice?
@@ -73,6 +113,36 @@ final class CallEngine {
     private var schedule: [(word: String, at: Date)] = []
 
     var inCall: Bool { audio != nil }
+
+    // MARK: Lesson state (research notes: lessons_implementation.md)
+
+    /// The lesson for the next or current call; nil = free talk.
+    var lesson: Lesson?
+    /// The learner's own speaking time this call, from voice detection (every call; feeds the streak).
+    private(set) var spokenSeconds = 0.0
+    private(set) var goalsMet: Set<String> = []
+    /// The lesson's conditions were met and she said its closing line; the call carries on.
+    private(set) var lessonDone = false
+    /// A goal just ticked, shown briefly in the call.
+    private(set) var lastTicked: Lesson.Goal?
+    /// After a lesson call: what the recap screen shows.
+    var recap: LessonRecap?
+    /// A lesson ended too early for a recap: said on the Today's lesson card.
+    var lessonNote: String?
+    private var callName = "Maya"
+    private var turnsSinceTick = 0
+    private var turnsSinceSteer = 0
+    private var judging = false
+    private var lessonTimer: Task<Void, Never>?
+    private var clip: ClipPlayer?
+    private var clipTask: Task<Void, Never>?
+    /// The recap line playing now, if any (tap again stops it).
+    private(set) var playingLine: String?
+
+    /// Seconds since the call started.
+    var elapsed: Double { startedAt.map { Date().timeIntervalSince($0) } ?? 0 }
+    /// Slower speech for beginners.
+    private var speed: Float { lesson?.level == .a1 ? 0.85 : 0.95 }
 
     func start() async {
         do {
@@ -97,6 +167,8 @@ final class CallEngine {
             if vad == nil {
                 phase = .loading("Step 2 of 4: voice detection…")
                 vad = try await VadManager()
+            }
+            if smartTurn == nil {  // separately: the tune step may have loaded voice detection already
                 phase = .loading("Step 3 of 4: end-of-sentence detection…")
                 smartTurn = try await SmartTurn.load()
             }
@@ -106,7 +178,10 @@ final class CallEngine {
                 voice = try await Voice.load(voice: voiceId)
             }
             let name = Persona.voices.first { $0.id == voiceId }?.name ?? "Maya"
-            let greeting = Persona.greeting(name: name)
+            let lesson = self.lesson
+            let greeting = lesson.map { Lesson.named($0.opener, name) } ?? Persona.greeting(name: name)
+            callName = name
+            stopClip()
             brain = nil
             usingSmarter = false
             if useSmarter {
@@ -115,7 +190,7 @@ final class CallEngine {
                     phase = .loading("Loading the Smarter brain…")
                     let path = ModelStore.shared.fileURL.path
                     llamaBrain = nil
-                    llamaBrain = try await Task.detached { try LlamaBrain(modelPath: path, name: name, greeting: greeting) }.value
+                    llamaBrain = try await Task.detached { try LlamaBrain(modelPath: path, name: name, greeting: greeting, lesson: lesson) }.value
                     brain = llamaBrain
                     usingSmarter = true
                 } else {
@@ -129,7 +204,7 @@ final class CallEngine {
                 let path = ModelStore.basic.fileURL.path
                 llamaBrain = nil
                 llamaBrain = try await Task.detached {
-                    try LlamaBrain(modelPath: path, name: name, greeting: greeting, contextSize: 2048, thinkingModel: true)
+                    try LlamaBrain(modelPath: path, name: name, greeting: greeting, lesson: lesson, contextSize: 2048, thinkingModel: true)
                 }.value
                 brain = llamaBrain
             }
@@ -138,8 +213,12 @@ final class CallEngine {
                     phase = .failed("Apple Intelligence isn't available. Turn it on in Settings and let its model download.")
                     return
                 }
-                brain = Brain(name: name, greeting: greeting)
+                brain = Brain(name: name, greeting: greeting, lesson: lesson)
             }
+            hints.backend = brain is LlamaBrain ? .canned : .apple
+            hintLevel = HintLevel(cefr: (lesson?.level ?? ProgressStore.shared.progress.level)?.rawValue ?? "B1")
+            hints.reset()
+            hints.warmUp(level: hintLevel)
             // A new call is a new conversation: nothing carries over from the last one.
             lines = []
             schedule = []
@@ -147,11 +226,30 @@ final class CallEngine {
             revealTask = nil
             partial = ""
             mayaStoppedAt = .distantPast
+            spokenSeconds = 0
+            goalsMet = []
+            lessonDone = false
+            lastTicked = nil
+            recap = nil
+            lessonNote = nil
+            turnsSinceTick = 0
+            turnsSinceSteer = 0
+            holdMode = UserDefaults.standard.bool(forKey: "holdToTalk")
+            let level = lesson?.level ?? ProgressStore.shared.progress.level
+            pacing = TurnPacing(patience: .current(), beginner: level == .a1 || level == .a2,
+                                highStakes: lesson?.highStakes ?? false)
+            lastPrompt = nil
+            lostReply = nil
+            holding = false
+            learnerFloor = VoiceLevel.current().map { $0 - TurnGate.marginDb }
+            quietDrops = 0
+            micTip = false
+            micTipShown = false
             let audio = AudioIO()
             let (frames, sink) = AsyncStream<[Float]>.makeStream(bufferingPolicy: .unbounded)
-            let muteFlag = self.muteFlag
+            let muteFlag = self.muteFlag, hintFlag = self.hintFlag
             audio.onMic = { [weak self] samples in
-                guard muteFlag.get().isEmpty else { return }
+                guard muteFlag.get().isEmpty, hintFlag.get().isEmpty else { return }
                 sink.yield(samples)
                 let rms = sqrt(samples.reduce(0) { $0 + $1 * $1 } / Float(max(samples.count, 1)))
                 Task { @MainActor in self?.updateLevel(Double(rms)) }
@@ -162,6 +260,14 @@ final class CallEngine {
             muted = false
             listener = Task.detached { [weak self] in await self?.listen(frames) }
             speakGreeting(greeting)
+            if lesson != nil {
+                lessonTimer = Task { [weak self] in
+                    while !Task.isCancelled {
+                        try? await Task.sleep(for: .seconds(1))
+                        self?.lessonTick()
+                    }
+                }
+            }
         } catch {
             // A first call that couldn't download its models is almost always no internet.
             phase = .failed(Self.firstDownloadNeeded
@@ -177,12 +283,22 @@ final class CallEngine {
         guard Date().timeIntervalSince(lastLevelUpdate) > 0.066 else { return }
         lastLevelUpdate = Date()
         micLevel = micLevel * 0.5 + min(1, rms * 12) * 0.5
-        if rms * 12 > 0.15 {
+        // Only a voice at the learner's level counts (any voice while hold-to-talk is held).
+        let learner = holdMode || learnerFloor.map { TurnGate.db(rms: Float(rms)) >= $0 } ?? true
+        if rms * 12 > 0.15 && learner {
             lastLoud = Date()
             voiceActive = true
         } else if Date().timeIntervalSince(lastLoud) > 0.4 {
             voiceActive = false
         }
+    }
+
+    /// Voice detection for the "Tune to your voice" step (loaded once and kept, like in a call).
+    func voiceDetector() async throws -> VadManager {
+        if let vad { return vad }
+        let loaded = try await VadManager()
+        vad = loaded
+        return loaded
     }
 
     /// Settings > Reset Saybol: back to a fresh install. Deletes every downloaded model (brains,
@@ -208,6 +324,9 @@ final class CallEngine {
         ModelStore.basic.delete()
         if let id = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: id) }
         brainChoice = .standard
+        ProgressStore.shared.reset()
+        lesson = nil
+        lessonNote = nil
         notice = nil
         phase = .idle
     }
@@ -251,6 +370,10 @@ final class CallEngine {
     var isLoading: Bool { if case .loading = phase { return true } else { return false } }
 
     func end() {
+        let wasInCall = inCall
+        let callSeconds = elapsed
+        lessonTimer?.cancel()
+        lessonTimer = nil
         listener?.cancel()
         replyTask?.cancel()
         replyTask = nil
@@ -259,25 +382,161 @@ final class CallEngine {
         schedule = []
         partial = ""
         showPartial = false
+        hints.cancel()
+        hints.close()
+        hintTask?.cancel()
+        hintTask = nil
+        hintPlaying = false
+        holding = false
+        micTip = false
         avatar.interrupt()
         startedAt = nil
         audio?.stop()
         audio = nil
         if case .failed = phase {} else { phase = .idle }
+        if wasInCall { finishCall(seconds: callSeconds) }
+    }
+
+    /// Saves the call's speaking time for the streak and, in a lesson, the attempt; then the recap
+    /// (if the learner said enough for one) or a note on the Today's lesson card.
+    private func finishCall(seconds: Double) {
+        let spoken = spokenSeconds
+        ProgressStore.shared.update { $0.addSpoken(spoken) }
+        guard let lesson else { return }
+        let completed = lessonDone || lesson.isComplete(elapsed: seconds, spoken: spoken, goalsMet: goalsMet.count)
+        let goals = goalsMet.count
+        ProgressStore.shared.update { $0.finishAttempt(lesson, completed: completed, goals: goals, spoken: spoken) }
+        let said = lines.filter(\.fromLearner).map(\.text)
+        guard completed || said.count >= 3 else {
+            lessonNote = "Lesson not finished. Start again any time."
+            return
+        }
+        let words = said.reduce(0) { $0 + $1.split(separator: " ").count }
+        var result = LessonRecap(lesson: lesson, voiceId: voiceId, name: callName, completed: completed,
+                                 seconds: seconds, spoken: spoken, goalsMet: goalsMet, words: words)
+        result.hintsUsed = hints.hintsUsed
+        result.hintsVerbatim = hints.events.filter { $0.matched == .verbatim }.map(\.said)
+        recap = result
+        let llama = brain is LlamaBrain ? llamaBrain : nil
+        Task { [weak self] in
+            let pairs = await LessonJudge.sayItBetter(said, lesson: lesson, llama: llama)
+            guard let self, self.recap?.id == result.id else { return }
+            self.recap?.better = pairs
+            if !pairs.isEmpty {
+                ProgressStore.shared.update { $0.lessons[lesson.id]?.lastBetter = pairs.map { [$0.said, $0.better] } }
+            }
+        }
+    }
+
+    // MARK: - Lessons
+
+    /// Once a second in a lesson call: when the lesson is complete, wait for a natural gap (she's
+    /// quiet, the learner isn't talking), then she says the closing line and progress is saved at
+    /// once. The call carries on until the learner ends it.
+    private func lessonTick() {
+        guard let lesson, inCall, !lessonDone,
+              lesson.isComplete(elapsed: elapsed, spoken: spokenSeconds, goalsMet: goalsMet.count) else { return }
+        guard phase == .listening, replyTask == nil, partial.isEmpty, !voiceActive, !hintPlaying,
+              Date().timeIntervalSince(mayaStoppedAt) > 1 else { return }
+        lessonDone = true
+        let goals = goalsMet.count, spoken = spokenSeconds
+        ProgressStore.shared.update { $0.markCompleted(lesson, goals: goals, spoken: spoken) }
+        let closer = Lesson.named(lesson.closer, callName)
+        brain?.said(closer)
+        speakGreeting(closer, inBrain: true)
+    }
+
+    /// Goals met by the learner's line (keywords), and a plain steer for the brain when no goal has
+    /// ticked for 3 turns (at most once every 3 turns; more makes her pushy).
+    private func steer(for text: String) -> String? {
+        guard let lesson else { return nil }
+        if !tick(Lesson.goalsMet(by: text, in: lesson.goals)) { turnsSinceTick += 1 }
+        turnsSinceSteer += 1
+        guard !lessonDone, turnsSinceTick >= 3, turnsSinceSteer >= 3 else { return nil }
+        turnsSinceSteer = 0
+        if let next = lesson.goals.first(where: { !goalsMet.contains($0.id) }) {
+            return "For reference, the scene still needs the learner to: \(Lesson.named(next.text, callName).lowercased())."
+        }
+        return "For reference, keep the scene going with a new question for the learner."
+    }
+
+    /// Adds newly met goals; true if any was new.
+    @discardableResult
+    private func tick(_ ids: Set<String>) -> Bool {
+        let new = ids.subtracting(goalsMet)
+        guard let lesson, !new.isEmpty else { return false }
+        goalsMet.formUnion(new)
+        turnsSinceTick = 0
+        let shown = lesson.goals.first { new.contains($0.id) }
+        lastTicked = shown
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2.5))
+            if self?.lastTicked == shown { self?.lastTicked = nil }
+        }
+        return true
+    }
+
+    /// Goals the keywords missed, checked by Apple's model in its own short session after her reply
+    /// is written (so it never delays it). Standard brain only: the Qwen brains run one generation at
+    /// a time, and the small one judges poorly.
+    private func judge(_ line: String, herLine: String) {
+        guard let lesson, brain is Brain, !judging, line.split(separator: " ").count >= 3 else { return }
+        let open = lesson.goals.filter { $0.judge && !goalsMet.contains($0.id) }
+        guard !open.isEmpty else { return }
+        judging = true
+        let name = callName
+        Task { [weak self] in
+            let done = await LessonJudge.check(open, name: name, herLine: herLine, learnerLine: line)
+            guard let self else { return }
+            self.judging = false
+            if self.inCall, self.lesson?.id == lesson.id { self.tick(done) }
+        }
+    }
+
+    /// Plays a recap line in the call's voice (the call is over, so no mic). Tapping the playing
+    /// line again stops it.
+    func speakOnce(_ text: String) {
+        guard !inCall, let voice else { return }
+        let again = playingLine == text
+        stopClip()
+        guard !again else { return }
+        playingLine = text
+        let speed = self.speed
+        clipTask = Task { [weak self] in
+            guard let (samples, _) = try? await voice.synthesize(text, speed: speed), !Task.isCancelled, let self else { return }
+            let clip = self.clip ?? ClipPlayer()
+            self.clip = clip
+            clip.play(samples)
+            try? await Task.sleep(for: .seconds(Double(samples.count) / Voice.sampleRate + 0.2))
+            if !Task.isCancelled, self.playingLine == text { self.playingLine = nil }
+        }
+    }
+
+    func stopClip() {
+        clipTask?.cancel()
+        clipTask = nil
+        clip?.stop()
+        clip = nil
+        playingLine = nil
     }
 
     // MARK: - Listening (off the main actor)
 
-    /// Voice detection works in 256 ms chunks. When Maya is quiet, a turn starts as soon as speech
-    /// is heard. While she talks, some of her own voice leaks from the iPhone speaker back into the
-    /// mic, so an interruption is confirmed in two steps: on the first speech she lowers her volume
-    /// and transcribes; she stops once there are 2 words (or 1 real word) that aren't what she just
-    /// said, or ~0.5 s of clear speech louder than her echo. At the first pause Smart Turn decides
-    /// whether the sentence is finished; Maya waits at most 3.5 s. (research: text_sync_barge_in.md)
+    /// Voice detection works in 256 ms chunks; TurnGate decides what they mean (research:
+    /// text_sync_barge_in.md, tv_background_voices.md). When Maya is quiet, a turn starts after ~0.5 s
+    /// of speech at the learner's level (~0.8 s while she's thinking, since it cancels her reply).
+    /// While she talks, some of her own voice leaks from the iPhone speaker back into the mic, so an
+    /// interruption is confirmed in two steps: on speech she lowers her volume and transcribes; she
+    /// stops once there are 2 words that aren't what she just said, spoken at the learner's level.
+    /// At the first pause Smart Turn guesses whether the sentence is finished; with the words so far
+    /// that sets how long she waits (TurnPacing: ~1 s after a finished sentence, up to ~3-4 s after
+    /// "umm" or "went to the"). A turn mostly quieter than the learner (a TV, people nearby) or only
+    /// fillers is ignored.
     nonisolated private func listen(_ frames: AsyncStream<[Float]>) async {
-        guard let (vad, smartTurn) = await MainActor.run(body: { () -> (VadManager, SmartTurn)? in
+        guard let (vad, smartTurn, level, hold, holdFlag, pacing) = await MainActor.run(body: {
+            () -> (VadManager, SmartTurn, Float?, Bool, LatestText, TurnPacing)? in
             guard let v = self.vad, let s = self.smartTurn else { return nil }
-            return (v, s)
+            return (v, s, VoiceLevel.current(), self.holdMode, self.holdFlag, self.pacing)
         }) else { return }
         let transcriber = Transcriber()
         let heard = LatestText()
@@ -289,15 +548,15 @@ final class CallEngine {
         let chunkSize = 4_096
         var pending: [Float] = []
         var state = await vad.makeStreamState()
-        var preRoll: [Float] = []  // ~0.5 s before speech, so the first word isn't lost
+        // The 2-3 speech chunks it takes to start a turn plus ~0.5 s before them, so the learner's
+        // first syllables aren't lost.
+        let preRollSize = chunkSize * (TurnGate.thinkingRun + 2)
+        var preRoll: [Float] = []
         var turnAudio: [Float] = []
-        var inTurn = false
-        var silentChunks = 0
-        var candidateSince: Date?  // possible interruption while Maya talks, not yet confirmed
-        var startedDuringMaya = false  // only such turns can be her own echo
-        var quietChunks = 0
-        var loudChunks = 0  // consecutive clear-speech chunks louder than her echo, during a candidate
-        var echoLevel: Float = 0  // mic loudness while only Maya talks (her echo), smoothed
+        var gate = TurnGate(level: level, pacing: pacing)
+        if let level { print(String(format: "learner level %.1f dB", level)) }
+        print(String(format: "pacing step %d: %.2f s after a finished sentence, up to %.2f s mid-thought",
+                     pacing.step, TurnPacing.quick[pacing.step], TurnPacing.stuck[pacing.step]))
         await transcriber.prewarm()
 
         for await frame in frames {
@@ -309,96 +568,140 @@ final class CallEngine {
                 guard let result = try? await vad.processStreamingChunk(
                     chunk, state: state, config: .default, returnSeconds: true, timeResolution: 2) else { continue }
                 state = result.state
-                let speech = result.probability > 0.5
                 let rms = sqrt(chunk.reduce(0) { $0 + $1 * $1 } / Float(chunk.count))
-
-                if !inTurn {
-                    let mayaTalking = await MainActor.run { self.mayaTalking }
-                    // Always keep the last ~0.5 s, so a turn never starts with stale audio.
-                    preRoll = Array((preRoll + chunk).suffix(8_000))
-                    if candidateSince == nil {
-                        if mayaTalking { echoLevel = echoLevel == 0 ? rms : echoLevel * 0.9 + rms * 0.1 }
-                        guard speech else { continue }
-                        turnAudio = preRoll
-                        heard.set("")
-                        await transcriber.feed(turnAudio)
-                        if !mayaTalking {
-                            inTurn = true
-                            startedDuringMaya = false
-                            silentChunks = 0
-                            await MainActor.run { self.learnerStarted() }
-                        } else {
-                            startedDuringMaya = true
-                            candidateSince = Date()
-                            quietChunks = 0
-                            loudChunks = 0
-                            await MainActor.run { self.audio?.duck(true) }
-                        }
-                        continue
-                    }
-                    // Checking a possible interruption.
-                    turnAudio += chunk
-                    await transcriber.feed(chunk)
-                    // Echo cancellation dips the learner's voice while both talk: only count clearly
-                    // quiet chunks, and give it a little longer before giving up.
-                    quietChunks = result.probability < 0.35 ? quietChunks + 1 : 0
-                    let clearGate = max(echoLevel * 2, 0.005)  // ~6 dB above her echo
-                    loudChunks = result.probability >= 0.7 && rms > clearGate ? loudChunks + 1 : 0
-                    let words = heard.get().lowercased().split(whereSeparator: { !$0.isLetter && $0 != "'" }).map(String.init)
-                    let mayaWords = await MainActor.run { self.mayaHeardWords(last: 3) }
-                    let ownEcho = Self.isEcho(words, mayaWords: mayaWords)
-                    let realWord = words.contains { !Self.stopwords.contains($0) }
-                    if (words.count >= 2 || realWord || loudChunks >= 2) && !ownEcho {
-                        print("barge-in: stop (heard \"\(words.joined(separator: " "))\", loud chunks \(loudChunks))")
-                        candidateSince = nil
-                        inTurn = true
-                        silentChunks = quietChunks
-                        await MainActor.run { self.learnerStarted() }
-                    } else if !mayaTalking && words.count == 1 && !ownEcho {
-                        // A one-word answer ("Yes") after Maya finished is a real turn.
-                        candidateSince = nil
-                        inTurn = true
-                        silentChunks = quietChunks
-                        await MainActor.run { self.learnerStarted() }
-                    } else if quietChunks >= 4 || Date().timeIntervalSince(candidateSince!) > 3 {
-                        print("barge-in: ignored (heard \"\(words.joined(separator: " "))\", echo \(ownEcho))")
-                        candidateSince = nil  // her own echo, a cough, or noise: carry on
-                        await transcriber.cancel()
-                        await transcriber.prewarm()
-                        await MainActor.run { self.audio?.duck(false) }
-                    }
-                    continue
+                let (mayaTalking, thinking) = await MainActor.run { (self.mayaTalking, self.replyTask != nil) }
+                // Always keep the last ~1.3 s, so a turn never starts with stale audio.
+                if gate.mode != .turn { preRoll = Array((preRoll + chunk).suffix(preRollSize)) }
+                if gate.mode != .idle { turnAudio += chunk }
+                let text = gate.mode == .idle ? "" : heard.get()
+                let words = Self.words(text)
+                let mayaWords = gate.mode == .candidate ? await MainActor.run { self.mayaHeardWords(last: 3) } : []
+                let input = TurnGate.Chunk(prob: result.probability, rms: rms, mayaTalking: mayaTalking, thinking: thinking,
+                                           words: words, text: text, mayaWords: mayaWords,
+                                           held: hold ? !holdFlag.get().isEmpty : nil, now: Date().timeIntervalSinceReferenceDate)
+                let action = gate.step(input) {
+                    let p = (try? smartTurn.probability(turnAudio)) ?? 1
+                    print(String(format: "pause: smart turn %.2f after \"%@\"", p, text))
+                    return p >= 0.5
                 }
 
-                turnAudio += chunk
-                await transcriber.feed(chunk)
-                silentChunks = result.probability < 0.35 ? silentChunks + 1 : 0
-                guard silentChunks > 0 else { continue }
-                if silentChunks == 1 { await MainActor.run { self.avatar.nod() } }  // a natural pause
-                let finished = silentChunks == 1 ? ((try? smartTurn.probability(turnAudio)) ?? 1) >= 0.5 : false
-                if finished || Double(silentChunks) * 0.256 >= 3.5 {
-                    inTurn = false
+                switch action {
+                case .none:
+                    continue
+                case .startTurn, .startCandidate:
+                    turnAudio = hold ? chunk : preRoll
+                    heard.set("")
+                    await transcriber.feed(turnAudio)
+                    if action == .startCandidate {
+                        // Her voice dips and her face shows she heard (brows, eyes, calmer mouth).
+                        await MainActor.run {
+                            self.audio?.duck(true)
+                            self.avatar.heard()
+                        }
+                    } else {
+                        await MainActor.run { self.learnerStarted() }
+                    }
+                case .feed:
+                    await transcriber.feed(chunk)
+                    if gate.mode == .turn && gate.silentChunks == 1 && !hold {
+                        await MainActor.run { self.avatar.nod() }  // a natural pause
+                    }
+                    // A thinking pause: after ~1 s she looks back at the learner, waiting for them.
+                    if gate.mode == .turn && gate.silentChunks == 4 && gate.patient && !hold {
+                        print("pause: waiting (\"\(text)\")")
+                        await MainActor.run { self.avatar.state("listening") }
+                    }
+                case .bargeIn:
+                    await transcriber.feed(chunk)
+                    print("barge-in: stop (heard \"\(words.joined(separator: " "))\")")
+                    await MainActor.run {
+                        self.learnerStarted()
+                        self.audio?.duck(false)
+                        self.avatar.relax()  // if she had already finished (no stop, so no nod)
+                    }
+                case .dropCandidate:
+                    print("barge-in: ignored (heard \"\(words.joined(separator: " "))\")")
+                    gate.turnUsed()
+                    await transcriber.cancel()
+                    await transcriber.prewarm()
+                    await MainActor.run {
+                        self.audio?.duck(false)
+                        self.avatar.relax()
+                    }
+                case .dropTurn(let why):
+                    let reason = switch why { case .quiet: "quieter voice"; case .noWords: "no words"; case .fillers: "only fillers" }
+                    print(String(format: "ignored a turn (%@, %.0f%% at the learner's level, heard \"%@\")",
+                                 reason, gate.share * 100, text))
+                    gate.turnUsed()
+                    preRoll = []
+                    await transcriber.cancel()
+                    await MainActor.run { self.turnIgnored(quiet: why == .quiet) }
+                    await transcriber.prewarm()
+                case .endTurn:
+                    await transcriber.feed(chunk)
                     preRoll = []
                     let turnEnd = Date()
                     var text = await transcriber.finish()
                     let asrSecs = Date().timeIntervalSince(turnEnd)
                     let mayaWords = await MainActor.run { self.mayaHeardWords(last: 8) }
-                    let said = text.lowercased().split(whereSeparator: { !$0.isLetter && $0 != "'" }).map(String.init)
+                    let said = Self.words(text)
                     // Her own voice picked up by the mic: only possible if it began while she was
                     // talking. After that, repeating her words ("Oh no, what happened?") is the learner.
-                    if startedDuringMaya, said.count >= 2,
+                    if gate.startedDuringMaya, said.count >= 2,
                        Double(said.filter(mayaWords.contains).count) / Double(said.count) >= 0.8 {
                         text = ""  // her own voice picked up by the mic, not the learner
                     }
                     await MainActor.run { self.partial = "" }
-                    if !text.isEmpty {
-                        await MainActor.run { self.respond(to: text, show: true, turnEnd: turnEnd, asrSecs: asrSecs) }
+                    // She was cut off by only "mm-hmm" or "yeah" (loud enough to stop her before the
+                    // words were clear): a backchannel, not something to answer.
+                    let cutHer = await MainActor.run { self.cutHer }
+                    // The final words were only "umm" or "haan": nothing to answer.
+                    if TurnPacing.isFillerOnly(text) || (cutHer && !hold && TurnGate.isBackchannel(said)) {
+                        print("ignored a turn (only fillers or backchannels, heard \"\(text)\")")
+                        await MainActor.run { self.turnIgnored(quiet: false) }
+                    } else if !text.isEmpty {
+                        // Only the learner's own speech counts as speaking time, not a TV behind it.
+                        let spoken = gate.learnerSeconds
+                        if !hold, let db = gate.turnDb {
+                            VoiceLevel.record(turnDb: db, words: said.count, seconds: spoken, startedDuringMaya: gate.startedDuringMaya)
+                            gate.level = VoiceLevel.current()
+                        }
+                        let floor = gate.level.map { $0 - TurnGate.marginDb }
+                        await MainActor.run {
+                            self.learnerFloor = floor
+                            self.respond(to: text, show: true, turnEnd: turnEnd, asrSecs: asrSecs, spoken: spoken)
+                        }
+                    } else {
+                        await MainActor.run { self.showPartial = false }
                     }
+                    gate.turnUsed()
                     await transcriber.prewarm()
                 }
             }
         }
         await transcriber.cancel()
+    }
+
+    nonisolated private static func words(_ text: String) -> [String] {
+        text.lowercased().split(whereSeparator: { !$0.isLetter && $0 != "'" }).map(String.init)
+    }
+
+    /// A turn was dropped (a quieter voice, talk too far away to make out, or only "umm"/"haan").
+    /// Nothing is answered; if it had cancelled her reply (it began while she was preparing it), she
+    /// answers the learner's earlier words after all instead of waiting in silence.
+    /// After two quieter voices in a call, the call suggests Voice Isolation once.
+    private func turnIgnored(quiet: Bool) {
+        partial = ""
+        showPartial = false
+        if quiet { quietDrops += 1 }
+        if quietDrops >= 2, !micTipShown, !MicMode.isolating {
+            micTipShown = true
+            micTip = true
+        }
+        if let prompt = lostReply, replyTask == nil {
+            lostReply = nil
+            respond(to: prompt, show: false)
+        }
     }
 
     private func avatarState() {
@@ -425,33 +728,48 @@ final class CallEngine {
             .map { $0.word.lowercased().filter { $0.isLetter || $0 == "'" } })
     }
 
-    /// Small words shared by almost any two sentences; they say nothing about who is talking.
-    nonisolated static let stopwords: Set<String> = [
-        "i", "i'm", "you", "it", "it's", "a", "an", "the", "is", "are", "was", "to", "of", "and", "or",
-        "in", "on", "at", "that", "this", "what", "so", "yes", "no", "do", "me", "my", "your", "we", "oh",
-    ]
-
-    /// Mostly the words she just said: her own voice in the mic, not the learner.
-    nonisolated static func isEcho(_ words: [String], mayaWords: Set<String>) -> Bool {
-        let content = words.filter { !stopwords.contains($0) }
-        let check = content.isEmpty ? words : content
-        guard !check.isEmpty else { return false }
-        return Double(check.filter(mayaWords.contains).count) / Double(check.count) >= 0.6
-    }
-
     /// The learner started talking: if Maya is talking, she stops (barge-in).
     private func learnerStarted() {
         guard let audio else { return }
         showPartial = true
+        if !hints.isOpen { hints.cancel() }
+        cutHer = false
         if audio.isSpeaking || replyTask != nil {
+            let wasSpeaking = audio.isSpeaking
+            let hasBubble = revealTask != nil
             replyTask?.cancel()
             replyTask = nil
             revealTask?.cancel()  // the transcript stops at the word she reached
             revealTask = nil
             avatar.interrupt()
             audio.stopPlayback()
-            // Cut off before her first word was heard: drop her empty line.
-            if let last = lines.last, !last.fromLearner, last.text.isEmpty { lines.removeLast() }
+            if wasSpeaking { avatar.stopped() }  // a small nod: she heard you
+            // What the learner actually heard: the words whose sound had started. The rest never
+            // happened, for the chat, the echo check, the hints and the brain.
+            let now = Date()
+            let heardCount = schedule.prefix { $0.at <= now }.count
+            let cut = heardCount < schedule.count || !replyWritten
+            schedule = Array(schedule.prefix(heardCount))
+            var heard = schedule.map(\.word).joined(separator: " ")
+            if cut, let end = heard.last, !".!?".contains(end) {
+                heard = heard.trimmingCharacters(in: CharacterSet(charactersIn: ",;:")) + "…"
+            }
+            if cut {
+                cutHer = wasSpeaking
+                print("barge-in: she was cut off, heard \"\(heard)\"")
+                if speaking != .other {
+                    // Nothing of a reply heard: the brain forgets the learner's words too, and gets
+                    // them again with what the learner says next.
+                    if speaking == .reply, heardCount == 0 { lostReply = lastPrompt }
+                    brain?.interrupted(heard: heardCount == 0 ? "" : heard)
+                }
+                if heardCount > 0 { hintsAfterCut(heard) }
+            }
+            speaking = .other
+            // Her bubble ends at the word she reached; cut off before her first word: no bubble.
+            if hasBubble, let last = lines.last, !last.fromLearner {
+                if heardCount == 0 { lines.removeLast() } else { lines[lines.count - 1].text = heard }
+            }
         }
         phase = .listening
     }
@@ -460,20 +778,26 @@ final class CallEngine {
 
     /// Maya opens the call with a fixed greeting using her name (it's also her first reply in
     /// the brain's history), so it's instant and always right.
-    private func speakGreeting(_ text: String) {
+    /// `inBrain`: the brain already has the line (a lesson's closing line, via `said`).
+    private func speakGreeting(_ text: String, inBrain: Bool = false) {
         guard let voice, let audio else { return }
+        let speed = self.speed
+        speaking = inBrain ? .closer : .other
+        replyWritten = true
         replyTask = Task { [weak self] in
-            guard let (samples, visemes) = try? await voice.synthesize(text), !Task.isCancelled, let self else {
+            guard let (samples, visemes) = try? await voice.synthesize(text, speed: speed), !Task.isCancelled, let self else {
                 if !Task.isCancelled { self?.replyTask = nil }  // else she'd seem to be talking forever
                 return
             }
             let start = audio.play(samples)
             self.scheduleWords(text, start: start, seconds: Double(samples.count) / Voice.sampleRate, visemes: visemes)
             self.phase = .speaking
+            self.prepareHints(for: text)
             while !Task.isCancelled, audio.isSpeaking { try? await Task.sleep(for: .milliseconds(100)) }
             if !Task.isCancelled {
                 self.replyTask = nil
                 self.revealTask = nil
+                self.speaking = .other
                 self.mayaStoppedAt = Date()
                 self.phase = .listening
             }
@@ -507,8 +831,13 @@ final class CallEngine {
         }
     }
 
-    private func respond(to text: String, show: Bool, turnEnd: Date? = nil, asrSecs: Double = 0) {
+    private func respond(to text: String, show: Bool, turnEnd: Date? = nil, asrSecs: Double = 0, spoken: Double = 0) {
         guard let brain, let voice, let audio else { return }
+        hints.learnerFinished(text)
+        spokenSeconds += spoken
+        let herLine = lines.last { !$0.fromLearner }?.text ?? ""
+        let note = steer(for: text)
+        let speed = self.speed
         // Kept talking while she was thinking (her reply was cancelled before a word): one bubble in
         // the chat, but the brain only gets the new words (it already has the earlier ones).
         if show, let last = lines.last, last.fromLearner {
@@ -518,21 +847,28 @@ final class CallEngine {
         }
         phase = .thinking
         schedule = []
-        let prompt = text
+        // Her reply to the learner's earlier words was cut before a word was heard, so the brain
+        // forgot them: it gets them again with these (never twice).
+        let prompt = lostReply.map { $0 + " " + text } ?? text
+        lastPrompt = prompt
+        lostReply = nil
+        speaking = .reply
+        replyWritten = false
         print("learner: \(text)")
         showPartial = false
         replyTask = Task { [weak self] in
             let askedAt = Date()
             var first = true
+            var spokenPieces: [String] = []  // her whole reply, for the hints
             do {
-                for try await piece in brain.reply(to: prompt) {
+                for try await piece in brain.reply(to: prompt, note: note) {
                     if Task.isCancelled { break }
                     guard piece.contains(where: \.isLetter) else { continue }  // nothing to say aloud
                     print("maya: \(piece)")
                     let thinkSecs = Date().timeIntervalSince(askedAt)
                     let voiceStart = Date()
                     // One piece the voice can't say shouldn't throw away the whole reply.
-                    guard let (samples, visemes) = try? await voice.synthesize(piece) else {
+                    guard let (samples, visemes) = try? await voice.synthesize(piece, speed: speed) else {
                         print("voice failed on piece: \(piece)")
                         continue
                     }
@@ -545,29 +881,77 @@ final class CallEngine {
                                      startsAt.timeIntervalSince(turnEnd), asrSecs, thinkSecs, voiceSecs))
                     }
                     first = false
+                    spokenPieces.append(piece)
                     self.scheduleWords(piece, start: startsAt, seconds: Double(samples.count) / Voice.sampleRate, visemes: visemes)
                     self.phase = .speaking
                 }
+                if !Task.isCancelled { self?.replyWritten = true }
             } catch {
                 // The brain itself failed. Say so out loud (never a silent line in the chat), but only
                 // if she hadn't started this reply.
                 print("reply failed (\(self?.usingSmarter == true ? "smarter" : "standard")): \(error)")
                 guard let self, !Task.isCancelled, first else { return }
                 let sorry = "Sorry, could you say that again?"
-                if let (samples, visemes) = try? await voice.synthesize(sorry), !Task.isCancelled {
+                if let (samples, visemes) = try? await voice.synthesize(sorry, speed: speed), !Task.isCancelled {
                     self.scheduleWords(sorry, start: audio.play(samples),
                                        seconds: Double(samples.count) / Voice.sampleRate, visemes: visemes)
                     self.phase = .speaking
+                    spokenPieces = [sorry]
                 }
+                self.replyWritten = true
             }
+            if !Task.isCancelled { self?.judge(prompt, herLine: herLine) }
+            if !Task.isCancelled, !spokenPieces.isEmpty { self?.prepareHints(for: spokenPieces.joined(separator: " ")) }
             // Wait for the audio to finish, then it's the learner's turn.
             while !Task.isCancelled, audio.isSpeaking { try? await Task.sleep(for: .milliseconds(100)) }
             if !Task.isCancelled, let self {
                 self.replyTask = nil
                 self.revealTask = nil
+                self.speaking = .other
                 self.mayaStoppedAt = Date()
                 self.phase = .listening
             }
+        }
+    }
+}
+
+extension CallEngine {
+    // MARK: - Hints
+
+    /// Her line is complete: hints for the learner's reply to it (canned at once, better ones in the
+    /// background). In a lesson the first unmet goal's hint leads.
+    fileprivate func prepareHints(for herLine: String) {
+        // The last few lines before her current one (which is still being revealed in `lines`).
+        var earlier = lines
+        if let last = earlier.last, !last.fromLearner { earlier.removeLast() }
+        let recent: [HintTurn] = earlier.suffix(3).map { (fromLearner: $0.fromLearner, text: $0.text) }
+        let goalHint = lessonDone ? nil : lesson?.goals.first { !goalsMet.contains($0.id) }?.hint
+        hints.prepare(lastTutorLine: herLine, recentTurns: recent, level: hintLevel, lessonGoalHint: goalHint)
+    }
+
+    /// She was cut off: the hints are about only what the learner heard of her line.
+    fileprivate func hintsAfterCut(_ heard: String) {
+        let goalHint = lessonDone ? nil : lesson?.goals.first { !goalsMet.contains($0.id) }?.hint
+        hints.herLineCut(to: heard, lessonGoalHint: goalHint)
+    }
+
+    /// Plays a hint in a neutral voice (not the character's, so it never sounds like her talking),
+    /// slower, while the mic is ignored. Never part of her words, the avatar or the echo check, so
+    /// the learner repeating it counts as their own turn. Only while listening.
+    func playHint(_ text: String) {
+        guard phase == .listening, !hintPlaying, let voice, let audio else { return }
+        let male = voiceId.dropFirst().hasPrefix("m_")
+        let hintVoice = male ? "af_heart" : "am_michael"
+        hintPlaying = true
+        hintTask = Task { [weak self] in
+            guard let samples = try? await voice.synthesizeSamples(text, voice: hintVoice, speed: 0.85),
+                  !Task.isCancelled, let self, self.phase == .listening else {
+                if !Task.isCancelled { self?.hintPlaying = false }
+                return
+            }
+            audio.play(samples)
+            try? await Task.sleep(for: .seconds(Double(samples.count) / Voice.sampleRate + audio.outputLatency + 0.5))
+            if !Task.isCancelled { self.hintPlaying = false }
         }
     }
 }

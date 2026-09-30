@@ -3,8 +3,36 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 30 Sep 2026
+
+- Interrupting her feels smarter (uncommitted, not yet run on the phone). After you cut her off she
+  remembers only what you actually heard, so "what were you saying?" gets the right answer.
+  "Mm-hmm", "yeah", "okay" and "I see" no longer stop her; "stop", "wait", "sorry?" or "hold on"
+  alone do (a TV saying them doesn't). The moment you start talking her voice dips further and she
+  raises her brows and looks at you; when she stops she fades out and gives a small nod. Time to
+  silence is still about 0.8-1.3 s (the docs used to say half a second).
+- She no longer jumps in while the learner pauses to think (uncommitted, not yet run on the
+  phone). How long she waits now depends on Smart Turn and on the words so far: ~1 s after a
+  finished sentence, 2-4 s after "umm", "and", "went to the" or "I think". "Umm", "haan" and other
+  fillers never stop her or get an answer. New Settings > Listening > Give Me More Time (Normal,
+  More, Most; More by default); beginners and interview/exam lessons get extra. Checks:
+  `scripts/check_turn_gate.sh`.
+- TV and people talking nearby no longer count as the learner (uncommitted, not yet run on the
+  phone). A turn needs ~0.5 s of speech (~0.8 s to cancel her reply while she thinks), must be
+  mostly as loud as the learner (12 dB margin, 75 % of its speech), and she stops talking only on
+  2 of the learner's words. New "Tune to your voice" step before the first call and in Settings;
+  Settings also gets Microphone Mode (opens Voice Isolation) and Hold to Talk. Voice processing's
+  automatic gain control is off. Checks: `scripts/check_turn_gate.sh`.
+
 ## 29 Sep 2026
 
+- In-call hints: a Hint lightbulb in every call (free talk and lessons) shows what you could say
+  next, a little at a time (a starter, then a frame, then the full sentence), with a button to hear
+  it in a neutral voice. Lesson recaps show how many hints you used.
+- Lessons: 12 short roleplay lessons (café, small talk, airport, phone booking, complaint,
+  interview, HR round, IELTS Parts 1 and 2, office English) with live goals, a time ring, a
+  closing line when done, and a recap with "say it better" lines in the character's voice.
+  Home shows Today's lesson and a speaking streak; Reset also clears lesson progress.
 - Switching characters is one smooth 0.3 s crossfade; each character appears in their own pose,
   centred on their head. Bella has a younger outfit (white raglan tee with rose sleeves).
 - Landing page: blurred previews while images load (no blank cards or empty hero phone); Bella's

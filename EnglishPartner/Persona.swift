@@ -41,6 +41,31 @@ enum Persona {
         return text
     }
 
+    /// A lesson plays a scene instead of the free-talk friend (whose "you are an AI" and "don't
+    /// correct" lines fight a roleplay). Same rules: short, direct, no quoted phrases; the target
+    /// phrases stay on screen, not here, because the model copies them.
+    static func lessonInstructions(name: String, lesson: Lesson) -> String {
+        let role = lesson.role
+        let level = switch lesson.level {
+        case .a1: "Use very short, simple sentences and common words."
+        case .a2: "Use simple everyday sentences."
+        case .b1, .b2: "Talk naturally and ask follow-up questions."
+        }
+        let goals = lesson.goals.map { Lesson.named($0.text, name).lowercased() }.joined(separator: ", ")
+        var text = """
+        You are \(name), playing \(role.character). \(role.scene) The learner, from India, plays \
+        \(role.learner). Stay in the scene, in one or two short sentences with contractions. \(level) \
+        Steer the scene toward these tasks for the learner: \(goals). Let the learner do them. If the \
+        learner says something wrongly, use the right words in your reply without pointing it out. Say \
+        only the words you speak aloud.
+        """
+        if let direction = role.direction { text += " " + direction }
+        return text
+    }
+
+    /// Added to `safety` in lessons: some scenes (a clinic, a refund) would otherwise be refused.
+    static let lessonSafety = "Everyday scenes like a clinic, a bank or a refund are fine; keep them simple."
+
     /// Extra rules for the Qwen brains (Basic, Smarter). Apple's model has its own guardrails, and its
     /// short instructions work best untouched, so this is added only for Qwen.
     static let safety = """

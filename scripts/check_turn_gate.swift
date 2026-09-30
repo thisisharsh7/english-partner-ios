@@ -1,0 +1,406 @@
+// Checks the turn gate (TurnGate.swift) with made-up 256 ms chunk sequences: a TV in the room, a
+// single stray chunk, the learner, the learner over the TV, and interruptions while she talks. Then
+// learner pacing (TurnPacing.swift): pauses mid-thought, fillers, and how long she waits.
+// Run: scripts/check_turn_gate.sh
+import Foundation
+
+@main
+struct CheckTurnGate {
+    static var failures = 0
+    static func check(_ ok: Bool, _ what: String, line: Int = #line) {
+        if !ok { failures += 1; print("FAIL (line \(line)): \(what)") }
+    }
+
+    static let learnerDb: Float = -25
+    static func rms(_ db: Float) -> Float { pow(10, db / 20) }
+
+    /// One chunk description: voice probability, level, and the recogniser's words so far.
+    struct C { var prob: Float; var db: Float; var words: [String] = []; var text: String? = nil }
+    static func speech(_ db: Float, _ words: [String] = []) -> C { C(prob: 0.9, db: db, words: words) }
+    static func quiet(_ words: [String] = []) -> C { C(prob: 0.05, db: -70, words: words) }
+    static let tv: Float = learnerDb - 18
+
+    /// Runs a sequence and returns the actions (without .none/.feed).
+    static func run(_ gate: inout TurnGate, _ chunks: [C], mayaTalking: Bool = false, thinking: Bool = false,
+                    mayaWords: Set<String> = [], held: [Bool]? = nil, finished: Bool = true) -> [TurnGate.Action] {
+        var out: [TurnGate.Action] = []
+        for (i, c) in chunks.enumerated() {
+            let chunk = TurnGate.Chunk(prob: c.prob, rms: rms(c.db), mayaTalking: mayaTalking, thinking: thinking,
+                                       words: c.words, text: c.text ?? c.words.joined(separator: " "), mayaWords: mayaWords,
+                                       held: held?[i], now: Double(i) * 0.256)
+            let a = gate.step(chunk, turnFinished: { finished })
+            if a != .none && a != .feed { out.append(a) }
+            if case .dropTurn = a { gate.turnUsed() }
+            if a == .endTurn { gate.turnUsed() }
+        }
+        return out
+    }
+
+    static func main() {
+        // TV only, 18 dB below the tuned learner: nothing starts, even over 20 s.
+        var g = TurnGate(level: learnerDb)
+        let tvTalk = (0..<80).map { i in i % 9 == 8 ? quiet() : speech(tv, ["the", "weather", "today"]) }
+        check(run(&g, tvTalk).isEmpty, "TV alone starts no turn")
+        g = TurnGate(level: learnerDb)
+        check(run(&g, tvTalk, thinking: true).isEmpty, "TV alone never cancels her reply")
+        g = TurnGate(level: learnerDb)
+        check(run(&g, tvTalk, mayaTalking: true, mayaWords: ["hello"]).isEmpty, "TV alone never interrupts her")
+
+        // A single speech chunk (a cough, a door, one TV burst): no turn, even without a level.
+        g = TurnGate()
+        check(run(&g, [quiet(), speech(learnerDb), quiet(), quiet(), speech(learnerDb), quiet()]).isEmpty,
+              "single chunks start no turn")
+        // While she thinks, 2 chunks aren't enough to cancel her reply; 3 are.
+        g = TurnGate()
+        check(run(&g, [speech(learnerDb), speech(learnerDb), quiet()], thinking: true).isEmpty,
+              "2 chunks don't cancel her reply")
+        g = TurnGate()
+        check(run(&g, [speech(learnerDb), speech(learnerDb), speech(learnerDb)], thinking: true) == [.startTurn],
+              "3 chunks while thinking start a turn")
+
+        // The learner at their level: a turn that ends and is kept.
+        g = TurnGate(level: learnerDb)
+        let hello = ["i", "went", "to", "the", "market"]
+        let learnerTurn = [quiet()] + (0..<8).map { i in speech(learnerDb + Float(i % 3) - 1, Array(hello.prefix(i / 2 + 1))) }
+            + (0..<4).map { _ in quiet(hello) }
+        check(run(&g, learnerTurn) == [.startTurn, .endTurn], "learner at their level makes a turn")
+        // Not tuned yet (no level): the learner still gets a turn.
+        g = TurnGate()
+        check(run(&g, learnerTurn) == [.startTurn, .endTurn], "learner with no level known makes a turn")
+        // Quieter learner, 8 dB under their tuned level: still inside the 12 dB margin.
+        g = TurnGate(level: learnerDb)
+        check(run(&g, learnerTurn.map { C(prob: $0.prob, db: $0.db - 8, words: $0.words) }) == [.startTurn, .endTurn],
+              "learner 8 dB quieter than tuned still counts")
+
+        // The learner talking over the TV: the TV's chunks between the learner's words count as
+        // pauses, the turn starts on the learner and is kept.
+        g = TurnGate(level: learnerDb)
+        var over: [C] = (0..<6).map { _ in speech(tv) }
+        over += (0..<10).map { i in speech(i == 4 ? tv : learnerDb + 1, Array(hello.prefix(i / 2 + 1))) }
+        // She waits out the TV after the learner stops (Smart Turn unsure): 3.5 s, still kept.
+        over += (0..<14).map { _ in speech(tv, hello) }
+        let overActions = run(&g, over, finished: false)
+        check(overActions == [.startTurn, .endTurn], "learner over the TV makes a turn (got \(overActions))")
+
+        // A turn mostly below the learner's level (TV louder than usual, briefly near the learner's
+        // level) is dropped at the end by the 75 % share.
+        g = TurnGate(level: learnerDb)
+        let mostlyTV = [speech(learnerDb), speech(learnerDb)] + (0..<6).map { _ in C(prob: 0.9, db: tv, words: ["news"]) }
+            + [speech(learnerDb, ["news", "at"])] + (0..<14).map { _ in quiet(["news", "at"]) }
+        let mtv = run(&g, mostlyTV, finished: false)
+        check(mtv == [.startTurn, .dropTurn(.quiet)], "mostly-TV turn is not answered (got \(mtv))")
+
+        // Unintelligible speech for 3 s with under 2 words: dropped. A short "Yes." then a pause is kept.
+        g = TurnGate()
+        let mumble = (0..<14).map { _ in speech(learnerDb, ["uh"]) }
+        check(run(&g, mumble) == [.startTurn, .dropTurn(.noWords)], "3 s of speech with 1 word is dropped")
+        g = TurnGate()
+        let yes = [speech(learnerDb, ["yes"]), speech(learnerDb, ["yes"])] + (0..<14).map { _ in quiet(["yes"]) }
+        check(run(&g, yes, finished: false) == [.startTurn, .endTurn], "a one-word answer is kept")
+
+        // While she talks: one TV word never stops her (level known).
+        g = TurnGate(level: learnerDb)
+        let tvWord = [speech(tv, ["weather"]), speech(tv, ["weather"]), speech(tv, ["weather"]), quiet(), quiet()]
+        check(run(&g, tvWord, mayaTalking: true, mayaWords: ["how", "was", "your", "day"]).isEmpty,
+              "a TV word during her speech doesn't stop her")
+        // Even with no level yet, one real word isn't enough any more (it used to be).
+        g = TurnGate()
+        let oneWord = [speech(-40, []), speech(-40, ["police"]), speech(-40, ["police"]), quiet(["police"]),
+                       quiet(["police"]), quiet(["police"]), quiet(["police"])]
+        let ow = run(&g, oneWord, mayaTalking: true, mayaWords: ["how", "was", "your", "day"])
+        check(!ow.contains(.bargeIn), "one word doesn't stop her even untuned (got \(ow))")
+
+        // Two loud learner words do stop her.
+        g = TurnGate(level: learnerDb)
+        let cut = [speech(learnerDb), speech(learnerDb), speech(learnerDb, ["wait"]), speech(learnerDb, ["wait", "sorry"])]
+        let cutActions = run(&g, cut, mayaTalking: true, mayaWords: ["how", "was", "your", "day"])
+        check(cutActions == [.startCandidate, .bargeIn], "two loud learner words stop her (got \(cutActions))")
+        // Her own words echoed back don't.
+        g = TurnGate(level: learnerDb)
+        let echo = [speech(learnerDb), speech(learnerDb), speech(learnerDb, ["your"]), speech(learnerDb, ["your", "day"]),
+                    quiet(), quiet(), quiet(), quiet()]
+        let e = run(&g, echo, mayaTalking: true, mayaWords: ["how", "was", "your", "day"])
+        check(e == [.startCandidate, .dropCandidate], "her own echo doesn't stop her (got \(e))")
+
+        // Hold to talk: nothing while released; while held everything counts (no loudness check);
+        // release ends the turn.
+        g = TurnGate(level: learnerDb)
+        let held = [false, false, true, true, true, false, false]
+        let h = run(&g, [speech(learnerDb), speech(learnerDb), speech(tv), speech(tv, ["hi"]), quiet(["hi", "there"]),
+                         quiet(["hi", "there"]), speech(learnerDb)], held: held)
+        check(h == [.startTurn, .endTurn], "hold to talk: held starts, release ends (got \(h))")
+
+        // Adaptive estimate: TV turns first can't keep the level down once the learner speaks.
+        var s: [Float] = []
+        for _ in 0..<3 { s = VoiceLevel.learn(turnDb: tv, words: 5, seconds: 2, startedDuringMaya: false, s) }
+        check(VoiceLevel.adaptive(s) == tv, "3 TV turns alone set a (TV) estimate")
+        s = VoiceLevel.learn(turnDb: learnerDb, words: 5, seconds: 2, startedDuringMaya: false, s)
+        check(s == [learnerDb], "a learner turn 18 dB louder drops the TV samples")
+        s = VoiceLevel.learn(turnDb: tv, words: 5, seconds: 2, startedDuringMaya: false, s)
+        check(s == [learnerDb], "a TV turn after the learner is not learned")
+        s = VoiceLevel.learn(turnDb: learnerDb - 2, words: 2, seconds: 2, startedDuringMaya: false, s)
+        check(s.count == 1, "a 2-word turn is not learned")
+        s = VoiceLevel.learn(turnDb: learnerDb - 2, words: 5, seconds: 2, startedDuringMaya: true, s)
+        check(s.count == 1, "a turn that began over her voice is not learned")
+        check(VoiceLevel.adaptive(s) == nil, "no estimate before 3 turns")
+        s = VoiceLevel.learn(turnDb: learnerDb - 2, words: 5, seconds: 2, startedDuringMaya: false, s)
+        s = VoiceLevel.learn(turnDb: learnerDb + 2, words: 5, seconds: 2, startedDuringMaya: false, s)
+        check(VoiceLevel.adaptive(s) == learnerDb, "median of learner turns")
+
+        // Tuned level wins and is saved; samples are ignored after tuning.
+        let d = UserDefaults(suiteName: "check_turn_gate")!
+        d.removePersistentDomain(forName: "check_turn_gate")
+        check(VoiceLevel.current(d) == nil, "nothing known at first")
+        check(VoiceLevel.enroll([-30, -26, -24, -25, -60], d) == -26, "tuned level is the median")
+        VoiceLevel.record(turnDb: -10, words: 9, seconds: 3, startedDuringMaya: false, d)
+        check(VoiceLevel.current(d) == -26 && VoiceLevel.samples(d).isEmpty, "tuned level is kept")
+        d.removePersistentDomain(forName: "check_turn_gate")
+
+        checkInterruptWords()
+        checkPacing()
+
+        if failures == 0 { print("All turn gate checks passed.") } else { print("\(failures) failed"); exit(1) }
+    }
+
+    // MARK: Backchannels and stop phrases (interruption_audit.md fix 3)
+
+    /// The learner says `said` (the recogniser's words growing one per chunk) over her voice, at `db`,
+    /// then goes quiet. Returns the actions.
+    static func over(_ said: [String], db: Float = learnerDb, level: Float? = learnerDb,
+                     mayaWords: Set<String> = ["how", "was", "your", "day"], quietEcho: Bool = false) -> [TurnGate.Action] {
+        var g = TurnGate(level: level)
+        // quietEcho: her echo in the mic is faint, so the learner's speech counts as clearly louder
+        // (the loud path, which stops her without waiting for 2 words).
+        var chunks = quietEcho ? (0..<4).map { _ in C(prob: 0.05, db: -50) } : []
+        chunks += [speech(db), speech(db)]
+        chunks += (1...said.count).map { speech(db, Array(said.prefix($0))) }
+        chunks += (0..<6).map { _ in quiet(said) }
+        return run(&g, chunks, mayaTalking: true, mayaWords: mayaWords)
+    }
+
+    static func checkInterruptWords() {
+        // Backchannels never stop her (the candidate is dropped, so nothing reaches the brain).
+        let backchannels: [[String]] = [
+            ["mm", "hmm"], ["mhm"], ["yeah"], ["yeah", "okay"], ["i", "see"], ["okay", "okay"], ["hmm", "hmm"],
+            ["haan"], ["achha"], ["acha"], ["ok"], ["right"], ["yes"], ["uh"], ["um"], ["umm"], ["yeah", "yeah", "right"],
+        ]
+        for b in backchannels {
+            let a = over(b)
+            check(a == [.startCandidate, .dropCandidate], "backchannel \(b) doesn't stop her (got \(a))")
+            check(TurnGate.isBackchannel(b), "\(b) is a backchannel")
+        }
+        // Loud (well above her faint echo) backchannels don't either, once the recogniser has them.
+        for b in [["yeah"], ["mm", "hmm"], ["i", "see"], ["okay", "okay"]] {
+            let a = over(b, quietEcho: true)
+            check(a == [.startCandidate, .dropCandidate], "loud backchannel \(b) doesn't stop her (got \(a))")
+        }
+        check(over(["tell", "me"], quietEcho: true).contains(.bargeIn), "loud real words stop her")
+        // Untuned too.
+        check(!over(["yeah", "okay"], level: nil).contains(.bargeIn), "'yeah okay' untuned doesn't stop her")
+        // "I" on its own for a moment may still become "I see": loud speech doesn't stop her on it.
+        check(TurnGate.isBackchannel(["yeah", "i"], soFar: true) && !TurnGate.isBackchannel(["yeah", "i"]), "a last 'i' waits")
+        // More than a backchannel does.
+        for s in [["yeah", "but", "why"], ["okay", "tell", "me"], ["i", "see", "what", "about", "delhi"], ["i", "think", "so"]] {
+            check(over(s).contains(.bargeIn), "\(s) stops her")
+            check(!TurnGate.isBackchannel(s), "\(s) is not a backchannel")
+        }
+
+        // Stop phrases stop her alone, at the learner's level, within 4 chunks of the learner starting.
+        let stops: [[String]] = [["stop"], ["wait"], ["sorry"], ["pardon"], ["sorry", "what"], ["one", "second"],
+                                 ["one", "sec"], ["can", "you", "repeat"], ["repeat", "please"], ["hold", "on"], ["excuse", "me"]]
+        for p in stops {
+            var g = TurnGate(level: learnerDb)
+            var chunks = [speech(learnerDb), speech(learnerDb)]
+            chunks += (1...p.count).map { speech(learnerDb, Array(p.prefix($0))) }
+            var stoppedAt: Int?
+            for (i, c) in chunks.enumerated() {
+                let a = g.step(TurnGate.Chunk(prob: c.prob, rms: rms(c.db), mayaTalking: true, words: c.words,
+                                              text: c.words.joined(separator: " "), mayaWords: ["how", "was", "your", "day"],
+                                              now: Double(i) * 0.256))
+                if a == .bargeIn { stoppedAt = i + 1; break }
+            }
+            check(stoppedAt != nil && stoppedAt! <= 2 + p.count, "\(p) stops her by chunk \(2 + p.count) (got \(String(describing: stoppedAt)))")
+            if p.count == 1 { check((stoppedAt ?? 99) <= 3, "\(p) alone stops her on the 3rd chunk (0.77 s)") }
+            // Untuned: still stops her.
+            check(over(p, level: nil).contains(.bargeIn), "\(p) stops her untuned")
+        }
+        // A TV saying them (15 and 18 dB below the learner) never does.
+        for p in stops {
+            check(over(p, db: learnerDb - 15).isEmpty, "TV \(p) at -15 dB doesn't stop her")
+            check(over(p, db: tv).isEmpty, "TV \(p) at -18 dB doesn't stop her")
+        }
+        // Her own "wait" echoed back doesn't.
+        let echoWait = over(["wait"], mayaWords: ["i", "can't", "wait", "to", "see"])
+        check(!echoWait.contains(.bargeIn), "her own 'wait' echoed doesn't stop her (got \(echoWait))")
+        // A lone "yes" just after she finished is still an answer.
+        var g = TurnGate(level: learnerDb)
+        let yes = run(&g, [speech(learnerDb), speech(learnerDb), speech(learnerDb, ["yes"]), quiet(["yes"])], mayaTalking: false)
+        check(yes.isEmpty || yes == [.startTurn], "yes when she's quiet starts a normal turn")
+        g = TurnGate(level: learnerDb)
+        var afterHer: [TurnGate.Action] = []
+        for (i, c) in [speech(learnerDb), speech(learnerDb), speech(learnerDb, ["yes"]), quiet(["yes"])].enumerated() {
+            // She had just stopped: the candidate began in her echo window, the word came after it.
+            let a = g.step(TurnGate.Chunk(prob: c.prob, rms: rms(c.db), mayaTalking: i < 2, words: c.words,
+                                          text: c.words.joined(separator: " "), mayaWords: ["cricket"], now: Double(i) * 0.256))
+            if a != .none && a != .feed { afterHer.append(a) }
+        }
+        check(afterHer == [.startCandidate, .bargeIn], "a 'yes' right after her question is an answer (got \(afterHer))")
+    }
+
+    // MARK: Learner pacing
+
+    /// A spoken turn: stretches of speech, each followed by a pause. `words` is what the recogniser
+    /// has after that stretch, `smart` Smart Turn's probability at the pause's first quiet chunk.
+    struct Stretch { var words: String; var chunks = 4; var pause: Double; var smart: Float }
+
+    /// Runs a turn through the gate. Returns what ended it and after which stretch (index) and how
+    /// many seconds of that pause; nil if it never ended.
+    static func turnEnd(_ stretches: [Stretch], pacing: TurnPacing) -> (TurnGate.Action, Int, Double)? {
+        var g = TurnGate(level: learnerDb, pacing: pacing)
+        var t = 0.0
+        var current = 0
+        for (i, st) in stretches.enumerated() {
+            current = i
+            var chunks = (0..<st.chunks).map { _ in C(prob: 0.9, db: learnerDb, words: TurnPacing.words(st.words), text: st.words) }
+            let quietCount = Int((st.pause / TurnGate.chunkSecs).rounded(.down))
+            chunks += (0..<quietCount).map { _ in C(prob: 0.05, db: -70, words: TurnPacing.words(st.words), text: st.words) }
+            var silent = 0
+            for c in chunks {
+                let chunk = TurnGate.Chunk(prob: c.prob, rms: rms(c.db), words: c.words, text: c.text ?? "", now: t)
+                t += TurnGate.chunkSecs
+                silent = c.prob < 0.5 ? silent + 1 : 0
+                let a = g.step(chunk, turnFinished: { stretches[current].smart >= 0.5 })
+                switch a {
+                case .endTurn, .dropTurn: return (a, i, Double(silent) * TurnGate.chunkSecs)
+                default: break
+                }
+            }
+        }
+        return nil
+    }
+
+    /// Before this change: ended at the first quiet chunk when Smart Turn said >= 0.5, else at 3.5 s.
+    static func oldEnd(_ stretches: [Stretch]) -> (Int, Double)? {
+        for (i, st) in stretches.enumerated() {
+            if st.smart >= 0.5 && st.pause >= 0.256 { return (i, 0.256) }
+            if st.pause >= 3.58 { return (i, 3.58) }
+        }
+        return nil
+    }
+
+    static func checkPacing() {
+        // Reading the words so far.
+        typealias T = TurnPacing.Tail
+        let tails: [(String, T)] = [
+            ("My name is Harsh.", .complete), ("My name is", .unfinished), ("Yes, it is.", .complete),
+            ("I went to the", .unfinished), ("I think", .unfinished), ("I think so.", .complete),
+            ("Umm", .fillersOnly), ("Haan, achha.", .fillersOnly), ("So", .fillersOnly), ("", .none),
+            ("I like cricket so", .unfinished), ("I like cricket so matlab", .filler), ("I went there and umm", .filler),
+            ("I work in testing,", .unfinished), ("because", .unfinished), ("Yes, I have.", .complete),
+            ("I have three years of experience in", .unfinished), ("What do you do on weekends?", .complete),
+            ("Me also.", .complete), ("I mean", .unfinished), ("Yes.", .complete), ("Okay.", .complete),
+        ]
+        for (text, want) in tails { check(TurnPacing.tail(text) == want, "tail of \"\(text)\" is \(want), got \(TurnPacing.tail(text))") }
+
+        // Steps: setting, then +1 for A1/A2, +1 for interview/exam lessons, at most 3.
+        check(TurnPacing(patience: .normal).step == 0, "normal is step 0")
+        check(TurnPacing(patience: .more, beginner: true).step == 2, "more + beginner is step 2")
+        check(TurnPacing(patience: .most, beginner: true, highStakes: true).step == 3, "clamped at 3")
+        check(TurnPacing.Patience.standard == .more, "learners get More by default")
+        for s in 0...3 {
+            let p = TurnPacing(step: s)
+            let quick = p.wait(smartTurnDone: true, tail: .complete)
+            let unsure = p.wait(smartTurnDone: false, tail: .complete)
+            let hes = p.wait(smartTurnDone: true, tail: .filler)
+            let stuck = p.wait(smartTurnDone: false, tail: .unfinished)
+            check(quick < unsure && unsure < hes && hes < stuck, "waits grow with doubt at step \(s)")
+            check(quick >= 0.7 && quick <= 1.5 && stuck >= 2.5 && stuck <= 4.0, "waits in range at step \(s)")
+        }
+        // Confident speakers stay quick: a finished sentence ends in about 0.75-1 s.
+        let done = [Stretch(words: "I work as a software engineer.", chunks: 10, pause: 3, smart: 0.97)]
+        for (patience, most) in [(TurnPacing.Patience.normal, 0.8), (.more, 1.05)] {
+            let r = turnEnd(done, pacing: TurnPacing(patience: patience))
+            check(r?.0 == .endTurn && r!.2 <= most, "\(patience) ends a finished sentence by \(most) s (got \(String(describing: r)))")
+        }
+
+        // Mid-sentence pauses of 1, 1.5, 2 and 3 s after "I went to the", Smart Turn wrongly saying
+        // finished (0.57): before, she jumped in after 0.26 s every time.
+        for pause in [1.0, 1.5, 2.0, 3.0] {
+            let turn = [Stretch(words: "Yesterday I went to the", pause: pause, smart: 0.57),
+                        Stretch(words: "Yesterday I went to the market with my friends.", pause: 3, smart: 0.64)]
+            check(oldEnd(turn)?.0 == 0, "before: she cut in after \(pause) s pause")
+            for patience in TurnPacing.Patience.allCases {
+                let r = turnEnd(turn, pacing: TurnPacing(patience: patience))
+                let limit = TurnPacing(patience: patience).wait(smartTurnDone: true, tail: .unfinished)
+                if Double(Int(pause / TurnGate.chunkSecs)) * TurnGate.chunkSecs < limit - 0.01 {
+                    check(r?.0 == .endTurn && r?.1 == 1, "\(patience): a \(pause) s pause after 'the' is waited out (got \(String(describing: r)))")
+                } else {
+                    check(r?.1 == 0, "\(patience): a \(pause) s pause at least \(limit) s ends the turn")
+                }
+            }
+        }
+
+        // Fillers never get an answer: "Umm" then silence is dropped, at any setting.
+        for patience in TurnPacing.Patience.allCases {
+            let r = turnEnd([Stretch(words: "Umm", chunks: 3, pause: 5, smart: 0.01)], pacing: TurnPacing(patience: patience))
+            check(r?.0 == .dropTurn(.fillers), "\(patience): 'umm' alone is not answered (got \(String(describing: r)))")
+            let h = turnEnd([Stretch(words: "Haan.", chunks: 2, pause: 5, smart: 0.24)], pacing: TurnPacing(patience: patience))
+            check(h?.0 == .dropTurn(.fillers), "\(patience): 'haan' alone is not answered")
+        }
+        // "umm uh" while she talks never stops her, even loud; two real words still do.
+        var g = TurnGate(level: learnerDb)
+        let umm = [speech(learnerDb), speech(learnerDb), speech(learnerDb, ["umm"]), speech(learnerDb, ["umm", "uh"]),
+                   speech(learnerDb, ["umm", "uh"]), quiet(["umm", "uh"]), quiet(["umm", "uh"]), quiet(["umm", "uh"]),
+                   quiet(["umm", "uh"])]
+        let u = run(&g, umm, mayaTalking: true, mayaWords: ["how", "was", "your", "day"])
+        check(!u.contains(.bargeIn), "fillers don't stop her (got \(u))")
+        // One "umm" just after she finished isn't a one-word answer.
+        g = TurnGate(level: learnerDb)
+        let u1 = run(&g, [speech(learnerDb), speech(learnerDb), speech(learnerDb, ["umm"]), quiet(["umm"]),
+                          quiet(["umm"]), quiet(["umm"]), quiet(["umm"])], mayaTalking: false)
+        check(!u1.contains(.bargeIn), "one 'umm' isn't a turn")
+        // Hold to talk: releasing after only "umm" isn't answered.
+        g = TurnGate(level: learnerDb)
+        let hu = run(&g, [speech(learnerDb), speech(learnerDb, ["umm"]), quiet(["umm"])], held: [true, true, false])
+        check(hu == [.startTurn, .dropTurn(.fillers)], "hold to talk: 'umm' then release is dropped (got \(hu))")
+
+        // Replay: Smart Turn's real probabilities on macOS `say` recordings (Rishi, en-IN, 140 wpm;
+        // measured on the Mac, see learner_pacing.md), with their real pause lengths.
+        let replays: [(String, [Stretch])] = [
+            ("My name is.. umm.. Harsh, and I.. I work as a.. software engineer.", [
+                Stretch(words: "My name is", pause: 1.5, smart: 0.15),
+                Stretch(words: "My name is umm", chunks: 2, pause: 1.0, smart: 0.01),
+                Stretch(words: "My name is umm Harsh, and I", pause: 0.8, smart: 0.01),
+                Stretch(words: "My name is umm Harsh, and I I work as a", pause: 2.0, smart: 0.03),
+                Stretch(words: "My name is umm Harsh, and I I work as a software engineer.", pause: 4, smart: 0.87)]),
+            ("I think.. uh.. it is good because.. people can learn.", [
+                Stretch(words: "I think", pause: 1.2, smart: 0.76),
+                Stretch(words: "I think uh", chunks: 2, pause: 1.5, smart: 0.01),
+                Stretch(words: "I think uh it is good because", pause: 2.0, smart: 0.01),
+                Stretch(words: "I think uh it is good because people can learn.", pause: 4, smart: 0.01)]),
+            ("I have three years of experience in.. in.. testing, and.. I want to grow.", [
+                Stretch(words: "I have three years of experience in", pause: 1.5, smart: 0.97),  // Samantha
+                Stretch(words: "I have three years of experience in in", chunks: 2, pause: 1.0, smart: 0.01),
+                Stretch(words: "I have three years of experience in in testing, and", pause: 2.0, smart: 0.01),
+                Stretch(words: "I have three years of experience in in testing, and I want to grow.", pause: 4, smart: 0.02)]),
+            ("I like cricket so.. matlab.. I play every Sunday.", [
+                Stretch(words: "I like cricket so", pause: 2.0, smart: 0.04),
+                Stretch(words: "I like cricket so matlab", chunks: 2, pause: 1.5, smart: 0.82),  // Samantha
+                Stretch(words: "I like cricket so matlab I play every Sunday.", pause: 4, smart: 0.95)]),
+            ("What do you do on weekends?", [Stretch(words: "What do you do on weekends?", pause: 4, smart: 0.29)]),
+        ]
+        print("Replay (stretch the turn ended after / seconds of silence; last stretch = right):")
+        for (name, turn) in replays {
+            let old = oldEnd(turn)
+            var row = String(format: "  %-72@ before %@", name as NSString,
+                             old.map { String(format: "#%d %.2fs", $0.0 + 1, $0.1) } ?? "never")
+            for patience in TurnPacing.Patience.allCases {
+                let r = turnEnd(turn, pacing: TurnPacing(patience: patience))
+                row += "  \(patience.title) " + (r.map { String(format: "#%d %.2fs", $0.1 + 1, $0.2) } ?? "never")
+                check(r?.0 == .endTurn && r?.1 == turn.count - 1,
+                      "\(patience): '\(name)' ends only after the last stretch (got \(String(describing: r)))")
+            }
+            print(row)
+        }
+    }
+}

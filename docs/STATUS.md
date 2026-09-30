@@ -4,7 +4,20 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 29 Sep 2026
+Last updated: 30 Sep 2026
+
+## Uncommitted, awaiting owner review (30 Sep)
+
+Lessons (12 lessons, lesson calls, recap), in-call hints (free talk + lessons) and the
+background-voice fix (TurnGate, Tune to Your Voice, Mic Mode, Hold to Talk, AGC off) are built,
+checks pass, installed on the phone, NOT committed. Owner said: commit and push only after review.
+Pending decisions:
+- Lessons entry: owner dislikes the home "Today's lesson" card. Recommended (lessons_entry_ux.md):
+  remove the card and streak pill from home; a book button in the top bar's left slot opens Lessons.
+- Interruption fixes 2 ("oh, sorry, go ahead") and 5 (resume after a false stop) skipped by the
+  owner for now; 1, 3 and 4 are built (In progress below).
+- Pitch (high_stakes_demand.md): lead with job interviews and HR rounds; IELTS demand in India is
+  falling fast.
 
 ## Current state
 
@@ -22,7 +35,43 @@ Last updated: 29 Sep 2026
 
 ## In progress
 
-- Nothing running. Waiting on the owner's pick of the next feature (see Next).
+- **Interruptions** (30 Sep, uncommitted, awaiting a device test; interruption_audit.md fixes 1, 3,
+  4): both brains keep only what the learner heard of a cut line, plus "…" (`interrupted(heard:)`:
+  LlamaBrain rolls the KV cache back with `llama_memory_seq_rm`, Brain rebuilds its session from the
+  transcript); a reply cut before a word was heard is forgotten with its prompt, which is sent again
+  merged with the learner's next words. Chat bubble, echo schedule and hints use the heard text.
+  TurnGate: backchannels never stop her; one stop phrase does, at the learner's level. Duck 0.15 with
+  a 40 ms ramp, 40 ms fade on stop; avatar brows/eye contact/calmer mouth on the duck, a nod on the
+  stop, relax on a false alarm. Checks: `scripts/check_turn_gate.sh`, tests/hints_check, and a Mac
+  LlamaBrain harness (scratchpad llama_harness, Qwen3-1.7B: cache ends at line start + heard
+  tokens; "repeat what you said" gave only the heard words). Apple transcript rebuild not yet seen
+  on the phone. Device test script: in the report / interruption_audit.md section 6. Not yet ported
+  to the Mac app (which already truncates, but has no backchannel list, stop phrases or reaction).
+- **Learner pacing** (30 Sep, uncommitted, installed, awaiting a device test): TurnPacing.swift
+  (pure) sets the pause she waits from Smart Turn plus the transcript's ending (filler / unfinished
+  / complete) and a step from Settings > Listening > Give Me More Time (default More), A1/A2 and
+  interview/exam lessons. Before: she answered 0.26 s into any pause Smart Turn scored >= 0.5 (it
+  scored 0.76-0.97 after "I think", "experience in", "matlab"). Filler-only turns are dropped and
+  fillers never barge in. Research: learner_pacing.md. Device test script: end of
+  learner_pacing.md (pauses and fillers at each setting, free talk and an interview lesson; watch
+  the "pause: smart turn" logs). Not yet ported to the Mac app.
+- **TV / background voices** (30 Sep, uncommitted, awaiting a device test): TurnGate.swift (pure
+  gating rules, `scripts/check_turn_gate.sh`), VoiceLevel (tuned or adaptive learner level in
+  UserDefaults), VoiceTune.swift (tune screen, MicMode picker), CallEngine.listen() runs on the
+  gate, AGC off in AudioIO, Settings > Listening (tune, mic mode, hold to talk). Research:
+  tv_background_voices.md. To verify on the phone: TV 2-3 m away, AGC-off recognition, the
+  "learner level" / "ignored a turn" logs. Not yet ported to the Mac app.
+- **Lessons** (29 Sep, uncommitted, awaiting the owner's review and a device run): 12 lessons in
+  `Lessons/lessons.json` (Lesson.swift), progress and streak in `progress.json` (Progress.swift),
+  lesson prompts in Persona/Brain/LlamaBrain, lesson mode in CallEngine (speaking seconds from
+  voice detection, keyword goals plus an Apple-model check, steer line, closing line, partial
+  saves), screens in LessonsView/LessonHUD/RecapView. Complete = time (or every goal) + own
+  speaking floor + most goals. Logic checks: `scripts/check_lessons.sh`. Not yet run on the phone.
+- **In-call hints** (29 Sep, uncommitted, not yet run on the phone): Hints.swift/HintsView.swift
+  wired into CallEngine for free talk and lessons (canned at once; Apple-model hints on Standard,
+  canned only on the Qwen brains). Lightbulb in the control bar (5 slots, spacing 14), panel above
+  the controls in video, dashed ghost bubble in chat, "hear it" in a neutral voice with the mic
+  ignored, recap shows hints used. Checks: `tests/hints_check` (command in its header).
 
 ## Next
 

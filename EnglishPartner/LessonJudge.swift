@@ -1,0 +1,135 @@
+import Foundation
+import FoundationModels
+
+/// What the recap screen shows after a lesson call.
+struct LessonRecap: Identifiable {
+    let id = UUID()
+    let lesson: Lesson
+    let voiceId: String
+    let name: String
+    let completed: Bool
+    let seconds: Double
+    let spoken: Double
+    let goalsMet: Set<String>
+    let words: Int
+    /// nil while being written; empty when there was nothing useful (the section is then replaced
+    /// by the lesson's phrases, never filled with made-up pairs).
+    var better: [SayBetter]?
+    /// Turns where the learner opened the hints, and what they said word for word from one.
+    var hintsUsed = 0
+    var hintsVerbatim: [String] = []
+}
+
+@Generable
+struct GoalCheck {
+    @Guide(description: "The ids of the tasks the learner's line clearly does. Empty if none.")
+    var done: [String]
+}
+
+/// Model checks that run in their own short sessions, so they never use the call's context:
+/// a goal check for goals the keywords missed, and the recap's "say it better" lines.
+enum LessonJudge {
+    static func check(_ goals: [Lesson.Goal], name: String, herLine: String, learnerLine: String) async -> Set<String> {
+        let session = LanguageModelSession(instructions: """
+            You check a speaking practice call. Give the ids of the tasks that the learner's line \
+            clearly does. If it doesn't clearly do a task, leave it out.
+            """)
+        let tasks = goals.map { "\($0.id): \(Lesson.named($0.text, name))" }.joined(separator: "\n")
+        let prompt = "Tasks:\n\(tasks)\n\nThe other person said: \(herLine)\nThe learner said: \(learnerLine)"
+        do {
+            let answer = try await session.respond(to: prompt, generating: GoalCheck.self,
+                                                   options: GenerationOptions(temperature: 0))
+            return Set(answer.content.done).intersection(goals.map(\.id))
+        } catch {
+            print("goal check failed: \(error)")
+            return []
+        }
+    }
+
+    /// Up to 3 "said -> better" pairs over the learner's lines (Apple's model when it's there, else
+    /// the call's Qwen brain). [] when it fails or finds nothing worth fixing. `lesson` gives the scene.
+    static func sayItBetter(_ said: [String], lesson: Lesson? = nil, llama: LlamaBrain?) async -> [SayBetter] {
+        // Skip 1-2 word turns, drop repeats, keep the last 12.
+        var seen = Set<String>()
+        let lines = said.filter { $0.split(separator: " ").count >= 3 && seen.insert($0.lowercased()).inserted }.suffix(12)
+        guard !lines.isEmpty else { return [] }
+        return SayBetter.useful(await review(Array(lines), lesson: lesson, llama: llama))
+    }
+
+    /// The model's fixes, one per line it found a mistake in, before the code filters
+    /// (tests/corrections scores this). `said` is always the learner's own line.
+    /// Both brains get the same numbered list and one worked example and write every line back,
+    /// fixed or copied, so a line that is fine is copied on purpose; code then keeps real changes only.
+    static func review(_ lines: [String], lesson: Lesson?, llama: LlamaBrain?) async -> [SayBetter] {
+        let scene = lesson.map { " Scene: \($0.role.scene) The learner is \($0.role.learner)." } ?? ""
+        let apple = await MainActor.run(body: { CallEngine.appleBrainAvailable })
+        let rules = """
+            You check lines a learner said out loud in an English speaking practice call.\(scene) \
+            The lines come from speech recognition, so punctuation, capital letters and filler words \
+            like um or uh don't matter, and casual spoken English is fine. \(apple ? copyTask : okTask)
+            """
+        // Code fixes the patterns it knows first; the model sees those lines already fixed and
+        // looks for anything else. A pair always shows the learner's own line.
+        let ruled = lines.map { SayBetter.ruleFix($0) ?? $0 }
+        // Six lines at a time: in longer lists the models copy mistakes back unfixed.
+        var pairs: [SayBetter] = []
+        for start in stride(from: 0, to: ruled.count, by: 6) {
+            let part = Array(ruled[start..<min(start + 6, ruled.count)])
+            pairs += SayBetter.numbered(await ask(part, rules: rules, apple: apple, llama: llama) ?? "", part)
+        }
+        var fixed = [String?](repeating: nil, count: lines.count)
+        for (i, line) in ruled.enumerated() where line != lines[i] { fixed[i] = line }
+        for pair in pairs {
+            if let i = ruled.firstIndex(of: pair.said), SayBetter.keepsMeaning(from: pair.said, to: pair.better) { fixed[i] = pair.better }
+        }
+        return lines.indices.compactMap { i in fixed[i].map { SayBetter(said: lines[i], better: $0) } }
+    }
+
+    private static func ask(_ lines: [String], rules: String, apple: Bool, llama: LlamaBrain?) async -> String? {
+        if apple {
+            let session = LanguageModelSession(transcript: Transcript(entries: [
+                .instructions(Transcript.Instructions(segments: [.text(.init(content: rules))], toolDefinitions: [])),
+                .prompt(Transcript.Prompt(segments: [.text(.init(content: numberedList(example.map(\.0))))])),
+                .response(Transcript.Response(assetIDs: [], segments: [.text(.init(content: exampleAnswer(copy: true)))])),
+            ]))
+            do {
+                return try await session.respond(to: numberedList(lines), options: GenerationOptions(temperature: 0)).content
+            } catch {
+                print("recap failed: \(error)")
+                return nil
+            }
+        }
+        let system = rules + "\n\nExample lines:\n\(numberedList(example.map(\.0)))\n\nExample answer:\n\(exampleAnswer(copy: false))"
+        return await llama?.answer(system: system, user: numberedList(lines), maxTokens: 30 * lines.count + 20)
+    }
+
+    /// The worked example: learner lines and their fix (nil = fine, copied back). Its mistakes are kept apart
+    /// from tests/corrections/sentences.json so the test doesn't grade its own examples.
+    static let example: [(String, String?)] = [
+        ("umm can i get a large tea", nil),
+        ("yeah we're gonna leave soon", nil),
+        ("I am agree with you.", "I agree with you."),
+        ("My friend live near the station.", "My friend lives near the station."),
+        ("Just water, thanks.", nil),
+        ("I've lived here since 2019.", nil),
+        ("Please borrow me your pen.", "Please lend me your pen."),
+        ("She is working in a bank.", nil),
+        ("I am having two brothers.", "I have two brothers."),
+        ("He is living in Delhi since 2015.", "He has been living in Delhi since 2015."),
+        ("Nice to meet you, I'm from Chennai only.", nil),
+    ]
+    static let copyTask = """
+        Write every line back with its number. If it has a grammar or word mistake, fix it and change as \
+        few words as you can; otherwise copy it exactly.
+        """
+    static let okTask = """
+        Answer every line with its number and OK if it is correct English, or its number and the line \
+        with the mistake fixed, changing as few words as you can.
+        """
+    static func exampleAnswer(copy: Bool) -> String {
+        example.enumerated().map { "\($0.offset + 1). \($0.element.1 ?? (copy ? $0.element.0 : "OK"))" }.joined(separator: "\n")
+    }
+    static func numberedList(_ lines: [String]) -> String {
+        lines.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n")
+    }
+}

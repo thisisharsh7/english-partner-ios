@@ -27,6 +27,12 @@ final class Avatar {
     func interrupt() { run("avatar.interrupt()") }
     func state(_ s: String) { run("avatar.state('\(s)')") }
     func nod() { run("avatar.nod()") }
+    /// A possible interruption: brows up a little, eye contact, a calmer mouth (her voice is ducked).
+    func heard() { run("avatar.heard()") }
+    /// It wasn't one (a cough, "mm-hmm", a TV): back to normal.
+    func relax() { run("avatar.relax()") }
+    /// She stopped for the learner: a small nod.
+    func stopped() { run("avatar.stopped()") }
     /// Camera framing: "start" keeps the face in the top third, "call" zooms in a little.
     func frame(_ name: String) { run("avatar.frame('\(name)')") }
     /// Pause the 3D animation while it's hidden (chat mode) to save battery and GPU.

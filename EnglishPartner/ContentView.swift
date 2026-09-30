@@ -16,7 +16,17 @@ struct ContentView: View {
     @State private var chatStill: UIImage?  // blurred room + character behind the chat
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var videoMode = true
+    @State private var showLessons = false
+    @State private var lessonPath: [Lesson] = []  // the lessons sheet's list -> detail
+    @State private var hintPulse = false  // nudges the Hint button after a long silence
     @AppStorage("captions") private var captions = true
+    @AppStorage("holdToTalk") private var holdToTalk = false
+    @AppStorage(TurnPacing.Patience.key) private var patience = TurnPacing.Patience.standard.rawValue
+    @AppStorage(VoiceLevel.enrolledKey) private var tunedLevel: Double?
+    @State private var tuneBeforeCall = false  // the one-time "Tune to your voice" before the first call
+    @State private var pendingCall: (() -> Void)?
+    @State private var tuneInSettings = false
+    @State private var micMode = MicMode.name
     @AppStorage("background") private var background = "cafe"
     private static let backgrounds = [("cafe", "Café"), ("lounge", "Lounge"), ("reading", "Reading room"), ("plain", "Plain")]
 
@@ -67,6 +77,75 @@ struct ContentView: View {
             if !inCall { chatStill = nil }
         }
         .onAppear { call.avatar.onStill = { still in withAnimation(.easeInOut(duration: 0.3)) { chatStill = still } } }
+        .sheet(isPresented: $showLessons) {
+            LessonsSheet(path: $lessonPath, voiceId: call.voiceId, start: startLesson)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $tuneBeforeCall, onDismiss: {
+            let go = pendingCall
+            pendingCall = nil
+            go?()  // the call starts whether they tuned or skipped
+        }) {
+            TuneView(call: call, beforeCall: true) { tuneBeforeCall = false }
+                .presentationDetents([.large])
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            micMode = MicMode.name  // may have changed in Control Center
+        }
+        .fullScreenCover(item: $call.recap, onDismiss: { call.stopClip() }) { recap in
+            RecapView(recap: recap, playing: call.playingLine, play: { call.speakOnce($0) },
+                      tryAgain: { startLesson(recap.lesson, voice: recap.voiceId) },
+                      next: nextLesson(after: recap.lesson),
+                      startNext: { startLesson($0, voice: $0.role.voice) },
+                      done: { call.recap = nil })
+        }
+    }
+
+    // MARK: - Lessons
+
+    private var progress: LearnerProgress { ProgressStore.shared.progress }
+    private var todaysLesson: Lesson? {
+        LessonCatalog.shared.today(level: progress.level, completed: progress.completed)
+    }
+
+    private func nextLesson(after lesson: Lesson) -> Lesson? {
+        let catalog = LessonCatalog.shared
+        let next = catalog.next(after: lesson.id, level: progress.level, completed: progress.completed)
+        guard let next, next.id != lesson.id else {
+            // Everything done: the one after it in the list.
+            guard let i = catalog.lessons.firstIndex(of: lesson), catalog.lessons.count > 1 else { return nil }
+            return catalog.lessons[(i + 1) % catalog.lessons.count]
+        }
+        return next
+    }
+
+    private func openLessons(at lesson: Lesson? = nil) {
+        lessonPath = lesson.map { [$0] } ?? []
+        showLessons = true
+    }
+
+    /// A lesson call: her character switches (with the usual crossfade) and the call starts on it.
+    private func startLesson(_ lesson: Lesson, voice: String) {
+        let fromSheet = showLessons
+        showLessons = false
+        call.recap = nil
+        call.voiceId = voice
+        call.lesson = lesson
+        videoMode = true
+        placeCall(afterSheet: fromSheet) { Task { await call.start() } }
+    }
+
+    /// Starts a call; before the very first one, offers "Tune to your voice" once (skippable).
+    private func placeCall(afterSheet: Bool = false, _ go: @escaping () -> Void) {
+        let defaults = UserDefaults.standard
+        guard !defaults.bool(forKey: VoiceLevel.offeredKey), VoiceLevel.enrolled() == nil else { return go() }
+        defaults.set(true, forKey: VoiceLevel.offeredKey)
+        pendingCall = go
+        Task {
+            if afterSheet { try? await Task.sleep(for: .milliseconds(600)) }  // let the lessons sheet close first
+            tuneBeforeCall = true
+        }
     }
 
     private var avatarShown: Bool { !call.inCall || videoMode }
@@ -109,7 +188,8 @@ struct ContentView: View {
 
     private var topBar: some View {
         HStack {
-            Color.clear.frame(width: 44, height: 44)  // balances the gear so the logo is truly centred
+            // Same width on both sides so the logo is truly centred.
+            StreakPill(progress: progress).frame(width: 72, alignment: .leading)
             Spacer()
             // Wordmark: Leckerli One outlines (OFL, design/wordmark.svg) with the icon's smile.
             Image("Wordmark").resizable().renderingMode(.original).scaledToFit().frame(height: 34)
@@ -129,6 +209,7 @@ struct ContentView: View {
             // Dark glass without the interactive press glow, which flashed the circle white.
             .glassEffect(.regular.tint(.black.opacity(0.35)), in: .circle)
             .accessibilityLabel("Settings")
+            .frame(width: 72, alignment: .trailing)
         }
         .padding(.horizontal, 16).padding(.top, 4)
     }
@@ -144,6 +225,11 @@ struct ContentView: View {
             .contentTransition(.opacity)
             .animation(.easeInOut(duration: 0.2), value: call.voiceId)
             characterPicker
+            if !call.isLoading && !call.needsBasic, let lesson = todaysLesson {
+                TodaysLessonCard(lesson: lesson, record: ProgressStore.shared.record(lesson.id), note: call.lessonNote,
+                                 open: { openLessons(at: lesson) }, openAll: { openLessons() })
+                    .padding(.horizontal, 16)
+            }
             if call.brainChoice == .smarter, case .downloading(let p) = models.state {
                 Text("Smarter brain downloading · \(Int(p * 100))%").font(.caption).foregroundStyle(.secondary)
             }
@@ -228,7 +314,7 @@ struct ContentView: View {
     /// The main button; while getting ready it shows progress inside it, never over the face.
     private var callButton: some View {
         // Every call opens as a video call; the learner can switch to chat inside the call.
-        Button { videoMode = true; Task { await call.start() } } label: {
+        Button { call.lesson = nil; videoMode = true; placeCall { Task { await call.start() } } } label: {
             HStack(spacing: 10) {
                 if call.isLoading { ProgressView().tint(.white) }
                 VStack(spacing: 2) {
@@ -285,6 +371,25 @@ struct ContentView: View {
                     Toggle("Captions in Calls", isOn: $captions)
                 }
                 Section {
+                    Button { tuneInSettings = true } label: {
+                        LabeledContent("Tune to My Voice", value: tunedLevel == nil ? "Not yet" : "Done")
+                    }
+                    .foregroundStyle(.primary)
+                    Button { MicMode.showPicker(inCall: call.inCall) } label: {
+                        LabeledContent("Microphone Mode", value: micMode)
+                    }
+                    .foregroundStyle(.primary)
+                    Picker("Give Me More Time", selection: $patience) {
+                        ForEach(TurnPacing.Patience.allCases) { Text($0.title).tag($0.rawValue) }
+                    }
+                    .pickerStyle(.menu)
+                    Toggle("Hold to Talk (Noisy Rooms)", isOn: $holdToTalk)
+                } header: {
+                    Text("Listening")
+                } footer: {
+                    Text("\(name) only answers a voice about as loud as yours, so a TV or people nearby don't count. Voice Isolation, in Microphone Mode, also filters them out. More Time lets you pause to think or say \"umm\" without \(name) jumping in; beginner, interview and exam lessons add a little more. With Hold to Talk, hold the mic button while you speak.")
+                }
+                Section {
                     LabeledContent("Downloaded Models", value: storageBytes.formatted(.byteCount(style: .file)))
                     LabeledContent("Cache and Temporary Files", value: cacheBytes.formatted(.byteCount(style: .file)))
                     Button("Reset Saybol…", role: .destructive) { confirmReset = true }
@@ -292,7 +397,7 @@ struct ContentView: View {
                 } header: {
                     Text("Storage")
                 } footer: {
-                    Text("iOS clears the cache when space runs low. Reset deletes everything above and your settings, like a fresh install. English speech recognition is part of iOS and stays.")
+                    Text("iOS clears the cache when space runs low. Reset deletes everything above, your settings and your lesson progress and streak, like a fresh install. English speech recognition is part of iOS and stays.")
                 }
                 // Apple asks for the privacy policy inside the app too (guideline 5.1.1).
                 Section {
@@ -306,14 +411,21 @@ struct ContentView: View {
                     Text(appVersion).frame(maxWidth: .infinity).textSelection(.enabled)
                 }
             }
-            .onAppear { refreshStorage() }
+            .onAppear {
+                refreshStorage()
+                micMode = MicMode.name
+            }
+            .sheet(isPresented: $tuneInSettings) {
+                TuneView(call: call) { tuneInSettings = false }
+                    .presentationDetents([.large])
+            }
             .confirmationDialog("Reset Saybol?", isPresented: $confirmReset, titleVisibility: .visible) {
                 Button("Delete \((storageBytes + cacheBytes).formatted(.byteCount(style: .file))) and Reset", role: .destructive) {
                     call.resetEverything()
                     refreshStorage()
                 }
             } message: {
-                Text("This deletes all downloaded brains and voices and your settings. Saybol downloads what it needs again the next time you call.")
+                Text("This deletes all downloaded brains and voices, your settings, and your lesson progress and streak. Saybol downloads what it needs again the next time you call.")
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
@@ -389,9 +501,15 @@ struct ContentView: View {
                         .background(.black.opacity(0.55), in: .rect(cornerRadius: 14))
                         .padding(.horizontal)
                 }
+                if call.hints.isOpen {
+                    HintsPanel(engine: call.hints, herLine: captions ? nil : call.hints.hints?.herLine,
+                               learnerSpeaking: call.voiceActive, onHear: call.playHint)
+                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                }
                 controls
             }
             .frame(maxWidth: .infinity)
+            .animation(.easeInOut(duration: 0.25), value: call.hints.isOpen)
         }
     }
 
@@ -412,44 +530,68 @@ struct ContentView: View {
                 }
                 Text(statusString)
                 if let startedAt = call.startedAt {
-                    Text(startedAt, style: .timer).monospacedDigit()
+                    if let lesson = call.lesson {
+                        LessonClock(lesson: lesson, startedAt: startedAt, spoken: call.spokenSeconds,
+                                    goalsMet: call.goalsMet.count, done: call.lessonDone)
+                    } else {
+                        Text(startedAt, style: .timer).monospacedDigit()
+                    }
                 }
             }
             .font(.subheadline)
             .padding(.horizontal, 12).padding(.vertical, 5)
             .glassEffect(.regular.tint(.black.opacity(0.35)), in: .capsule)
+            if let lesson = call.lesson {
+                GoalsPill(lesson: lesson, name: name, met: call.goalsMet, ticked: call.lastTicked)
+                    .id(lesson.id)
+            }
         }
         .padding(.top, 8)
     }
 
-    /// The same control bar in video and chat, four slots that never move: captions (dimmed in chat,
-    /// which already shows every line), mute (a big mic showing the learner's level), the Chat/Video
-    /// switch (named for where it takes you), end.
+    /// The same control bar in video and chat, five slots that never move: captions (dimmed in chat,
+    /// which already shows every line), hint, mute (a big mic showing the learner's level), the
+    /// Chat/Video switch (named for where it takes you), end.
     private var controls: some View {
-        HStack(alignment: .bottom, spacing: 18) {
+        HStack(alignment: .bottom, spacing: 14) {
             control(captions ? "captions.bubble.fill" : "captions.bubble", "Captions", active: captions && videoMode) {
                 captions.toggle()
             }
             .disabled(!videoMode)
             .opacity(videoMode ? 1 : 0.35)
             .accessibilityHint(videoMode ? "" : "Chat already shows every line")
-            VStack(spacing: 6) {
-                Button { call.muted.toggle() } label: {
-                    ZStack {
-                        if !call.muted && call.voiceActive {
-                            LevelBars(level: call.micLevel).foregroundStyle(.white)
-                        } else {
-                            Image(systemName: call.muted ? "mic.slash.fill" : "mic.fill").font(.title2)
+            HintButton(isOpen: call.hints.isOpen, enabled: call.phase == .listening || call.hints.isOpen,
+                       pulse: hintPulse) {
+                withAnimation(.easeInOut(duration: 0.25)) { call.hints.toggle() }
+            }
+            // After 8 s of listening with no voice, a single bounce says help is there.
+            .task(id: call.phase) {
+                guard call.phase == .listening else { return }
+                try? await Task.sleep(for: .seconds(8))
+                if !Task.isCancelled, call.phase == .listening, !call.voiceActive, call.partial.isEmpty,
+                   !call.hints.isOpen, call.hints.hints != nil { hintPulse.toggle() }
+            }
+            if call.holdMode {
+                holdButton
+            } else {
+                VStack(spacing: 6) {
+                    Button { call.muted.toggle() } label: {
+                        ZStack {
+                            if !call.muted && call.voiceActive {
+                                LevelBars(level: call.micLevel).foregroundStyle(.white)
+                            } else {
+                                Image(systemName: call.muted ? "mic.slash.fill" : "mic.fill").font(.title2)
+                            }
                         }
+                        .frame(width: 72, height: 72)
+                        .foregroundStyle(call.muted ? .red : .white)
+                        .contentTransition(.symbolEffect(.replace))
                     }
-                    .frame(width: 72, height: 72)
-                    .foregroundStyle(call.muted ? .red : .white)
-                    .contentTransition(.symbolEffect(.replace))
+                    .buttonStyle(PressStyle())
+                    .glassEffect(call.muted ? .regular.tint(.red.opacity(0.35)) : .regular.tint(.black.opacity(0.35)), in: .circle)
+                    .accessibilityLabel(call.muted ? "Unmute" : "Mute")
+                    Text(call.muted ? "Unmute" : "Mute").font(.caption)
                 }
-                .buttonStyle(PressStyle())
-                .glassEffect(call.muted ? .regular.tint(.red.opacity(0.35)) : .regular.tint(.black.opacity(0.35)), in: .circle)
-                .accessibilityLabel(call.muted ? "Unmute" : "Mute")
-                Text(call.muted ? "Unmute" : "Mute").font(.caption)
             }
             control(videoMode ? "text.bubble.fill" : "video.fill", videoMode ? "Chat" : "Video", active: false) {
                 withAnimation { videoMode.toggle() }
@@ -466,6 +608,63 @@ struct ContentView: View {
             }
         }
         .padding(.bottom, 10)
+        .overlay(alignment: .top) {
+            // After background voices were ignored: Voice Isolation, one tap away (once per call).
+            if call.micTip { micTip.alignmentGuide(.top) { $0[.bottom] + 8 }.transition(.opacity) }
+        }
+        .animation(.easeInOut(duration: 0.25), value: call.micTip)
+    }
+
+    /// Hold-to-talk calls: the big mic is held while speaking (no loudness check then) and released
+    /// to send. Same size and glass as the mute button it replaces; white while held.
+    private var holdButton: some View {
+        VStack(spacing: 6) {
+            ZStack {
+                if call.holding && call.voiceActive {
+                    LevelBars(level: call.micLevel).foregroundStyle(.black)
+                } else {
+                    Image(systemName: "mic.fill").font(.title2)
+                }
+            }
+            .frame(width: 72, height: 72)
+            .foregroundStyle(call.holding ? .black : .white)
+            .contentShape(.circle)
+            .glassEffect(call.holding ? .regular.tint(.white) : .regular.tint(.black.opacity(0.35)), in: .circle)
+            .scaleEffect(call.holding ? 0.9 : 1)
+            .animation(.easeOut(duration: 0.12), value: call.holding)
+            .onLongPressGesture(minimumDuration: 0, maximumDistance: 60, perform: {}) { pressing in
+                call.holding = pressing
+            }
+            .sensoryFeedback(.impact(weight: .light), trigger: call.holding)
+            .accessibilityElement()
+            .accessibilityLabel(call.holding ? "Send" : "Talk")
+            .accessibilityHint("Hold while you speak, then let go")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { call.holding.toggle() }  // VoiceOver: tap to talk, tap again to send
+            Text(call.holding ? "Let go to send" : "Hold to talk").font(.caption).lineLimit(1).fixedSize()
+                .frame(width: 72)
+        }
+    }
+
+    private var micTip: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "person.2.wave.2").foregroundStyle(.white.opacity(0.8))
+            Text("Voices nearby? Voice Isolation helps.").font(.footnote)
+            Button("Mic Mode") {
+                call.micTip = false
+                MicMode.showPicker(inCall: true)
+            }
+            .font(.footnote.weight(.semibold))
+            .buttonStyle(PressStyle())
+            Button { call.micTip = false } label: {
+                Image(systemName: "xmark").font(.caption.weight(.bold)).frame(width: 28, height: 28)
+            }
+            .buttonStyle(PressStyle())
+            .accessibilityLabel("Close tip")
+        }
+        .foregroundStyle(.white)
+        .padding(.leading, 14).padding(.trailing, 6).padding(.vertical, 4)
+        .glassEffect(.regular.tint(.black.opacity(0.35)), in: .capsule)
     }
 
     private func control(_ icon: String, _ label: String, active: Bool, action: @escaping () -> Void) -> some View {
@@ -510,6 +709,7 @@ struct ContentView: View {
 
     private var statusString: String {
         if call.muted { return "Muted" }
+        if call.holdMode, call.phase == .listening, !call.holding { return "Hold the mic to talk" }
         switch call.phase {
         case .idle: return "Ready"
         case .loading: return "Connecting…"

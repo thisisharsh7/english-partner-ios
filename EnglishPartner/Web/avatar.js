@@ -81,6 +81,7 @@ let loaded = false;  // face commands wait until a character is on screen
 let streaming = false;
 let hidden = false;  // chat mode: the face is paused, so mouth shapes are skipped, not queued
 let pieces = [];
+let calm = false;  // she may be being interrupted: her mouth moves less while her voice is ducked
 let roomImage = null;  // the current room photo, drawn under the avatar in chat snapshots     // spoken pieces still playing or coming up, to resync when the face shows again
 
 async function init() {
@@ -275,6 +276,7 @@ window.avatar = {
     schedule(p);
   },
   interrupt() {
+    calm = false;
     timers.forEach(clearTimeout);
     timers = [];
     pieces = [];
@@ -313,6 +315,32 @@ window.avatar = {
       img.src = `bg/${name}.jpg`;
     }
   },
+  // The learner may be interrupting (her voice just ducked): brows up a little, eyes on the
+  // learner, a calmer mouth. Cheap: one morph value, the eye-contact animation, and the queued
+  // mouth shapes scaled down.
+  heard() {
+    if (!loaded || calm) return;
+    calm = true;
+    head.setValue("browInnerUp", 0.4, 3000);
+    head.makeEyeContact(3000);
+    scaleMouth(0.5);
+  },
+  // Not an interruption after all (a cough, "mm-hmm", a TV): brows and mouth back to normal.
+  relax() {
+    if (!loaded || !calm) return;
+    calm = false;
+    head.setValue("browInnerUp", null);
+    scaleMouth(2);
+  },
+  // She stopped for the learner: one small nod, still attentive.
+  stopped() {
+    if (!loaded) return;
+    calm = false;
+    head.setValue("browInnerUp", 0.3, 800);
+    head.makeEyeContact(4000);
+    head.animQueue.push(head.animFactory({ name: "stopnod", dt: [180, 260], vs: { headMove: [0], headRotateX: [0.12, 0] } }));
+    lastNod = Date.now();
+  },
   nod() {
     const now = Date.now();
     if (!loaded || now - lastNod < 3000) return;
@@ -346,6 +374,14 @@ function snapshot() {
   }
 }
 
+// Scales the mouth shapes already queued (TalkingHead's viseme animations) by k.
+function scaleMouth(k) {
+  for (const a of head.animQueue) {
+    if (a.template?.name !== "viseme") continue;
+    for (const key in a.vs) a.vs[key] = a.vs[key].map((v) => (typeof v === "number" ? Math.min(1, v * k) : v));
+  }
+}
+
 function schedule(p) {
   timers.push(setTimeout(() => play(p), Math.max(0, p.atMs - Date.now())));
 }
@@ -366,6 +402,7 @@ function play(p) {
   if (!visemes.length) return;
   head.streamInterrupt();
   head.streamAudio({ visemes, vtimes, vdurations });
+  if (calm) scaleMouth(0.5);
 }
 
 function post(type, detail) {

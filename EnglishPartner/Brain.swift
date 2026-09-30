@@ -11,12 +11,31 @@ final class Brain {
     private var session: LanguageModelSession
     private let options = GenerationOptions(temperature: 0.65, maximumResponseTokens: 70)
 
-    /// `greeting` is what Maya already said to open the call.
-    init(name: String, topic: String? = nil, greeting: String) {
-        instructions = Persona.instructions(name: name, topic: topic)
+    /// A line Maya said outside a reply (a lesson's closing line); told to the model with the
+    /// learner's next words, so it knows she said it.
+    private var aside: String?
+
+    /// For an interruption (`interrupted`): which line was hers last, and for a reply the task
+    /// writing it, the prompt it answers and how many transcript entries came before that prompt.
+    private enum LastLine { case reply, aside }
+    private var lastLine: LastLine?
+    private final class Reply: @unchecked Sendable {
+        var task: Task<Void, Never>?
+        var prompt = ""
+        var from: Int?  // set once the session has the prompt
+    }
+    private var current: Reply?
+    /// A pending cut of the history; the next reply waits for it.
+    private var cutting: Task<Void, Never>?
+
+    /// `greeting` is what Maya already said to open the call. In a lesson she plays its scene with
+    /// no generic example turns (they pull her out of the role), and the greeting is its opener.
+    init(name: String, topic: String? = nil, greeting: String, lesson: Lesson? = nil) {
+        instructions = lesson.map { Persona.lessonInstructions(name: name, lesson: $0) }
+            ?? Persona.instructions(name: name, topic: topic)
         var entries: [Transcript.Entry] = [.instructions(Transcript.Instructions(
             segments: [.text(.init(content: instructions))], toolDefinitions: []))]
-        for (learner, reply) in Persona.examples.shuffled().prefix(4) {
+        for (learner, reply) in lesson == nil ? Array(Persona.examples.shuffled().prefix(4)) : [] {
             entries.append(.prompt(Transcript.Prompt(segments: [.text(.init(content: learner))])))
             entries.append(.response(Transcript.Response(
                 assetIDs: [], segments: [.text(.init(content: reply.replacingOccurrences(of: "{name}", with: name)))])))
@@ -27,12 +46,22 @@ final class Brain {
         session.prewarm()
     }
 
-    func reply(to text: String) -> AsyncThrowingStream<String, Error> {
-        let prompt = Self.withContext(Self.cleanSpeech(text))
+    /// `note` is a plain line from code added after the learner's words (a lesson's steer back to
+    /// its goals), the same way as the date.
+    func reply(to text: String, note: String? = nil) -> AsyncThrowingStream<String, Error> {
+        var prompt = Self.withContext(Self.cleanSpeech(text))
+        if let aside { prompt += "\n\nFor reference, just before this you said: \(aside)" }
+        if let note { prompt += "\n\n" + note }
+        aside = nil
+        lastLine = .reply
+        let reply = Reply()
+        current = reply
         return AsyncThrowingStream { cont in
+            let cutting = self.cutting
             let task = Task {
+                await cutting?.value
                 do {
-                    try await self.stream(prompt, into: cont)
+                    try await self.stream(prompt, into: cont, reply: reply)
                 } catch LanguageModelSession.GenerationError.exceededContextWindowSize {
                     // Apple's model holds ~4k tokens: keep the instructions and the latest turns.
                     let recent = self.session.transcript.filter {
@@ -41,7 +70,7 @@ final class Brain {
                     self.session = LanguageModelSession(transcript: Transcript(entries: [
                         .instructions(Transcript.Instructions(segments: [.text(.init(content: self.instructions))],
                                                               toolDefinitions: []))] + recent))
-                    do { try await self.stream(prompt, into: cont) } catch { cont.finish(throwing: error); return }
+                    do { try await self.stream(prompt, into: cont, reply: reply) } catch { cont.finish(throwing: error); return }
                 } catch LanguageModelSession.GenerationError.guardrailViolation {
                     // Apple's safety filter sometimes blocks harmless chat. Ask again plainly
                     // rather than changing the subject.
@@ -53,14 +82,52 @@ final class Brain {
                 }
                 cont.finish()
             }
+            reply.task = task
             cont.onTermination = { _ in task.cancel() }
         }
     }
 
-    private func stream(_ text: String, into cont: AsyncThrowingStream<String, Error>.Continuation) async throws {
+    /// Maya said `text` herself (outside a reply); the model hears about it with the next turn.
+    func said(_ text: String) {
+        aside = text
+        lastLine = .aside
+    }
+
+    /// The session can't be edited, so once the cancelled reply has stopped it is rebuilt from its
+    /// transcript with the last response replaced by what the learner heard (as on a context
+    /// overflow). Nothing heard: the prompt goes too (CallEngine sends it again with the learner's
+    /// next words).
+    func interrupted(heard: String) {
+        guard let line = lastLine else { return }
+        lastLine = nil
+        if line == .aside {
+            aside = heard.isEmpty ? nil : heard
+            return
+        }
+        guard let reply = current else { return }
+        let earlier = cutting
+        cutting = Task {
+            await earlier?.value
+            await reply.task?.value
+            let entries = Array(self.session.transcript)
+            guard let from = reply.from, from <= entries.count else { return }  // it never reached the model
+            var kept = Array(entries.prefix(from))
+            if !heard.isEmpty {
+                kept.append(.prompt(Transcript.Prompt(segments: [.text(.init(content: reply.prompt))])))
+                kept.append(.response(Transcript.Response(assetIDs: [], segments: [.text(.init(content: heard))])))
+            }
+            self.session = LanguageModelSession(transcript: Transcript(entries: kept))
+            self.session.prewarm()
+        }
+    }
+
+    private func stream(_ text: String, into cont: AsyncThrowingStream<String, Error>.Continuation,
+                        reply: Reply) async throws {
         var said = ""  // text already handed out
         var first = true
         var full = ""
+        reply.from = Array(session.transcript).count
+        reply.prompt = text
         for try await snapshot in session.streamResponse(to: text, options: options) {
             full = Self.spokenOnly(snapshot.content)
             // Stop if it starts looping ("I'm really scared. I'm really scared...").

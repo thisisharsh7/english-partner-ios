@@ -1,11 +1,47 @@
 import AVFoundation
 
+/// Plays one clip through the speaker when no call is running (the lesson recap's "say it better"
+/// lines, in the character's voice).
+final class ClipPlayer {
+    private let engine = AVAudioEngine()
+    private let player = AVAudioPlayerNode()
+    private let format = AVAudioFormat(standardFormatWithSampleRate: AudioIO.outRate, channels: 1)!
+
+    init() {
+        engine.attach(player)
+        engine.connect(player, to: engine.mainMixerNode, format: format)
+    }
+
+    func play(_ samples: [Float]) {
+        guard !samples.isEmpty, let buf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count))
+        else { return }
+        buf.frameLength = AVAudioFrameCount(samples.count)
+        samples.withUnsafeBufferPointer { buf.floatChannelData![0].update(from: $0.baseAddress!, count: samples.count) }
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playback, mode: .spokenAudio)
+        try? session.setActive(true)
+        if !engine.isRunning { try? engine.start() }
+        player.stop()
+        player.scheduleBuffer(buf, completionHandler: nil)
+        player.play()
+    }
+
+    func stop() {
+        player.stop()
+        engine.stop()
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+}
+
 /// Mic and speaker on one AVAudioEngine with voice processing (echo cancellation), so the mic
 /// can stay open while Maya talks. Same design as the Mac app's duplex_audio.py.
 /// Order matters: connect the player, enable voice processing, install the tap, start.
 final class AudioIO {
     static let micRate = 16_000.0
     static let outRate = 24_000.0
+    /// Voice processing's automatic gain control (see start()). The "Tune to your voice" level is
+    /// measured with the same setting, so changing it means tuning again.
+    static let gainControl = false
 
     private let engine = AVAudioEngine()
     private let player = AVAudioPlayerNode()
@@ -27,6 +63,11 @@ final class AudioIO {
         engine.attach(player)
         engine.connect(player, to: engine.mainMixerNode, format: outFormat)
         try engine.inputNode.setVoiceProcessingEnabled(true)
+        // Automatic gain control off: it raises a far-away TV while the learner is quiet and evens
+        // out loudness, which is what tells the learner (close) from other voices (far). Echo
+        // cancellation and noise suppression stay on. To verify on the phone: recognition of a quiet
+        // learner, and the learner-vs-TV gap in the "learner level" / "ignored a turn" logs.
+        engine.inputNode.isVoiceProcessingAGCEnabled = AudioIO.gainControl
 
         let input = engine.inputNode
         let hwFormat = input.outputFormat(forBus: 0)
@@ -80,17 +121,46 @@ final class AudioIO {
 
     var isSpeaking: Bool { lock.withLock { Date() < busyUntil } }
 
-    /// Stop instantly and drop everything queued (the learner interrupted).
+    /// Her volume while a possible interruption is checked (about -16 dB), and how long volume
+    /// changes take: a ~40 ms ramp instead of a step, which can click.
+    static let duckVolume: Float = 0.15
+    static let fade = 0.04
+    private var rampID = 0
+    private var stopping = false
+
+    /// Stop and drop everything queued (the learner interrupted): a ~40 ms fade, then silence.
     func stopPlayback() {
-        lock.withLock {
-            player.stop()
-            player.play()
-            busyUntil = .distantPast
+        lock.withLock { busyUntil = .distantPast }
+        stopping = true
+        ramp(to: 0) { [weak self] in
+            guard let self else { return }
+            self.lock.withLock {
+                self.player.stop()
+                if self.engine.isRunning { self.player.play() }
+            }
+            self.player.volume = 1
+            self.stopping = false
         }
-        player.volume = 1
     }
 
-    func duck(_ on: Bool) { player.volume = on ? 0.3 : 1 }
+    func duck(_ on: Bool) {
+        guard !stopping else { return }  // the fade out wins; volume is back to 1 once stopped
+        ramp(to: on ? Self.duckVolume : 1)
+    }
+
+    /// Moves the player's volume to `target` in 8 steps over `fade` (main queue); a newer ramp
+    /// replaces an unfinished one.
+    private func ramp(to target: Float, then done: (() -> Void)? = nil) {
+        rampID += 1
+        let id = rampID, from = player.volume, steps = 8
+        for i in 1...steps {
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.fade * Double(i) / Double(steps)) { [weak self] in
+                guard let self, self.rampID == id else { return }
+                self.player.volume = from + (target - from) * Float(i) / Float(steps)
+                if i == steps { done?() }
+            }
+        }
+    }
 
     func stop() {
         player.stop()

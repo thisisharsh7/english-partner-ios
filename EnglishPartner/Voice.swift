@@ -26,6 +26,11 @@ final class Voice {
         return (r.samples, Self.visemes(phonemes: r.phonemes, durations: r.predictedDurations, samples: r.samples.count))
     }
 
+    /// 24 kHz samples for `text` in another preloaded voice (the in-call hints' neutral voice).
+    func synthesizeSamples(_ text: String, voice id: String, speed: Float) async throws -> [Float] {
+        try await manager.synthesizeDetailed(text: text, voice: id, speed: speed).samples
+    }
+
     struct Viseme { let shape: String; let start: Double; let duration: Double }
 
     /// Kokoro phoneme (misaki IPA) -> Oculus viseme, the mouth shapes the avatar knows (same

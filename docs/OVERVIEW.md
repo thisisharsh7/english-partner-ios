@@ -24,10 +24,17 @@ mic -> AudioIO (voice processing, echo cancellation)
     -> AudioIO playback + Avatar.say (mouth shapes from Kokoro's own durations) + chat text reveal
 ```
 
-- **Interrupting (barge-in):** while she talks, loud speech clearly above her echo level, or new
-  words that aren't her own (`isEcho`, stopword-aware), stop her within about half a second. A
-  quiet false start is dropped after 4 chunks or 3 s. If the learner keeps talking after a turn
-  ends, the bubble is merged but the brain only gets the new words.
+- **Interrupting (barge-in):** when the learner starts talking over her (~0.5-0.8 s of speech at
+  their level), her voice ducks at once (to 0.15, a 40 ms ramp) and her face reacts (brows up, eye
+  contact, calmer mouth). She stops, with a 40 ms fade and a small nod, on 2 words that aren't her
+  own (`isEcho`, stopword-aware), on loud speech clearly above her echo, or on one stop phrase
+  ("stop", "wait", "sorry", "hold on"...): about 0.8-1.3 s from the learner's first sound to
+  silence (estimated from the 256 ms chunks, not yet measured). Backchannels ("mm-hmm", "yeah",
+  "okay", "I see", "haan") never stop her; a false start is dropped after 4 quiet chunks or 3 s and
+  she relaxes. Rules in `TurnGate.swift`. Both brains then keep only what the learner heard of her
+  line, ending in "…" (`interrupted(heard:)`: llama.cpp rolls its cache back, Apple's session is
+  rebuilt from its transcript); so do the chat and the hints. If the learner keeps talking while she
+  thinks, the bubble is merged and the brain gets the whole merged text once.
 - **Brains** (`Brain.swift`, `LlamaBrain.swift`, chosen in Settings, remembered):
   - Standard: Apple Foundation Models (Apple Intelligence phones).
   - Basic: Qwen3-1.7B Q4_K_M via llama.cpp, 1.1 GB, for phones without Apple Intelligence.
@@ -43,6 +50,10 @@ mic -> AudioIO (voice processing, echo cancellation)
 
 - **Start:** wordmark, the character in 3D, a portrait picker, the call button; gear or swipe up
   for Settings (brain, character, background, captions, storage, about, acknowledgements).
+- **Lessons:** a Today's lesson card and a streak pill on the start screen; a lessons sheet (level
+  chips, sections by category) and a detail with goals, phrases and who plays it. In a lesson call
+  a time ring and a goals pill sit under her name; after it, a recap. Lessons are data
+  (`Lessons/lessons.json`); progress is `progress.json` in Application Support.
 - **Video call:** full-screen avatar, captions, control bar (captions, mute with mic level,
   chat/video toggle, end).
 - **Chat:** the same header and control bar, bubbles over a blurred still of the character, a

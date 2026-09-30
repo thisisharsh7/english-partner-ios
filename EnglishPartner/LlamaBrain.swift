@@ -3,7 +3,15 @@ import llama
 
 /// A brain that can answer. Implemented by `Brain` (Apple's on-device model) and `LlamaBrain`.
 protocol SpeakingBrain: AnyObject {
-    func reply(to text: String) -> AsyncThrowingStream<String, Error>
+    /// `note`: a plain line from code after the learner's words (a lesson's steer), or nil.
+    func reply(to text: String, note: String?) -> AsyncThrowingStream<String, Error>
+    /// Maya said `text` outside a reply (a lesson's closing line): keep it in her history.
+    func said(_ text: String)
+    /// Her last line (the reply in progress, or the `said` line) was cut off by the learner, who heard
+    /// only `heard` (ending in "…" when cut mid-sentence). The history keeps only that. If nothing was
+    /// heard, the line is dropped, and for a reply the learner's words that asked for it too: they are
+    /// sent again with whatever the learner says next.
+    func interrupted(heard: String)
 }
 
 extension Brain: SpeakingBrain {}
@@ -27,10 +35,17 @@ final class LlamaBrain: SpeakingBrain, @unchecked Sendable {
     /// Where Maya's reply starts. Qwen3 small models think out loud unless given an empty thinking
     /// block (what their chat template does with thinking off).
     private let replyStart: String
+    /// Where her last line starts in the KV cache, so an interruption can roll it back: a reply
+    /// (after the learner's turn at `userAt`) or a line from `said`.
+    private enum LastLine { case reply(userAt: Int, replyAt: Int), said(at: Int) }
+    private var lastLine: LastLine?
 
     /// `contextSize` 2048 and `thinkingModel` for the Basic brain (Qwen3-1.7B) on smaller iPhones;
     /// the defaults are the Smarter brain (Qwen3-4B-Instruct-2507, no thinking mode).
-    init(modelPath: String, name: String, greeting: String, contextSize: Int32 = 4096, thinkingModel: Bool = false) throws {
+    /// In a `lesson` she plays its scene: lesson instructions, no generic example turns, and the
+    /// lesson's opener as `greeting`.
+    init(modelPath: String, name: String, greeting: String, lesson: Lesson? = nil, contextSize: Int32 = 4096,
+         thinkingModel: Bool = false) throws {
         self.contextSize = contextSize
         replyStart = "<|im_start|>assistant\n" + (thinkingModel ? "<think>\n\n</think>\n\n" : "")
         llama_backend_init()
@@ -53,8 +68,10 @@ final class LlamaBrain: SpeakingBrain, @unchecked Sendable {
         llama_sampler_chain_add(sampler, llama_sampler_init_temp(0.7))
         llama_sampler_chain_add(sampler, llama_sampler_init_dist(UInt32.random(in: 0...UInt32.max)))
 
-        var text = Self.chatml("system", Persona.instructions(name: name) + "\n" + Persona.safety)
-        for (learner, reply) in Persona.examples.shuffled().prefix(4) {
+        var text = Self.chatml("system", lesson.map {
+            Persona.lessonInstructions(name: name, lesson: $0) + "\n" + Persona.safety + " " + Persona.lessonSafety
+        } ?? (Persona.instructions(name: name) + "\n" + Persona.safety))
+        for (learner, reply) in lesson == nil ? Array(Persona.examples.shuffled().prefix(4)) : [] {
             text += Self.chatml("user", learner) + Self.chatml("assistant", reply.replacingOccurrences(of: "{name}", with: name))
         }
         text += Self.chatml("user", "Hello!") + Self.chatml("assistant", greeting)
@@ -72,8 +89,8 @@ final class LlamaBrain: SpeakingBrain, @unchecked Sendable {
         "<|im_start|>\(role)\n\(text)<|im_end|>\n"
     }
 
-    func reply(to text: String) -> AsyncThrowingStream<String, Error> {
-        let userTurn = Self.chatml("user", Brain.withContext(Brain.cleanSpeech(text)))
+    func reply(to text: String, note: String? = nil) -> AsyncThrowingStream<String, Error> {
+        let userTurn = Self.chatml("user", Brain.withContext(Brain.cleanSpeech(text)) + (note.map { "\n\n" + $0 } ?? ""))
         return AsyncThrowingStream { cont in
             let cancelled = CancelFlag()
             cont.onTermination = { _ in cancelled.set() }
@@ -91,7 +108,10 @@ final class LlamaBrain: SpeakingBrain, @unchecked Sendable {
     private func generate(userTurn: String, cancelled: CancelFlag,
                           into cont: AsyncThrowingStream<String, Error>.Continuation) throws {
         if position() > Int(contextSize) - 600 { try rebuild() }
-        try decode(tokenize(userTurn + replyStart))
+        let userAt = position()
+        try decode(tokenize(userTurn))
+        lastLine = .reply(userAt: userAt, replyAt: position())
+        try decode(tokenize(replyStart))
         var bytes: [UInt8] = []
         var full = ""
         var said = ""
@@ -130,6 +150,77 @@ final class LlamaBrain: SpeakingBrain, @unchecked Sendable {
         }
         try decode(tokenize("<|im_end|>\n"))  // close Maya's turn in the cache
         turns = Array((turns + [userTurn, Self.chatml("assistant", full)]).suffix(8))
+    }
+
+    func said(_ text: String) {
+        let turn = Self.chatml("assistant", text)
+        queue.async {
+            do {
+                if self.position() > Int(self.contextSize) - 600 { try self.rebuild() }
+                self.lastLine = .said(at: self.position())
+                try self.decode(self.tokenize(turn))
+                self.turns = Array((self.turns + [turn]).suffix(8))
+            } catch {
+                print("couldn't add her line to the history: \(error)")
+            }
+        }
+    }
+
+    /// Like the Mac app's Responder.stop(): the cache is rolled back to the start of her line with
+    /// llama_memory_seq_rm and only the heard words are decoded again, so the next reply's context
+    /// holds exactly what the learner heard. Runs on the queue, so after `generate` has stopped.
+    func interrupted(heard: String) {
+        queue.async {
+            guard let line = self.lastLine else { return }
+            self.lastLine = nil
+            let kept = heard.isEmpty ? nil : Self.chatml("assistant", heard)
+            let from: Int
+            switch line {
+            case .said(let at):
+                from = at
+                if !self.turns.isEmpty { self.turns.removeLast() }
+            case .reply(let userAt, let replyAt):
+                from = kept == nil ? userAt : replyAt
+                self.turns.removeLast(min(kept == nil ? 2 : 1, self.turns.count))
+            }
+            if let kept { self.turns.append(kept) }
+            do {
+                if llama_memory_seq_rm(llama_get_memory(self.ctx), 0, llama_pos(from), -1) {
+                    if let kept { try self.decode(self.tokenize(kept)) }
+                } else {
+                    try self.rebuild()  // couldn't cut the cache: rebuild it from the corrected turns
+                }
+            } catch {
+                print("couldn't cut her line in the history: \(error)")
+            }
+        }
+    }
+
+    /// One answer to a separate question (the lesson recap) after the call, from a clean context:
+    /// the call's history is dropped, which is fine because every call builds a new LlamaBrain.
+    func answer(system: String, user: String, maxTokens: Int = 160) async -> String? {
+        let text = Self.chatml("system", system) + Self.chatml("user", user) + replyStart
+        return await withCheckedContinuation { cont in
+            queue.async {
+                llama_memory_clear(llama_get_memory(self.ctx), true)
+                self.turns = []
+                self.lastLine = nil
+                var bytes: [UInt8] = []
+                do {
+                    try self.decode(self.tokenize(text))
+                    for _ in 0..<maxTokens {
+                        let token = llama_sampler_sample(self.sampler, self.ctx, -1)
+                        if llama_vocab_is_eog(self.vocab, token) { break }
+                        try self.decode([token])
+                        bytes += self.piece(token)
+                    }
+                } catch {
+                    cont.resume(returning: nil)
+                    return
+                }
+                cont.resume(returning: String(decoding: bytes, as: UTF8.self))
+            }
+        }
     }
 
     /// The context is nearly full: start again from the seeded history plus the latest turns.
