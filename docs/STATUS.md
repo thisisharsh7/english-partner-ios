@@ -4,16 +4,30 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 30 Sep 2026
+Last updated: 30 Sep 2026 (seamless lessons)
 
 ## Uncommitted, awaiting owner review (30 Sep)
+
+**Seamless lessons** (30 Sep, on top of 9921fe8, NOT committed; research: seamless_lessons_flow.md):
+lessons now start inside a normal call. First call of the day: her greeting offers the next lesson
+(interviews first, next unfinished) with "Let's practise" / "Just chat" chips; yes (voice or chip)
+switches the same call (`CallEngine.startLesson`: brain `restart` on both brains, bridge line from
+the role, then the opener; clock, goals, pacing, hints and recap from the switch; no carry-over, no
+character switch). Practise menu in the call header; spoken requests (`Practice.request`) switch,
+mentions only show a chip; "stop the practice" / "let's just chat" and finishing go back to chat
+(`backToChat`, `endLesson` saves each attempt). Offer rules in progress.json (`offers`); Settings >
+Practice > Start Practice Automatically (UserDefaults `autoPractice`). Removed: home card, streak
+pill, LessonsView.swift (sheet, detail, per-lesson character; `role.voice` dropped from the JSON).
+Checks pass (check_lessons incl. offer rules, yes/no, requests vs mentions, pick order;
+check_turn_gate; hints_check; compile). Not yet run on the phone; device test script in the
+session report. Not ported to the Mac app by this change (another agent is porting lessons there).
 
 Lessons (12 lessons, lesson calls, recap), in-call hints (free talk + lessons) and the
 background-voice fix (TurnGate, Tune to Your Voice, Mic Mode, Hold to Talk, AGC off) are built,
 checks pass, installed on the phone, NOT committed. Owner said: commit and push only after review.
 Pending decisions:
-- Lessons entry: owner dislikes the home "Today's lesson" card. Recommended (lessons_entry_ux.md):
-  remove the card and streak pill from home; a book button in the top bar's left slot opens Lessons.
+- Lessons entry: decided 30 Sep: seamless in-call flow (above), replacing the card and the
+  lessons_entry_ux.md book button.
 - Interruption fixes 2 ("oh, sorry, go ahead") and 5 (resume after a false stop) skipped by the
   owner for now; 1, 3 and 4 are built (In progress below).
 - Pitch (high_stakes_demand.md): lead with job interviews and HR rounds; IELTS demand in India is
@@ -65,7 +79,7 @@ Pending decisions:
   `Lessons/lessons.json` (Lesson.swift), progress and streak in `progress.json` (Progress.swift),
   lesson prompts in Persona/Brain/LlamaBrain, lesson mode in CallEngine (speaking seconds from
   voice detection, keyword goals plus an Apple-model check, steer line, closing line, partial
-  saves), screens in LessonsView/LessonHUD/RecapView. Complete = time (or every goal) + own
+  saves), screens in LessonHUD/RecapView (entry: seamless, above). Complete = time (or every goal) + own
   speaking floor + most goals. Logic checks: `scripts/check_lessons.sh`. Not yet run on the phone.
 - **In-call hints** (29 Sep, uncommitted, not yet run on the phone): Hints.swift/HintsView.swift
   wired into CallEngine for free talk and lessons (canned at once; Apple-model hints on Standard,

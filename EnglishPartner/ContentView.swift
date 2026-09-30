@@ -16,11 +16,10 @@ struct ContentView: View {
     @State private var chatStill: UIImage?  // blurred room + character behind the chat
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var videoMode = true
-    @State private var showLessons = false
-    @State private var lessonPath: [Lesson] = []  // the lessons sheet's list -> detail
     @State private var hintPulse = false  // nudges the Hint button after a long silence
     @AppStorage("captions") private var captions = true
     @AppStorage("holdToTalk") private var holdToTalk = false
+    @AppStorage(CallEngine.autoPracticeKey) private var autoPractice = false
     @AppStorage(TurnPacing.Patience.key) private var patience = TurnPacing.Patience.standard.rawValue
     @AppStorage(VoiceLevel.enrolledKey) private var tunedLevel: Double?
     @State private var tuneBeforeCall = false  // the one-time "Tune to your voice" before the first call
@@ -77,11 +76,6 @@ struct ContentView: View {
             if !inCall { chatStill = nil }
         }
         .onAppear { call.avatar.onStill = { still in withAnimation(.easeInOut(duration: 0.3)) { chatStill = still } } }
-        .sheet(isPresented: $showLessons) {
-            LessonsSheet(path: $lessonPath, voiceId: call.voiceId, start: startLesson)
-                .presentationDetents([.large])
-                .presentationDragIndicator(.visible)
-        }
         .sheet(isPresented: $tuneBeforeCall, onDismiss: {
             let go = pendingCall
             pendingCall = nil
@@ -95,57 +89,25 @@ struct ContentView: View {
         }
         .fullScreenCover(item: $call.recap, onDismiss: { call.stopClip() }) { recap in
             RecapView(recap: recap, playing: call.playingLine, play: { call.speakOnce($0) },
-                      tryAgain: { startLesson(recap.lesson, voice: recap.voiceId) },
-                      next: nextLesson(after: recap.lesson),
-                      startNext: { startLesson($0, voice: $0.role.voice) },
+                      tryAgain: { startCall(practise: recap.lesson) },
+                      next: LessonCatalog.shared.next(after: recap.lesson.id, completed: ProgressStore.shared.progress.completed),
+                      startNext: { startCall(practise: $0) },
                       done: { call.recap = nil })
         }
     }
 
-    // MARK: - Lessons
-
-    private var progress: LearnerProgress { ProgressStore.shared.progress }
-    private var todaysLesson: Lesson? {
-        LessonCatalog.shared.today(level: progress.level, completed: progress.completed)
-    }
-
-    private func nextLesson(after lesson: Lesson) -> Lesson? {
-        let catalog = LessonCatalog.shared
-        let next = catalog.next(after: lesson.id, level: progress.level, completed: progress.completed)
-        guard let next, next.id != lesson.id else {
-            // Everything done: the one after it in the list.
-            guard let i = catalog.lessons.firstIndex(of: lesson), catalog.lessons.count > 1 else { return nil }
-            return catalog.lessons[(i + 1) % catalog.lessons.count]
-        }
-        return next
-    }
-
-    private func openLessons(at lesson: Lesson? = nil) {
-        lessonPath = lesson.map { [$0] } ?? []
-        showLessons = true
-    }
-
-    /// A lesson call: her character switches (with the usual crossfade) and the call starts on it.
-    private func startLesson(_ lesson: Lesson, voice: String) {
-        let fromSheet = showLessons
-        showLessons = false
+    /// Every call opens as a video call with the chosen character; `practise` (from the recap) starts
+    /// that lesson right after her greeting. Before the very first call, "Tune to your voice" is
+    /// offered once (skippable).
+    private func startCall(practise: Lesson? = nil) {
         call.recap = nil
-        call.voiceId = voice
-        call.lesson = lesson
         videoMode = true
-        placeCall(afterSheet: fromSheet) { Task { await call.start() } }
-    }
-
-    /// Starts a call; before the very first one, offers "Tune to your voice" once (skippable).
-    private func placeCall(afterSheet: Bool = false, _ go: @escaping () -> Void) {
+        let go = { Task { await call.start(practise: practise) } }
         let defaults = UserDefaults.standard
-        guard !defaults.bool(forKey: VoiceLevel.offeredKey), VoiceLevel.enrolled() == nil else { return go() }
+        guard !defaults.bool(forKey: VoiceLevel.offeredKey), VoiceLevel.enrolled() == nil else { _ = go(); return }
         defaults.set(true, forKey: VoiceLevel.offeredKey)
-        pendingCall = go
-        Task {
-            if afterSheet { try? await Task.sleep(for: .milliseconds(600)) }  // let the lessons sheet close first
-            tuneBeforeCall = true
-        }
+        pendingCall = { _ = go() }
+        tuneBeforeCall = true
     }
 
     private var avatarShown: Bool { !call.inCall || videoMode }
@@ -189,7 +151,7 @@ struct ContentView: View {
     private var topBar: some View {
         HStack {
             // Same width on both sides so the logo is truly centred.
-            StreakPill(progress: progress).frame(width: 72, alignment: .leading)
+            Color.clear.frame(width: 72, height: 44)
             Spacer()
             // Wordmark: Leckerli One outlines (OFL, design/wordmark.svg) with the icon's smile.
             Image("Wordmark").resizable().renderingMode(.original).scaledToFit().frame(height: 34)
@@ -225,11 +187,6 @@ struct ContentView: View {
             .contentTransition(.opacity)
             .animation(.easeInOut(duration: 0.2), value: call.voiceId)
             characterPicker
-            if !call.isLoading && !call.needsBasic, let lesson = todaysLesson {
-                TodaysLessonCard(lesson: lesson, record: ProgressStore.shared.record(lesson.id), note: call.lessonNote,
-                                 open: { openLessons(at: lesson) }, openAll: { openLessons() })
-                    .padding(.horizontal, 16)
-            }
             if call.brainChoice == .smarter, case .downloading(let p) = models.state {
                 Text("Smarter brain downloading · \(Int(p * 100))%").font(.caption).foregroundStyle(.secondary)
             }
@@ -314,7 +271,7 @@ struct ContentView: View {
     /// The main button; while getting ready it shows progress inside it, never over the face.
     private var callButton: some View {
         // Every call opens as a video call; the learner can switch to chat inside the call.
-        Button { call.lesson = nil; videoMode = true; placeCall { Task { await call.start() } } } label: {
+        Button { startCall() } label: {
             HStack(spacing: 10) {
                 if call.isLoading { ProgressView().tint(.white) }
                 VStack(spacing: 2) {
@@ -388,6 +345,13 @@ struct ContentView: View {
                     Text("Listening")
                 } footer: {
                     Text("\(name) only answers a voice about as loud as yours, so a TV or people nearby don't count. Voice Isolation, in Microphone Mode, also filters them out. More Time lets you pause to think or say \"umm\" without \(name) jumping in; beginner, interview and exam lessons add a little more. With Hold to Talk, hold the mic button while you speak.")
+                }
+                Section {
+                    Toggle("Start Practice Automatically", isOn: $autoPractice)
+                } header: {
+                    Text("Practice")
+                } footer: {
+                    Text("On the first call of the day, \(name) offers a lesson (job interviews first). With this on, she starts it right after hello instead of asking. Say \"let's just chat\" to stop any time, or pick a lesson from Practise in a call.")
                 }
                 Section {
                     LabeledContent("Downloaded Models", value: storageBytes.formatted(.byteCount(style: .file)))
@@ -501,6 +465,11 @@ struct ContentView: View {
                         .background(.black.opacity(0.55), in: .rect(cornerRadius: 14))
                         .padding(.horizontal)
                 }
+                if let offer = call.offer {
+                    OfferChips(offer: offer, accept: call.acceptOffer, decline: call.declineOffer)
+                        .padding(.horizontal)
+                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                }
                 if call.hints.isOpen {
                     HintsPanel(engine: call.hints, herLine: captions ? nil : call.hints.hints?.herLine,
                                learnerSpeaking: call.voiceActive, onHear: call.playHint)
@@ -510,6 +479,7 @@ struct ContentView: View {
             }
             .frame(maxWidth: .infinity)
             .animation(.easeInOut(duration: 0.25), value: call.hints.isOpen)
+            .animation(.easeInOut(duration: 0.25), value: call.offer)
         }
     }
 
@@ -524,29 +494,66 @@ struct ContentView: View {
         VStack(spacing: 6) {
             Text(name).font(.title3.bold()).fontDesign(.rounded)
             HStack(spacing: 8) {
-                if call.usingSmarter {
-                    Image(systemName: "sparkles").foregroundStyle(Color.accentColor)
-                        .accessibilityLabel("Smarter brain")
-                }
-                Text(statusString)
-                if let startedAt = call.startedAt {
-                    if let lesson = call.lesson {
-                        LessonClock(lesson: lesson, startedAt: startedAt, spoken: call.spokenSeconds,
-                                    goalsMet: call.goalsMet.count, done: call.lessonDone)
-                    } else {
-                        Text(startedAt, style: .timer).monospacedDigit()
+                HStack(spacing: 8) {
+                    if call.usingSmarter {
+                        Image(systemName: "sparkles").foregroundStyle(Color.accentColor)
+                            .accessibilityLabel("Smarter brain")
+                    }
+                    Text(statusString)
+                    if let startedAt = call.startedAt {
+                        if let lesson = call.lesson, let lessonStart = call.lessonStartedAt {
+                            LessonClock(lesson: lesson, startedAt: lessonStart, spoken: call.lessonSpoken,
+                                        goalsMet: call.goalsMet.count, done: call.lessonDone)
+                        } else {
+                            Text(startedAt, style: .timer).monospacedDigit()
+                        }
                     }
                 }
+                .font(.subheadline)
+                .padding(.horizontal, 12).padding(.vertical, 5)
+                .glassEffect(.regular.tint(.black.opacity(0.35)), in: .capsule)
+                practiseMenu
             }
-            .font(.subheadline)
-            .padding(.horizontal, 12).padding(.vertical, 5)
-            .glassEffect(.regular.tint(.black.opacity(0.35)), in: .capsule)
             if let lesson = call.lesson {
                 GoalsPill(lesson: lesson, name: name, met: call.goalsMet, ticked: call.lastTicked)
                     .id(lesson.id)
             }
         }
         .padding(.top, 8)
+    }
+
+    /// The Practise menu beside the status pill: the lessons (interviews first, a tick on the ones done)
+    /// and, in a lesson, Stop Practice. Picking one turns this call into it (a native menu, so the
+    /// call keeps listening).
+    private var practiseMenu: some View {
+        let catalog = LessonCatalog.shared
+        let done = ProgressStore.shared.progress.completed
+        return Menu {
+            if call.lesson != nil {
+                Button("Stop Practice", systemImage: "stop.circle") { call.stopPractice() }
+            }
+            ForEach([true, false], id: \.self) { interviews in
+                Section(interviews ? "Job Interviews" : "More Practice") {
+                    ForEach(catalog.ordered.filter { $0.isInterview == interviews }) { lesson in
+                        Button { call.practise(lesson) } label: {
+                            Label {
+                                Text(lesson.title)
+                                Text("\(lesson.minutes) min" + (done.contains(lesson.id) ? " · Done" : ""))
+                            } icon: {
+                                Image(systemName: done.contains(lesson.id) ? "checkmark.circle.fill" : "circle")
+                            }
+                        }
+                        .disabled(call.lesson?.id == lesson.id)
+                    }
+                }
+            }
+        } label: {
+            Label("Practise", systemImage: "book.fill")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                .padding(.horizontal, 12).frame(minHeight: 34)
+        }
+        .glassEffect(.regular.tint(.black.opacity(0.35)), in: .capsule)
+        .accessibilityHint("Pick a lesson to practise in this call")
     }
 
     /// The same control bar in video and chat, five slots that never move: captions (dimmed in chat,

@@ -419,6 +419,8 @@ final class HintEngine {
     private(set) var hintsUsed = 0
     private(set) var events: [HintEvent] = []
     let repairs = Hints.repairs
+    /// The lesson's useful phrases, shown under the hints while a lesson runs (whole, like repairs).
+    var phrases: [HintOption] = []
 
     var backend: HintBackend
     private var level: HintLevel = .b1
@@ -572,7 +574,7 @@ final class HintEngine {
             openedThisTurn = false
         }
         guard openedThisTurn, let hints else { return nil }
-        let shown = hints.options + repairs
+        let shown = hints.options + phrases + repairs
         let match = Hints.classify(text, against: shown)
         events.append(HintEvent(herLine: hints.herLine, tierReached: tiers.deepest ?? tiers.start,
                                 shown: shown.map(\.full), matched: match, said: text))

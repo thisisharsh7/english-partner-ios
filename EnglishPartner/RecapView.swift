@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// After a lesson call: completed or practised, time and own speaking, goals met, up to 3 "say it
-/// better" lines to play in the character's voice, then Try again / Next lesson / Done.
-/// Research notes: lessons_implementation.md 4.5.
+/// After a call with a lesson, about the lesson part only (from the switch): completed or practised,
+/// time and own speaking, goals met, up to 3 "say it better" lines to play in the character's voice,
+/// the lesson's phrases, the streak, then Try again / Next lesson / Done.
+/// Research notes: lessons_implementation.md 4.5, seamless_lessons_flow.md.
 struct RecapView: View {
     let recap: LessonRecap
     let playing: String?
@@ -73,6 +74,11 @@ struct RecapView: View {
             Text(recap.completed ? "Lesson complete" : "Practised").font(.title.bold()).fontDesign(.rounded)
             Text(recap.completed ? lesson.title : "\(lesson.title): good try. Once more to finish it.")
                 .font(.subheadline).foregroundStyle(.white.opacity(0.8)).multilineTextAlignment(.center)
+            let streak = ProgressStore.shared.progress.streak()
+            if streak > 0 {
+                Label(streak == 1 ? "1 day of speaking" : "\(streak) days in a row", systemImage: "flame.fill")
+                    .font(.footnote).foregroundStyle(.white.opacity(0.8))
+            }
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
@@ -89,7 +95,7 @@ struct RecapView: View {
     }
 
     /// Written after the call by a short model session; while waiting, a placeholder. If it found
-    /// nothing (or failed), the lesson's own phrases instead: never made-up corrections.
+    /// nothing (or failed), no section: never made-up corrections. The lesson's phrases always follow.
     @ViewBuilder private var sayItBetter: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let better = recap.better, !better.isEmpty {
@@ -113,14 +119,14 @@ struct RecapView: View {
                     Text("\(recap.name) is looking over what you said…").font(.subheadline).foregroundStyle(.secondary)
                 }
                 .padding(.vertical, 6)
-            } else {
-                Text("PHRASES TO TRY NEXT TIME").font(.caption.bold()).foregroundStyle(.secondary)
-                ForEach(lesson.phrases, id: \.text) { phrase in
-                    HStack(spacing: 12) {
-                        Text(phrase.text).font(.body.weight(.medium))
-                        Spacer(minLength: 0)
-                        if !phrase.text.contains("...") { playButton(phrase.text) }  // "..." can't be said aloud
-                    }
+            }
+            Text("PHRASES TO TRY NEXT TIME").font(.caption.bold()).foregroundStyle(.secondary)
+                .padding(.top, recap.better?.isEmpty == false ? 10 : 0)
+            ForEach(lesson.phrases, id: \.text) { phrase in
+                HStack(spacing: 12) {
+                    Text(phrase.text).font(.body.weight(.medium))
+                    Spacer(minLength: 0)
+                    if !phrase.text.contains("...") { playButton(phrase.text) }  // "..." can't be said aloud
                 }
             }
         }

@@ -40,11 +40,41 @@ struct HintChips: View {
             ForEach(engine.hints?.options ?? []) { option in
                 HintChip(engine: engine, option: option, onHear: onHear)
             }
+            if !engine.phrases.isEmpty { PhraseRow(phrases: engine.phrases, onHear: onHear) }
             ForEach(engine.repairs) { option in
                 HintChip(engine: engine, option: option, onHear: onHear, compact: true)
             }
         }
         .animation(.easeInOut(duration: 0.25), value: engine.hints?.options.map(\.id))
+    }
+}
+
+/// A lesson's useful phrases in one scrolling row; tap one to hear it (unless it has a gap: "My name is ...").
+struct PhraseRow: View {
+    let phrases: [HintOption]
+    let onHear: (String) -> Void
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(phrases) { phrase in
+                    let sayable = !phrase.full.contains("...")
+                    Button { if sayable { onHear(phrase.full) } } label: {
+                        HStack(spacing: 4) {
+                            Text(phrase.full).font(.subheadline).lineLimit(1)
+                            if sayable { Image(systemName: "speaker.wave.2.fill").font(.caption2).opacity(0.7) }
+                        }
+                        .foregroundStyle(.white.opacity(0.85))
+                        .padding(.horizontal, 10).padding(.vertical, 6)
+                        .background(.white.opacity(0.08), in: .capsule)
+                    }
+                    .buttonStyle(PressStyle())
+                    .accessibilityLabel(phrase.full)
+                    .accessibilityHint(sayable ? "Plays it" : "")
+                }
+            }
+        }
+        .scrollClipDisabled()
     }
 }
 

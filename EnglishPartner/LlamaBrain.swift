@@ -12,6 +12,9 @@ protocol SpeakingBrain: AnyObject {
     /// heard, the line is dropped, and for a reply the learner's words that asked for it too: they are
     /// sent again with whatever the learner says next.
     func interrupted(heard: String)
+    /// The call turns into `lesson` (nil: back to free talk): her history starts again from that
+    /// scene's instructions, with `greeting` as her answer to `opening`. Nothing said before carries over.
+    func restart(lesson: Lesson?, name: String, opening: String, greeting: String)
 }
 
 extension Brain: SpeakingBrain {}
@@ -29,7 +32,7 @@ final class LlamaBrain: SpeakingBrain, @unchecked Sendable {
     private let vocab: OpaquePointer
     private let sampler: UnsafeMutablePointer<llama_sampler>
     private let queue = DispatchQueue(label: "llama")
-    private let prefix: String  // instructions + example turns + greeting, in ChatML
+    private var prefix: String  // instructions + example turns + greeting, in ChatML
     private var turns: [String] = []  // recent turns in ChatML, to rebuild when the context fills
     private let contextSize: Int32
     /// Where Maya's reply starts. Qwen3 small models think out loud unless given an empty thinking
@@ -68,15 +71,38 @@ final class LlamaBrain: SpeakingBrain, @unchecked Sendable {
         llama_sampler_chain_add(sampler, llama_sampler_init_temp(0.7))
         llama_sampler_chain_add(sampler, llama_sampler_init_dist(UInt32.random(in: 0...UInt32.max)))
 
-        var text = Self.chatml("system", lesson.map {
+        prefix = Self.seed(name: name, lesson: lesson, opening: "Hello!", greeting: greeting)
+        try queue.sync { try decode(tokenize(prefix)) }
+    }
+
+    /// Instructions, example turns (free talk only) and her opening line as the answer to `opening`.
+    private static func seed(name: String, lesson: Lesson?, opening: String, greeting: String) -> String {
+        var text = chatml("system", lesson.map {
             Persona.lessonInstructions(name: name, lesson: $0) + "\n" + Persona.safety + " " + Persona.lessonSafety
         } ?? (Persona.instructions(name: name) + "\n" + Persona.safety))
         for (learner, reply) in lesson == nil ? Array(Persona.examples.shuffled().prefix(4)) : [] {
-            text += Self.chatml("user", learner) + Self.chatml("assistant", reply.replacingOccurrences(of: "{name}", with: name))
+            text += chatml("user", learner) + chatml("assistant", reply.replacingOccurrences(of: "{name}", with: name))
         }
-        text += Self.chatml("user", "Hello!") + Self.chatml("assistant", greeting)
-        prefix = text
-        try queue.sync { try decode(tokenize(prefix)) }
+        return text + chatml("user", opening) + chatml("assistant", greeting)
+    }
+
+    /// Clears the KV cache and prefills the new scene on the queue, after any cancelled generation
+    /// has stopped, while she speaks the bridge line and opener (a few seconds of audio).
+    func restart(lesson: Lesson?, name: String, opening: String, greeting: String) {
+        let text = Self.seed(name: name, lesson: lesson, opening: opening, greeting: greeting)
+        queue.async {
+            let start = Date()
+            self.prefix = text
+            self.turns = []
+            self.lastLine = nil
+            llama_memory_clear(llama_get_memory(self.ctx), true)
+            do {
+                try self.decode(self.tokenize(text))
+                print(String(format: "brain restart: %.2f s to prefill %@", Date().timeIntervalSince(start), lesson?.id ?? "free talk"))
+            } catch {
+                print("brain restart failed: \(error)")
+            }
+        }
     }
 
     deinit {

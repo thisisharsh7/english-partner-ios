@@ -42,6 +42,11 @@ struct ChatView<Header: View, Controls: View>: View {
                 if !call.partial.isEmpty {
                     LiveBubble(text: call.partial).padding(.top, 14)
                 }
+                if let offer = call.offer {
+                    OfferChips(offer: offer, accept: call.acceptOffer, decline: call.declineOffer)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .padding(.top, 14)
+                }
                 if call.hints.isOpen && call.partial.isEmpty {
                     HintGhostBubble(engine: call.hints, learnerSpeaking: call.voiceActive, onHear: call.playHint)
                         .padding(.top, 14)
@@ -96,7 +101,7 @@ struct ChatView<Header: View, Controls: View>: View {
     /// Changes whenever anything visible changes (new line, streamed word, live words).
     private var version: Int {
         call.lines.count * 10_000 + (call.lines.last?.text.count ?? 0) * 10 + call.partial.count
-            + (call.phase == .thinking ? 1 : 0) + (call.hints.isOpen ? 2 : 0)
+            + (call.phase == .thinking ? 1 : 0) + (call.hints.isOpen ? 2 : 0) + (call.offer != nil ? 4 : 0)
     }
 
     private var emptyState: some View {

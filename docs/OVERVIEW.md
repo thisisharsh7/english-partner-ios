@@ -50,10 +50,17 @@ mic -> AudioIO (voice processing, echo cancellation)
 
 - **Start:** wordmark, the character in 3D, a portrait picker, the call button; gear or swipe up
   for Settings (brain, character, background, captions, storage, about, acknowledgements).
-- **Lessons:** a Today's lesson card and a streak pill on the start screen; a lessons sheet (level
-  chips, sections by category) and a detail with goals, phrases and who plays it. In a lesson call
-  a time ring and a goals pill sit under her name; after it, a recap. Lessons are data
-  (`Lessons/lessons.json`); progress is `progress.json` in Application Support.
+- **Lessons, inside a normal call:** no lesson screens before a call. On the first call of the day
+  her greeting offers one lesson (job interviews first, then the next unfinished one) with "Let's
+  practise" / "Just chat" chips; saying yes or tapping turns the same call into the lesson (the
+  brain restarts with the lesson's instructions while she says a bridge line and the opener; the
+  character stays). A Practise menu in the call header lists all 12; "let's practise an HR round"
+  works by voice, while a bare mention ("I have an interview tomorrow") only shows a chip. "Stop
+  the practice" or finishing goes back to chat in the same call. A time ring and goals pill show
+  during a lesson; at hang-up the recap covers only the lesson part. Offers: first call of the day,
+  none for 3 days after two declines; Settings > Start Practice Automatically skips the question.
+  Lessons are data (`Lessons/lessons.json`); progress and offer state are `progress.json` in
+  Application Support; the matching and offer rules live in `Lesson.swift`/`Progress.swift`.
 - **Video call:** full-screen avatar, captions, control bar (captions, mute with mic level,
   chat/video toggle, end).
 - **Chat:** the same header and control bar, bubbles over a blurred still of the character, a

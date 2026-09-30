@@ -1,8 +1,59 @@
 import SwiftUI
 
-/// In a lesson call: a small ring with the time left in the header (in place of the call timer),
-/// and a goals pill under it that opens to the checklist. The same in video and chat.
-/// Research notes: lessons_implementation.md 4.4.
+/// In a lesson: a small ring with the time left in the header (in place of the call timer), and a
+/// goals pill under it that opens to the checklist; her lesson offer as chips. The same in video and
+/// chat. Research notes: lessons_implementation.md 4.4, seamless_lessons_flow.md.
+
+enum LessonStyle {
+    /// The call button's green (darker than system green, so white text stays readable).
+    static let green = Color(red: 0.13, green: 0.55, blue: 0.25)
+    static let glass = Glass.regular.tint(.black.opacity(0.35))
+
+    static func time(_ seconds: Double) -> String {
+        let s = max(0, Int(seconds.rounded()))
+        return String(format: "%d:%02d", s / 60, s % 60)
+    }
+}
+
+/// Her offer as two chips, "Let's practise" and "Just chat" (one chip for a suggestion after a
+/// mention, "Practise: HR round?", or "Just chat" after an automatic start). Saying yes or no works too.
+struct OfferChips: View {
+    let offer: CallEngine.Offer
+    let accept: () -> Void
+    let decline: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            if offer.kind != .auto {
+                Button(action: accept) {
+                    VStack(spacing: 1) {
+                        Label(offer.kind == .mention ? "Practise: \(offer.lesson.title)?" : "Let's practise",
+                              systemImage: "play.fill")
+                            .font(.subheadline.weight(.semibold)).lineLimit(1)
+                        if offer.kind != .mention {
+                            Text("\(offer.lesson.title) · \(offer.lesson.minutes) min").font(.caption2).lineLimit(1).opacity(0.85)
+                        }
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 16).frame(minHeight: 44)
+                }
+                .buttonStyle(PressStyle())
+                .glassEffect(.regular.tint(Color.accentColor.opacity(0.75)), in: .capsule)
+            }
+            if offer.kind != .mention {
+                Button(action: decline) {
+                    Text(offer.kind == .auto ? "Just chat instead" : "Just chat")
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                        .padding(.horizontal, 16).frame(minHeight: 44)
+                }
+                .buttonStyle(PressStyle())
+                .glassEffect(LessonStyle.glass, in: .capsule)
+            }
+        }
+        .fontDesign(.rounded)
+        .sensoryFeedback(.impact(weight: .light), trigger: offer)
+    }
+}
 
 /// The ring fills as far as the slower of time and the learner's own speaking, so staying quiet
 /// doesn't fill it; the label says what's missing.
@@ -107,5 +158,23 @@ struct GoalsPill: View {
         .animation(.easeInOut(duration: 0.25), value: ticked)
         .sensoryFeedback(.success, trigger: met.count)
         .accessibilityHint(expanded ? "Hides the goals" : "Shows the goals")
+    }
+}
+
+/// An exam cue card (IELTS Part 2): the task, then the points to cover.
+struct CueCard: View {
+    let lines: [String]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let first = lines.first { Text(first).font(.headline).fontDesign(.rounded) }
+            ForEach(Array(lines.dropFirst().enumerated()), id: \.offset) { i, line in
+                Text(i == 0 ? line : "·  \(line)").font(.subheadline).foregroundStyle(.white.opacity(i == 0 ? 0.7 : 0.9))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(Color.white.opacity(0.08), in: .rect(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.accentColor.opacity(0.5), lineWidth: 1))
     }
 }

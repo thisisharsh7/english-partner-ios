@@ -17,6 +17,7 @@ struct Lesson: Codable, Identifiable, Hashable {
     let category: String
     let level: Level
     let minutes: Int
+    let aliases: [String]?    // what a learner may call it ("hr round", "cue card"), for spoken requests
     let role: Role
     let card: [String]?       // a cue card shown on screen (IELTS Part 2): the task, then its points
     let phrases: [Phrase]
@@ -27,13 +28,26 @@ struct Lesson: Codable, Identifiable, Hashable {
 
     /// Interview and exam practice: she gives the learner more time to think (TurnPacing).
     var highStakes: Bool { category == "Work and career" || category == "Exams" }
+    /// Job interview practice, offered before everything else (interview_first_plan.md).
+    var isInterview: Bool { category == "Work and career" }
+
+    /// Her line when a call turns into this lesson: who plays whom, from the role ("Great, I'll be the
+    /// job interviewer and you're the candidate for a junior role."), unless the lesson has its own.
+    var bridge: String {
+        if let bridge = role.bridge { return bridge }
+        func the(_ who: String) -> String {
+            for a in ["a ", "an "] where who.hasPrefix(a) { return "the " + who.dropFirst(a.count) }
+            return who
+        }
+        return "Great, I'll be \(the(role.character)) and you're \(the(role.learner))."
+    }
 
     struct Role: Codable, Hashable {
         let character: String  // who she plays: "a barista at a small cafe"
         let learner: String    // who the learner plays: "a customer"
         let scene: String      // one plain sentence, no quotes
         let direction: String? // an extra plain instruction for this scene, if it needs one
-        let voice: String      // suggested character (Persona.voices id)
+        let bridge: String?    // her line when the call switches to this lesson, when the role doesn't read well
     }
     struct Phrase: Codable, Hashable { let text: String; let hint: String? }
     struct Goal: Codable, Hashable, Identifiable {
@@ -372,24 +386,149 @@ struct LessonCatalog: Codable {
         }
     }
 
-    var categories: [String] {
-        var seen: [String] = []
-        for l in lessons where !seen.contains(l.category) { seen.append(l.category) }
-        return seen
-    }
-
     func lesson(_ id: String) -> Lesson? { lessons.first { $0.id == id } }
 
-    /// Today's lesson: the first one not yet completed at the chosen level, in file order; then any
-    /// not completed; then the first (everything done: practise again).
-    func today(level: Level?, completed: Set<String>) -> Lesson? {
-        lessons.first { (level == nil || $0.level == level) && !completed.contains($0.id) }
-            ?? lessons.first { !completed.contains($0.id) }
-            ?? lessons.first
+    /// The order lessons are offered and listed in: interview lessons first, then the rest, each in
+    /// file order.
+    var ordered: [Lesson] { lessons.filter(\.isInterview) + lessons.filter { !$0.isInterview } }
+
+    /// The lesson she offers: the first one not yet completed, in that order (an unfinished attempt
+    /// counts as not completed, so it comes back); everything done: the first again.
+    func pick(completed: Set<String>) -> Lesson? {
+        ordered.first { !completed.contains($0.id) } ?? ordered.first
     }
 
-    /// The lesson after `id` by the same rule, skipping `id` itself.
-    func next(after id: String, level: Level?, completed: Set<String>) -> Lesson? {
-        today(level: level, completed: completed.union([id]))
+    /// The lesson to offer after `id`: the next one not completed; everything done: the one after it.
+    func next(after id: String, completed: Set<String>) -> Lesson? {
+        let list = ordered
+        if let open = list.first(where: { $0.id != id && !completed.contains($0.id) }) { return open }
+        guard let i = list.firstIndex(where: { $0.id == id }), list.count > 1 else { return list.first { $0.id != id } }
+        return list[(i + 1) % list.count]
     }
+}
+
+/// Starting and leaving practice inside a call by voice, and the fixed lines she says for it
+/// (research notes: seamless_lessons_flow.md). Keywords only, so it works the same on every brain;
+/// checked by scripts/check_lessons.sh.
+enum Practice {
+    enum Answer: Equatable { case yes, no, other }
+
+    private static let yes = ["yes", "yeah", "yep", "yup", "ya", "sure", "okay", "alright", "all right",
+                              "lets do it", "lets do that", "lets do this", "lets go", "lets start", "lets begin",
+                              "lets try", "lets practise", "lets practice", "practise", "practice", "start",
+                              "haan", "haa", "haanji", "hanji", "han", "chalo", "theek hai", "thik hai", "why not",
+                              "of course", "go ahead", "sounds good", "ready", "definitely", "no problem"]
+    private static let no = ["no", "nope", "nah", "not now", "later", "just chat", "lets chat", "lets just talk",
+                             "lets talk", "just talk", "nahi", "nahin", "something else", "not today", "not really",
+                             "dont want", "skip", "another time"]
+
+    /// The learner's answer to her offer. A yes counts only in a short line (6 words or fewer): a
+    /// longer one is talk, and goes to the brain. A no wins over a yes ("no, let's just chat").
+    static func answer(_ text: String) -> Answer {
+        let words = Lesson.normalized(text)
+        let cleaned = strip(words, ["no problem", "no worries"])
+        if has(cleaned, no) { return .no }
+        if words.count <= 6 && has(words, yes) { return .yes }
+        return .other
+    }
+
+    /// Only a no ("no", "no thanks", "let's just chat"): she answers it with a fixed line.
+    static func isBareNo(_ text: String) -> Bool {
+        answer(text) == .no && Lesson.normalized(text).count <= 4
+    }
+
+    private static let verbs = ["practise", "practice", "practising", "practicing", "prepare for", "prepare me for",
+                                "mock", "role play", "roleplay", "rehearse", "help me prepare"]
+    /// Softer requests, which also come up in chat ("let's do coffee"): only for interview and exam lessons.
+    private static let softVerbs = ["lets do", "can we do", "could we do", "lets try", "help me with"]
+    /// Words that make a line about the past ("I had a mock interview yesterday"), not a request.
+    private static let past: Set<String> = ["yesterday", "had", "did", "was", "were", "went", "ago", "last"]
+    /// Aliases that name a kind of practice, not one lesson: the next unfinished lesson of that kind.
+    private static let generic: Set<String> = ["interview", "interviews", "job interview", "ielts"]
+
+    /// A spoken request to practise a lesson ("let's practise an HR round", "can we do a mock
+    /// interview?"): a request verb and a lesson's name or alias. The longest alias wins.
+    static func request(_ text: String, in lessons: [Lesson], completed: Set<String> = []) -> Lesson? {
+        let words = Lesson.normalized(text)
+        guard !words.contains(where: past.contains) else { return nil }
+        if has(words, verbs) { return named(words, in: lessons, completed: completed) }
+        if has(words, softVerbs) { return named(words, in: lessons.filter(\.highStakes), completed: completed) }
+        return nil
+    }
+
+    /// A lesson mentioned without asking for it ("I have an interview tomorrow"): only a suggestion
+    /// chip, never a switch. Interview and exam lessons only; everyday words (coffee, weekend) come up
+    /// too often in chat to suggest anything.
+    static func mention(_ text: String, in lessons: [Lesson], completed: Set<String> = []) -> Lesson? {
+        guard request(text, in: lessons, completed: completed) == nil else { return nil }
+        return named(Lesson.normalized(text), in: lessons.filter(\.highStakes), completed: completed)
+    }
+
+    private static let stops = ["stop the practice", "stop practice", "stop practising", "stop practicing",
+                                "stop the lesson", "stop the interview", "stop the roleplay", "end the practice",
+                                "end the lesson", "lets just chat", "can we just chat", "just chat", "lets stop",
+                                "can we stop", "no more practice", "enough practice", "back to chatting"]
+
+    /// In a lesson: the learner wants to stop it ("stop the practice", "let's just chat").
+    static func wantsStop(_ text: String) -> Bool { has(Lesson.normalized(text), stops) }
+
+    private static func named(_ words: [String], in lessons: [Lesson], completed: Set<String>) -> Lesson? {
+        var best: (lesson: Lesson, alias: [String])?
+        for lesson in lessons {
+            for alias in [lesson.title] + (lesson.aliases ?? []) {
+                let a = Lesson.normalized(alias)
+                guard !a.isEmpty, Lesson.contains(words, phrase: a) else { continue }
+                if let b = best, (b.alias.count, b.alias.joined().count) >= (a.count, a.joined().count) { continue }
+                best = (lesson, a)
+            }
+        }
+        guard let best else { return nil }
+        if generic.contains(best.alias.joined(separator: " ")), completed.contains(best.lesson.id) {
+            return lessons.first { $0.category == best.lesson.category && !completed.contains($0.id) } ?? best.lesson
+        }
+        return best.lesson
+    }
+
+    private static func has(_ words: [String], _ phrases: [String]) -> Bool {
+        phrases.contains { Lesson.contains(words, phrase: Lesson.normalized($0)) }
+    }
+
+    private static func strip(_ words: [String], _ phrases: [String]) -> [String] {
+        var text = " " + words.joined(separator: " ") + " "
+        for p in phrases { text = text.replacingOccurrences(of: " \(p) ", with: " ") }
+        return text.split(separator: " ").map(String.init)
+    }
+
+    // MARK: Her lines (fixed, so they are instant and always right)
+
+    private static func minutes(_ n: Int) -> String {
+        let words = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
+        return n < words.count ? words[n] : "\(n)"
+    }
+
+    /// The first call of the day: her greeting offers one lesson.
+    static func offer(_ lesson: Lesson, name: String, firstEver: Bool, triedBefore: Bool) -> String {
+        if triedBefore { return "Hi again! Last time we started \(lesson.title). Want another go, or shall we just chat?" }
+        let hello = firstEver ? "Hi, I'm \(name)!" : "Hey, good to see you!"
+        return "\(hello) Want to practise \(lesson.title) today? It's about \(minutes(lesson.minutes)) minutes. Or we can just chat."
+    }
+
+    /// Start practice automatically (Settings): the greeting before the lesson starts.
+    static func autoStart(_ lesson: Lesson, name: String, firstEver: Bool) -> String {
+        let hello = firstEver ? "Hi, I'm \(name)!" : "Hey, good to see you!"
+        return "\(hello) Let's practise \(lesson.title) today, about \(minutes(lesson.minutes)) minutes."
+    }
+
+    /// A call placed from the recap (Try again, Next lesson).
+    static func again(_ lesson: Lesson, retry: Bool) -> String {
+        retry ? "Hi again! Let's try \(lesson.title) once more." : "Hi again! Let's do \(lesson.title) now."
+    }
+
+    /// The learner's line that turns the brain's history into the lesson (the bridge and opener answer it).
+    static func switchPrompt(_ lesson: Lesson) -> String { "Let's practise \(lesson.title)." }
+    static let chatPrompt = "Let's just chat now."
+
+    static let declined = "Sure, let's just chat. How's your day going?"
+    static let stopped = "Sure, let's stop there. Nice work! What would you like to chat about?"
+    static func nextOffer(_ next: Lesson) -> String { "Want to try \(next.title) next, or just chat?" }
 }

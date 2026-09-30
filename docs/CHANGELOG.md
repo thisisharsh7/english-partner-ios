@@ -5,6 +5,15 @@ people would notice (the full list is `git log`).
 
 ## 30 Sep 2026
 
+- Lessons start inside a normal call (uncommitted, awaiting the owner's review). Tap Call as
+  before; on the first call of the day she offers one lesson ("Want to practise Tell me about
+  yourself today? About six minutes. Or we can just chat.") with two chips. Say yes or tap and the
+  same call becomes the lesson; anything else is a normal chat. A Practise menu in the call header,
+  "let's practise an HR round", and "stop the practice" work any time; after a lesson she offers the
+  next one or goes back to chatting. Two declines in a row pause the offer for 3 days; Settings >
+  Start Practice Automatically starts it without asking. Gone: the Today's lesson card, the streak
+  pill, the lessons sheet and detail page (the streak is one line in the recap now, and a lesson's
+  phrases are in the hint panel and the recap).
 - Interrupting her feels smarter (uncommitted, not yet run on the phone). After you cut her off she
   remembers only what you actually heard, so "what were you saying?" gets the right answer.
   "Mm-hmm", "yeah", "okay" and "I see" no longer stop her; "stop", "wait", "sorry?" or "hold on"

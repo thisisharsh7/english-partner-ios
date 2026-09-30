@@ -10,12 +10,12 @@
       "category": "Everyday",
       "level": "A1",
       "minutes": 3,
+      "aliases": ["introductions", "introducing myself", "introduce myself", "nice to meet you", "meeting someone new"],
       "role": {
         "character": "a friendly member of an English conversation club",
         "learner": "a new member on their first visit",
         "scene": "A small English club meeting on a Saturday afternoon.",
-        "direction": "Ask simple questions one at a time.",
-        "voice": "af_heart"
+        "direction": "Ask simple questions one at a time."
       },
       "phrases": [
         { "text": "My name is ...", "hint": "Say your name" },
@@ -60,12 +60,12 @@
       "category": "Everyday",
       "level": "A2",
       "minutes": 4,
+      "aliases": ["coffee", "cafe", "coffee shop", "ordering coffee", "barista", "wifi"],
       "role": {
         "character": "a barista at a small cafe",
         "learner": "a customer",
         "scene": "A busy cafe on a weekday morning.",
-        "direction": "Make up prices and the Wi-Fi password.",
-        "voice": "af_bella"
+        "direction": "Make up prices and the Wi-Fi password."
       },
       "phrases": [
         { "text": "Can I get a ..., please?", "hint": "Polite way to order" },
@@ -109,12 +109,12 @@
       "category": "Social",
       "level": "A2",
       "minutes": 4,
+      "aliases": ["small talk", "making friends", "someone new", "new classmate"],
       "role": {
         "character": "a friendly new classmate",
         "learner": "a student eating lunch alone",
         "scene": "The college canteen at lunchtime; you haven't met before.",
-        "direction": "Share small things about your week so the learner can find something in common.",
-        "voice": "af_kore"
+        "direction": "Share small things about your week so the learner can find something in common."
       },
       "phrases": [
         { "text": "How's your week going?", "hint": null },
@@ -157,12 +157,13 @@
       "category": "Social",
       "level": "A2",
       "minutes": 4,
+      "aliases": ["weekend chat", "talking about the weekend", "talk about my weekend"],
       "role": {
         "character": "a good friend",
         "learner": "your friend",
         "scene": "Monday morning, catching up before work or class.",
         "direction": "Share a little about your own weekend when asked.",
-        "voice": "am_michael"
+        "bridge": "Great, let's pretend we're good friends catching up on a Monday."
       },
       "phrases": [
         { "text": "I went to ...", "hint": "go becomes went" },
@@ -205,12 +206,12 @@
       "category": "Travel and errands",
       "level": "A2",
       "minutes": 5,
+      "aliases": ["airport", "checkin", "flight", "airline"],
       "role": {
         "character": "an airline check-in agent",
         "learner": "a passenger",
         "scene": "The check-in counter at Mumbai airport, early morning.",
-        "direction": "Ask for the passport and bags; make up the gate and times.",
-        "voice": "bf_isabella"
+        "direction": "Ask for the passport and bags; make up the gate and times."
       },
       "phrases": [
         { "text": "I'd like to check in for ...", "hint": "Your flight" },
@@ -254,12 +255,12 @@
       "category": "Travel and errands",
       "level": "B1",
       "minutes": 5,
+      "aliases": ["phone call", "booking", "appointment", "clinic", "calling"],
       "role": {
         "character": "a receptionist at a clinic, answering the phone",
         "learner": "a caller who wants an appointment",
         "scene": "A phone call to Sunrise Clinic on a weekday afternoon.",
-        "direction": "Offer a few days and times, and ask for the caller's name.",
-        "voice": "hf_beta"
+        "direction": "Offer a few days and times, and ask for the caller's name."
       },
       "phrases": [
         { "text": "Hi, I'm calling to book ...", "hint": "Say why you're calling" },
@@ -303,12 +304,12 @@
       "category": "Travel and errands",
       "level": "B1",
       "minutes": 5,
+      "aliases": ["complaint", "complaining", "complain", "customer care", "customer service", "refund"],
       "role": {
         "character": "a customer care agent for QuickBite, a food delivery app",
         "learner": "a customer whose dinner arrived late and cold",
         "scene": "A support phone call about tonight's food order.",
-        "direction": "First offer only a small coupon; agree to a refund only after the learner politely asks again.",
-        "voice": "hm_omega"
+        "direction": "First offer only a small coupon; agree to a refund only after the learner politely asks again."
       },
       "phrases": [
         { "text": "I'm calling about my order ...", "hint": null },
@@ -352,12 +353,12 @@
       "category": "Work and career",
       "level": "B1",
       "minutes": 6,
+      "aliases": ["interview", "interviews", "job interview", "tell me about yourself", "introduce yourself", "self introduction"],
       "role": {
         "character": "a job interviewer",
         "learner": "a candidate for a junior role",
         "scene": "A video interview for an entry-level job.",
-        "direction": "Ask one question at a time, and near the end ask if they have any questions.",
-        "voice": "bm_george"
+        "direction": "Ask one question at a time, and near the end ask if they have any questions."
       },
       "phrases": [
         { "text": "I recently graduated in ... from ...", "hint": null },
@@ -400,12 +401,12 @@
       "category": "Work and career",
       "level": "B2",
       "minutes": 8,
+      "aliases": ["hr", "h r", "aitch are", "hr round", "hr interview", "final round", "why should we hire you", "strengths and weaknesses"],
       "role": {
         "character": "an HR manager",
         "learner": "a candidate in the final HR round",
         "scene": "The HR round at a software company in Bengaluru.",
-        "direction": "Ask one question at a time about strengths, a weakness, why this company, salary and notice period.",
-        "voice": "hf_alpha"
+        "direction": "Ask one question at a time about strengths, a weakness, why this company, salary and notice period."
       },
       "phrases": [
         { "text": "My greatest strength is ..., for example ...", "hint": null },
@@ -449,12 +450,12 @@
       "category": "Exams",
       "level": "B1",
       "minutes": 5,
+      "aliases": ["ielts", "eye elts", "i elts", "ielts part one", "ielts part 1", "speaking test"],
       "role": {
         "character": "an IELTS speaking examiner",
         "learner": "a candidate in Speaking Part 1",
         "scene": "The IELTS speaking test, Part 1: short questions about everyday life.",
-        "direction": "Ask one short question at a time about home, work or study, and hobbies. Give no feedback.",
-        "voice": "bf_emma"
+        "direction": "Ask one short question at a time about home, work or study, and hobbies. Give no feedback."
       },
       "phrases": [
         { "text": "Well, actually ...", "hint": "A natural start" },
@@ -497,12 +498,12 @@
       "category": "Exams",
       "level": "B2",
       "minutes": 4,
+      "aliases": ["ielts part two", "ielts part 2", "cue card", "part two", "part 2"],
       "role": {
         "character": "an IELTS speaking examiner",
         "learner": "a candidate in Speaking Part 2",
         "scene": "The IELTS speaking test, Part 2: a one to two minute talk about a person who helped the learner.",
-        "direction": "Let the learner talk without interrupting, then ask one short question about it.",
-        "voice": "bm_george"
+        "direction": "Let the learner talk without interrupting, then ask one short question about it."
       },
       "card": [
         "Describe a person who helped you.",
@@ -553,12 +554,12 @@
       "category": "Fix common mistakes",
       "level": "B1",
       "minutes": 3,
+      "aliases": ["office english", "email", "global calls", "work calls", "do the needful"],
       "role": {
         "character": "a colleague from the company's US office",
         "learner": "a colleague from the India office",
         "scene": "A quick video call about an email the learner sent.",
-        "direction": "Ask what the learner means by do the needful, revert back, prepone and out of station, one at a time.",
-        "voice": "am_michael"
+        "direction": "Ask what the learner means by do the needful, revert back, prepone and out of station, one at a time."
       },
       "phrases": [
         { "text": "Could you please take care of this?", "hint": "Not: do the needful" },

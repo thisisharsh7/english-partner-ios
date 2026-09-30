@@ -7,7 +7,7 @@ import FoundationModels
 /// spoken pieces: the first at the first comma (3+ words) or after 10 words, later ones at
 /// sentence ends or long clauses.
 final class Brain {
-    private let instructions: String
+    private var instructions: String
     private var session: LanguageModelSession
     private let options = GenerationOptions(temperature: 0.65, maximumResponseTokens: 70)
 
@@ -31,7 +31,16 @@ final class Brain {
     /// `greeting` is what Maya already said to open the call. In a lesson she plays its scene with
     /// no generic example turns (they pull her out of the role), and the greeting is its opener.
     init(name: String, topic: String? = nil, greeting: String, lesson: Lesson? = nil) {
-        instructions = lesson.map { Persona.lessonInstructions(name: name, lesson: $0) }
+        let (text, entries) = Self.seed(name: name, topic: topic, lesson: lesson, opening: "Hello!", greeting: greeting)
+        instructions = text
+        session = LanguageModelSession(transcript: Transcript(entries: entries))
+        session.prewarm()
+    }
+
+    /// Instructions, example turns (free talk only) and her opening line as the answer to `opening`.
+    private static func seed(name: String, topic: String?, lesson: Lesson?, opening: String,
+                             greeting: String) -> (String, [Transcript.Entry]) {
+        let instructions = lesson.map { Persona.lessonInstructions(name: name, lesson: $0) }
             ?? Persona.instructions(name: name, topic: topic)
         var entries: [Transcript.Entry] = [.instructions(Transcript.Instructions(
             segments: [.text(.init(content: instructions))], toolDefinitions: []))]
@@ -40,10 +49,28 @@ final class Brain {
             entries.append(.response(Transcript.Response(
                 assetIDs: [], segments: [.text(.init(content: reply.replacingOccurrences(of: "{name}", with: name)))])))
         }
-        entries.append(.prompt(Transcript.Prompt(segments: [.text(.init(content: "Hello!"))])))
+        entries.append(.prompt(Transcript.Prompt(segments: [.text(.init(content: opening))])))
         entries.append(.response(Transcript.Response(assetIDs: [], segments: [.text(.init(content: greeting))])))
-        session = LanguageModelSession(transcript: Transcript(entries: entries))
-        session.prewarm()
+        return (instructions, entries)
+    }
+
+    /// The call turns into a lesson or back to free talk: a new session from a new transcript
+    /// (instructions can't change in a session), as `interrupted` does. Nothing said before carries
+    /// over. Waits for a cancelled reply or a pending cut first; the next reply waits for this.
+    func restart(lesson: Lesson?, name: String, opening: String, greeting: String) {
+        let (text, entries) = Self.seed(name: name, topic: nil, lesson: lesson, opening: opening, greeting: greeting)
+        aside = nil
+        lastLine = nil
+        let reply = current
+        current = nil
+        let earlier = cutting
+        cutting = Task {
+            await earlier?.value
+            await reply?.task?.value
+            self.instructions = text
+            self.session = LanguageModelSession(transcript: Transcript(entries: entries))
+            self.session.prewarm()
+        }
     }
 
     /// `note` is a plain line from code added after the learner's words (a lesson's steer back to

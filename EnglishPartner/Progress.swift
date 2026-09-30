@@ -10,6 +10,7 @@ struct LearnerProgress: Codable, Equatable {
     var dailyGoalSeconds = 300                 // 5 min spoken a day fills the ring
     var days: [String: Double] = [:]           // "2026-09-29": seconds spoken that day
     var lessons: [String: LessonRecord] = [:]  // by lesson id; unknown ids (removed lessons) are kept
+    var offers: Offers?                        // when she last offered a lesson (optional: older files lack it)
 
     struct LessonRecord: Codable, Equatable {
         var attempts = 0
@@ -18,6 +19,53 @@ struct LearnerProgress: Codable, Equatable {
         var bestGoals = 0
         var bestSpokenSeconds = 0.0            // most spoken, not fastest (that would reward rushing)
         var lastBetter: [[String]] = []        // the last recap's said/better pairs
+    }
+
+    /// Her lesson offer at the start of a call, kept from nagging: only on the first call of the day,
+    /// and after two declines in a row, none for the next 3 days (research: seamless_lessons_flow.md).
+    struct Offers: Codable, Equatable {
+        var lastCallDay: String?               // day key of the last call placed
+        var declines = 0                       // offers declined in a row
+        var pausedUntil: String?               // no offers before this day key
+    }
+    static let declinesToPause = 2
+    static let pauseDays = 3
+
+    /// This is the first call today (checked before `callStarted`).
+    func firstCallToday(_ date: Date = Date(), calendar: Calendar = .current) -> Bool {
+        offers?.lastCallDay != Self.dayKey(date, calendar: calendar)
+    }
+
+    /// She offers a lesson on this call: the first call of the day, and offers aren't paused.
+    func offerDue(_ date: Date = Date(), calendar: Calendar = .current) -> Bool {
+        guard firstCallToday(date, calendar: calendar) else { return false }
+        guard let until = offers?.pausedUntil else { return true }
+        return Self.dayKey(date, calendar: calendar) >= until
+    }
+
+    mutating func callStarted(_ date: Date = Date(), calendar: Calendar = .current) {
+        var o = offers ?? Offers()
+        o.lastCallDay = Self.dayKey(date, calendar: calendar)
+        offers = o
+    }
+
+    /// The learner said no (or anything but yes) to her offer.
+    mutating func offerDeclined(_ date: Date = Date(), calendar: Calendar = .current) {
+        var o = offers ?? Offers()
+        o.declines += 1
+        if o.declines >= Self.declinesToPause {
+            o.declines = 0
+            let resume = calendar.date(byAdding: .day, value: Self.pauseDays + 1, to: calendar.startOfDay(for: date))!
+            o.pausedUntil = Self.dayKey(resume, calendar: calendar)
+        }
+        offers = o
+    }
+
+    /// Any lesson started (offer, menu or asked for by voice): the declines start again from zero.
+    mutating func offerAccepted() {
+        guard offers?.declines ?? 0 > 0 || offers?.pausedUntil != nil else { return }
+        offers?.declines = 0
+        offers?.pausedUntil = nil
     }
 
     /// A day counts toward the streak at one minute spoken: a low bar, no freezes, no XP.
