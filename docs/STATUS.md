@@ -109,8 +109,8 @@ Pending decisions:
   Intelligence), Smarter (Qwen3-4B, 2.5 GB, optional).
 - 13 characters, all VRoid-based (see Characters below). Every character's voice is downloaded on
   the first call, so later calls work offline.
-- Mac app (`~/Developer/english-partner`, main) is in sync with iOS as of iOS `66e1e67`
-  (Mac `498194e`). Every iOS change gets ported there (see the memory rule / ask Claude).
+- Mac app (`~/Developer/english-partner`, main) is in sync with iOS as of iOS `42702fd`
+  (Mac `21d9d3e`). Every iOS change gets ported there (see the memory rule / ask Claude).
 - Landing page: https://saybol.pages.dev (Cloudflare Pages project `saybol`, D1 `saybol-waitlist`).
   Deploy with `site/deploy.sh`.
 
