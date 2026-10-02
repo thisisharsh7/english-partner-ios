@@ -44,12 +44,12 @@ final class VoiceTune {
                     print(String(format: "tuned: learner level %.1f dB", level))
                     self.state = .done
                 } else {
-                    self.state = .failed("I didn't hear enough. Read the sentences out loud, in your normal voice.")
+                    self.state = .failed("Didn't hear enough. Read them out loud.")
                 }
             } catch {
                 self?.stopAudio()
                 self?.state = .failed(Self.firstUse
-                    ? "Couldn't download voice detection. Check your internet and try again."
+                    ? "No internet. Try again when online."
                     : "Couldn't use the microphone: \(error.localizedDescription)")
             }
         }
@@ -168,7 +168,7 @@ struct TuneView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    Text("So \(name) answers only you, not a TV or people nearby. Sit where you usually do, hold the phone as in a call, and read these out loud in your normal voice.")
+                    Text("Read these out loud, holding the phone as in a call. Then \(name) ignores a TV or people nearby.")
                         .foregroundStyle(.secondary)
                     VStack(alignment: .leading, spacing: 12) {
                         ForEach(Array(VoiceTune.sentences.enumerated()), id: \.offset) { i, line in
@@ -180,13 +180,13 @@ struct TuneView: View {
                     }
                     .padding(16)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(.white.opacity(0.08), in: .rect(cornerRadius: 16))
+                    .background(.white.opacity(0.08), in: .rect(cornerRadius: 20))
                     status
                 }
                 .padding(20)
             }
             .safeAreaInset(edge: .bottom) { buttons.padding(20) }
-            .navigationTitle("Tune to Your Voice")
+            .navigationTitle("Tune to My Voice")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -204,7 +204,7 @@ struct TuneView: View {
         switch tune.state {
         case .ready:
             if VoiceLevel.enrolled() != nil {
-                Label("Already tuned. Do it again if you moved somewhere else or it misses you.", systemImage: "checkmark.circle")
+                Label("Tuned. Redo it if \(name) misses you.", systemImage: "checkmark.circle")
                     .font(.subheadline).foregroundStyle(.secondary)
             }
         case .preparing:
@@ -216,10 +216,10 @@ struct TuneView: View {
                     .font(.subheadline).foregroundStyle(.secondary)
             }
         case .done:
-            Label("Done. \(name) now listens for a voice as loud as yours.", systemImage: "checkmark.circle.fill")
-                .foregroundStyle(.green)
+            Label("Done. \(name) now listens for your voice.", systemImage: "checkmark.circle.fill")
+                .foregroundStyle(Color.accentColor)
         case .failed(let msg):
-            Text(msg).font(.subheadline).foregroundStyle(.orange)
+            Label(msg, systemImage: "exclamationmark.circle").font(.subheadline).foregroundStyle(.orange)
         }
     }
 
@@ -240,7 +240,7 @@ struct TuneView: View {
             Button { close() } label: {
                 Text(beforeCall ? "Start the Call" : "Done").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
             }
-            .buttonStyle(.glassProminent).tint(Color(red: 0.13, green: 0.55, blue: 0.25))
+            .buttonStyle(.glassProminent).tint(LessonStyle.green)
         }
     }
 

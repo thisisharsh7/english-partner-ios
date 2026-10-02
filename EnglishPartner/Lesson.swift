@@ -32,14 +32,36 @@ struct Lesson: Codable, Identifiable, Hashable {
     var isInterview: Bool { category == "Work and career" }
 
     /// Her line when a call turns into this lesson: who plays whom, from the role ("Great, I'll be the
-    /// job interviewer and you're the candidate for a junior role."), unless the lesson has its own.
-    var bridge: String {
-        if let bridge = role.bridge { return bridge }
+    /// barista at a small cafe, and you're the customer."), unless the lesson has its own.
+    var bridge: String { bridge(great: true) }
+
+    /// `great: false` when nobody said yes (an automatic start, a menu pick, a call from the recap):
+    /// the same line without "Great, ".
+    func bridge(great: Bool) -> String {
         func the(_ who: String) -> String {
             for a in ["a ", "an "] where who.hasPrefix(a) { return "the " + who.dropFirst(a.count) }
             return who
         }
-        return "Great, I'll be \(the(role.character)) and you're \(the(role.learner))."
+        let line = role.bridge ?? "Great, I'll be \(the(role.character)), and you're \(the(role.learner))."
+        guard !great, line.hasPrefix("Great, ") else { return line }
+        let rest = line.dropFirst("Great, ".count)
+        return rest.prefix(1).uppercased() + rest.dropFirst()
+    }
+
+    /// Whole minutes left, rounded up (for "About 2 min left"); nil once the time is up.
+    func minutesLeft(elapsed: Double) -> Int? {
+        let left = Double(minutes * 60) - elapsed
+        return left > 0 ? Int((left / 60).rounded(.up)) : nil
+    }
+
+    /// What the lesson still needs once its time is up ("Talk 20 s more", "1 goal left").
+    func missing(elapsed: Double, spoken: Double, goalsMet: Int) -> String? {
+        guard elapsed >= Double(minutes * 60) else { return nil }
+        let speakLeft = Double(completion.speakSeconds) - spoken
+        if speakLeft > 0 { return "Talk \(Int(speakLeft.rounded(.up))) s more" }
+        let goalsLeft = completion.goals - goalsMet
+        if goalsLeft > 0 { return goalsLeft == 1 ? "1 goal left" : "\(goalsLeft) goals left" }
+        return nil
     }
 
     struct Role: Codable, Hashable {
@@ -506,17 +528,23 @@ enum Practice {
         return n < words.count ? words[n] : "\(n)"
     }
 
+    /// "Tell me about yourself, about six minutes." (a title that is a question ends its own sentence).
+    private static func titled(_ lesson: Lesson) -> String {
+        let length = "about \(minutes(lesson.minutes)) minutes."
+        return lesson.title.hasSuffix("?") ? "\(lesson.title) It's \(length)" : "\(lesson.title), \(length)"
+    }
+
     /// The first call of the day: her greeting offers one lesson.
     static func offer(_ lesson: Lesson, name: String, firstEver: Bool, triedBefore: Bool) -> String {
         if triedBefore { return "Hi again! Last time we started \(lesson.title). Want another go, or shall we just chat?" }
-        let hello = firstEver ? "Hi, I'm \(name)!" : "Hey, good to see you!"
-        return "\(hello) Want to practise \(lesson.title) today? It's about \(minutes(lesson.minutes)) minutes. Or we can just chat."
+        if firstEver { return "Hi, I'm \(name)! Want to try a short lesson? \(titled(lesson)) Or we can just chat." }
+        return "Hey, good to see you! Want to do a short lesson today? \(titled(lesson)) Or we can just chat."
     }
 
-    /// Start practice automatically (Settings): the greeting before the lesson starts.
+    /// Start lessons automatically (Settings): the greeting before the lesson starts.
     static func autoStart(_ lesson: Lesson, name: String, firstEver: Bool) -> String {
         let hello = firstEver ? "Hi, I'm \(name)!" : "Hey, good to see you!"
-        return "\(hello) Let's practise \(lesson.title) today, about \(minutes(lesson.minutes)) minutes."
+        return lesson.title.hasSuffix("?") ? "\(hello) Today's lesson: \(titled(lesson))" : "\(hello) Today's lesson is \(titled(lesson))"
     }
 
     /// A call placed from the recap (Try again, Next lesson).
@@ -529,6 +557,16 @@ enum Practice {
     static let chatPrompt = "Let's just chat now."
 
     static let declined = "Sure, let's just chat. How's your day going?"
-    static let stopped = "Sure, let's stop there. Nice work! What would you like to chat about?"
-    static func nextOffer(_ next: Lesson) -> String { "Want to try \(next.title) next, or just chat?" }
+    /// Stopping a lesson early: no praise (a stop isn't a success); after a minute or more of the
+    /// learner's own speech, the fact of it.
+    static func stopped(spoken: Double) -> String {
+        guard spoken >= 60 else { return "Sure, let's stop there. What would you like to chat about?" }
+        let n = Int(spoken / 60)
+        let time = n == 1 ? "a minute" : "\(minutes(n)) minutes"
+        return "Sure, let's stop there. You spoke for over \(time). What would you like to chat about?"
+    }
+    /// After a finished lesson, as herself, 0.8 s after the closer: the next lesson, or none.
+    /// ("Nice," marks a real event, the lesson finished, and is said only then.)
+    static func nextOffer(_ next: Lesson) -> String { "Nice, that's the lesson done. Want to try \(next.title) next, or just chat?" }
+    static let noNext = "Nice, that's the lesson done. We can keep chatting, or hang up whenever you like."
 }

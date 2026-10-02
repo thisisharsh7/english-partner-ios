@@ -3,5 +3,5 @@
 set -e
 cd "$(dirname "$0")/.."
 out="${TMPDIR:-/tmp}/check_lessons"
-swiftc -parse-as-library -enable-bare-slash-regex -o "$out" EnglishPartner/Lesson.swift EnglishPartner/Progress.swift scripts/check_lessons.swift
+swiftc -parse-as-library -enable-bare-slash-regex -o "$out" EnglishPartner/Lesson.swift EnglishPartner/Recap.swift EnglishPartner/Progress.swift EnglishPartner/Brain.swift EnglishPartner/Persona.swift EnglishPartner/Variety.swift scripts/check_lessons.swift
 "$out" EnglishPartner/Lessons/lessons.json

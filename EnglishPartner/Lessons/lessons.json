@@ -14,6 +14,7 @@
       "role": {
         "character": "a friendly member of an English conversation club",
         "learner": "a new member on their first visit",
+        "bridge": "Great, I'll be a member of the English club, and it's your first visit.",
         "scene": "A small English club meeting on a Saturday afternoon.",
         "direction": "Ask simple questions one at a time."
       },
@@ -259,6 +260,7 @@
       "role": {
         "character": "a receptionist at a clinic, answering the phone",
         "learner": "a caller who wants an appointment",
+        "bridge": "Great, I'll be the clinic receptionist, and you're calling for an appointment.",
         "scene": "A phone call to Sunrise Clinic on a weekday afternoon.",
         "direction": "Offer a few days and times, and ask for the caller's name."
       },
@@ -308,6 +310,7 @@
       "role": {
         "character": "a customer care agent for QuickBite, a food delivery app",
         "learner": "a customer whose dinner arrived late and cold",
+        "bridge": "Great, I'll be customer care at QuickBite, and your dinner arrived late and cold.",
         "scene": "A support phone call about tonight's food order.",
         "direction": "First offer only a small coupon; agree to a refund only after the learner politely asks again."
       },
@@ -357,6 +360,7 @@
       "role": {
         "character": "a job interviewer",
         "learner": "a candidate for a junior role",
+        "bridge": "Great, I'll be the job interviewer, and you're the candidate.",
         "scene": "A video interview for an entry-level job.",
         "direction": "Ask one question at a time, and near the end ask if they have any questions."
       },
@@ -454,6 +458,7 @@
       "role": {
         "character": "an IELTS speaking examiner",
         "learner": "a candidate in Speaking Part 1",
+        "bridge": "Great, I'll be the IELTS examiner, and you're the candidate.",
         "scene": "The IELTS speaking test, Part 1: short questions about everyday life.",
         "direction": "Ask one short question at a time about home, work or study, and hobbies. Give no feedback."
       },
@@ -502,6 +507,7 @@
       "role": {
         "character": "an IELTS speaking examiner",
         "learner": "a candidate in Speaking Part 2",
+        "bridge": "Great, I'll be the IELTS examiner, and you're the candidate.",
         "scene": "The IELTS speaking test, Part 2: a one to two minute talk about a person who helped the learner.",
         "direction": "Let the learner talk without interrupting, then ask one short question about it."
       },
@@ -558,6 +564,7 @@
       "role": {
         "character": "a colleague from the company's US office",
         "learner": "a colleague from the India office",
+        "bridge": "Great, I'll be your colleague in the US office, and you're in the India office.",
         "scene": "A quick video call about an email the learner sent.",
         "direction": "Ask what the learner means by do the needful, revert back, prepone and out of station, one at a time."
       },

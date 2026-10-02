@@ -175,3 +175,29 @@ final class ProgressStore {
         }
     }
 }
+
+/// "Say it better" after a free-talk call (competitor_lessons_improvements.md 4): a light recap when
+/// the chat had enough of the learner in it, and the learner's choice about it, asked once on the
+/// first one (UserDefaults, so Reset clears it). Never in the call: free talk stays uninterrupted.
+enum ChatTips: String {
+    case notAsked, on, off
+
+    static let key = "tipsAfterChats"
+    static let minTurns = 3
+    static let minSpoken = 20.0   // seconds of the learner's own speaking (voice detection)
+
+    static func current(_ defaults: UserDefaults = .standard) -> ChatTips {
+        defaults.string(forKey: key).flatMap(ChatTips.init) ?? .notAsked
+    }
+
+    /// The Settings switch: not asked yet counts as On (the recap is how it gets asked).
+    var isOn: Bool { self != .off }
+    /// The recap asks "Want tips after chats?" only while the learner hasn't answered.
+    var asks: Bool { self == .notAsked }
+
+    /// A free-talk recap at hang-up: tips aren't Off, no lesson ran in the call (that has its own
+    /// recap, or none, as before), and the learner took enough turns and spoke for a while.
+    static func shows(_ pref: ChatTips, hadLesson: Bool, learnerTurns: Int, spoken: Double) -> Bool {
+        pref.isOn && !hadLesson && learnerTurns >= minTurns && spoken >= minSpoken
+    }
+}

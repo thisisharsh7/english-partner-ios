@@ -4,9 +4,76 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 30 Sep 2026 (seamless lessons)
+Last updated: 1 Oct 2026 (she stops repeating herself)
 
-## Uncommitted, awaiting owner review (30 Sep)
+## Uncommitted, awaiting owner review (1 Oct)
+
+**She stops repeating herself** (1 Oct, NOT committed; harness + tables: scratchpad repetition/):
+`ChatVariety` (Variety.swift, pure, `scripts/check_variety.sh`) in CallEngine for free talk: tracks her
+last 8 questions; after a repeated question, or a bland/dead-end answer ("Yes.", "I don't know"), the
+note names a fresh topic from the character's pool (`Persona.topics`, 3 per voice + 18 shared, none twice
+a call, never one she raised), then one follow-up on it. `EchoGate` in both brains: a reply that starts
+with a line from her last 6 replies is dropped unheard and asked again once (Apple: the turns holding
+that line leave the transcript, temp 0.9; Qwen: KV rollback). Greetings: 8 + 1 per accent, never the
+last call's (UserDefaults `lastGreeting`). Example turns hold no learner facts (Red Fort gone), fewer
+end in a question. Qwen penalties 64 / 1.1 / freq 0.1 / presence 0.3; `answer` (recap) is greedy and
+unpenalised. Long calls: Apple trims at ~9k transcript chars before overflow, Qwen on rebuild; both add
+`ChatVariety.summary` (what the learner told her, what she asked) to the next prompt. Mac harness:
+repeated questions per 72 turns Basic 24 -> 3, Apple 14 -> 9 (no more 20-turn verbatim loops), Smarter 4 -> 1; 48-turn call Basic 20 -> 7. Apple openers got worse (12 -> 20, "Okay. Do you..."). Not on the phone yet (it was unavailable).
+
+**Lesson start and end redesign** (1 Oct, NOT committed; spec: lesson_start_end_ux.md 5, items 1-12):
+one `CallRecapView` (RecapView.swift) over `CallRecap` (Recap.swift, pure, in check_lessons) replaces
+RecapView + ChatRecapView: fact-based headline, one stats line, <= 2 pairs, partial-only "Next time"
+goals, Lesson phrases / Your conversation disclosures (free-talk transcript in memory only), footer,
+one prominent button (Next lesson unless declined in the call / Try again on partial / Done), 30 s
+pairs timeout. In call: closer alone, then `lessonFinished` (header "Lesson done", pulse, .success),
++0.8 s `Practice.nextOffer`/`noNext` as her own bubble, .next chips expire after 20 s (`OfferKind`),
+"Lesson done" holds 2 s after the lesson ends, talk after a finished lesson goes back to chat. Switch:
+one-line chips, medium haptic + pulse, ring + "Goals 0/3", 3 s "Next: goal" peek, bridge/opener as
+caption beats, no "Great," without a yes, long-role bridges in lessons.json. No countdown; menu
+"About n min left"; time-up missing piece peeks once. Chat dividers (`CallEngine.marks`), VoiceOver
+announcements and header label. Checks + compile pass; not yet ported to the Mac app.
+
+**Coach-only persona, honest praise** (1 Oct, NOT committed; competitor_lessons_improvements.md 2):
+`Persona.coach` (coach never a date, teen-safe, praise only something specific) in both instruction
+sets, so it now reaches Apple FM too; `Persona.exampleTurns` always seeds one boundary and one honest
+turn; `Brain.unsafe` also blocks babe/sweetheart/love you/you're cute and now filters Apple FM output;
+`Persona.note` adds a plain line after a flirt or a "how's my English" question (both brains);
+`PraiseGate` drops "Great job!"/"You're doing great" anywhere, "That's great!" at the start after 1-3
+words, and an opening "Sure!" to a flirt; `Practice.stopped(spoken:)`. Mac test of all three brains (22 prompts x 2):
+scratchpad coach_test/results.md. Checks pass (check_lessons incl. the new asserts, turn gate, hints,
+compile). Not yet run on the phone; not yet ported to the Mac app.
+
+**Speaking speed that works** (1 Oct, NOT committed; competitor_lessons_improvements.md 1):
+Settings > Listening > Speaking Speed (Slower / Normal / Faster = Kokoro 0.8 / 0.95 / 1.08, UserDefaults
+`speakingSpeed`; A1 lessons 0.1 slower, min 0.75). In a call "slow down", "too fast", "dheere bolo",
+"speak faster", "you can go faster"... move it one step at once and save it; she says a fixed line at
+the new speed and the brain is skipped, unless the line also asks a question (then the brain answers
+at the new speed). Matching: `SpeakingSpeed.request` (SpeakingSpeed.swift), checked by
+`scripts/check_speed.sh` (incl. false positives). Mac Kokoro run: same sentence 4.97 / 4.15 / 3.83 s;
+lip sync follows (0.025 s per frame at every speed). Not yet run on the phone; not ported to the Mac app.
+
+**Free-talk "say it better" recap** (1 Oct, NOT committed; competitor_lessons_improvements.md 4):
+after a call that stayed free talk (3+ learner turns, 20+ s spoken) a light recap: headline with the
+call length, up to 3 pairs from `LessonJudge.sayItBetter(lesson: nil)` playable in her voice, or "No
+corrections this time", Done. First one asks once "Want tips after chats? Yes / Not now"
+(UserDefaults `tipsAfterChats`, `ChatTips` in Progress.swift); Settings > Tips After Chats. Off skips
+the recap, minutes still saved. Pairs are not stored. Calls with a lesson: lesson recap as before.
+Checks pass (check_lessons incl. ChatTips, turn gate, hints, compile). Not yet run on the phone.
+
+**UI clutter cuts and polish** (1 Oct, on top of 1b9d4d9, NOT committed; spec: ui_details_audit.md):
+one header capsule (name, timer or lesson ring + goal count, "Muted"/long "Thinking…" only; tap
+for the Lessons menu with the goals, cue card, Stop Lesson, Other Lessons); 4-button bar (Captions
+only in Settings); one transient slot above the bar (`ContentView.transient`: error > hints > cue
+card > offer > notice > tip; tip one line, 8 s; Smarter fallback notice in the call, 4 s); hints
+2 options + 1 repair, no label, no phrase row, Hint button always enabled (opens when she's done);
+IELTS cue card its own card, closes after 60 s or Hide; start screen: the Basic download is the one
+button, first-download note is its subtitle, errors on a scrim; Settings 6 rows + Listening/About
+pages; copy pass, "Lesson" wording, 44 pt targets, VoiceOver, radii/fills/timings, haptics on mute,
+Chat/Video, End; web "Loading…" gone. Not touched (the lesson polish work owns them): offer and
+mention chips' content, the switch moment, RecapView. Checks and compile pass; device run: see the
+session report.
+
 
 **Seamless lessons** (30 Sep, on top of 9921fe8, NOT committed; research: seamless_lessons_flow.md):
 lessons now start inside a normal call. First call of the day: her greeting offers the next lesson
@@ -46,6 +113,54 @@ Pending decisions:
   (Mac `498194e`). Every iOS change gets ported there (see the memory rule / ask Claude).
 - Landing page: https://saybol.pages.dev (Cloudflare Pages project `saybol`, D1 `saybol-waitlist`).
   Deploy with `site/deploy.sh`.
+
+## Speed (1 Oct, targets; check on the phone before every TestFlight build)
+
+Targets, from the moment the turn end is decided to her first word ("timing: first word" minus
+the wait, = the "reply after" log): **Standard <= 1.5 s, Basic <= 2.5 s, Smarter <= 3.5 s**
+(median per call, printed at hang-up as "timing: call first word median"). **Recap pairs ready
+<= 8 s** after hang-up (the stats show at once with a placeholder). On top of that comes the
+pacing wait: 1.02 s at the default (More) when Smart Turn and the words agree, 1.79 s when Smart
+Turn is unsure (3 of 5 test clips), 0.77 / 1.54 s on Normal. Device checklist and how to read the
+logs: research note speed_budget.md. Mac bench: `scripts/bench_latency.sh` (tests/latency).
+
+Measured on the Mac (M1 MacBook Air 8 GB, fanless; best clean runs, the Mac was shared with other
+builds and swapping, so worst runs were 3-10x slower) and **estimated** for the iPhone 16 (A18:
+~60 GB/s vs M1 68 GB/s, 5-core vs 7-core GPU, faster Neural Engine; Apple's 0.6 ms per prompt
+token and ~30 tok/s for its own model):
+
+| Step | Mac measured | iPhone 16 estimate |
+|---|---|---|
+| Speech recogniser final text | 0.14-0.25 s | 0.15-0.3 s |
+| Smart Turn (inside the wait) | 3-13 ms | ~5-15 ms |
+| Basic (Qwen3-1.7B) first token / first piece / speed | 0.17-0.32 s / 0.22-0.60 s / 25-42 tok/s | 0.25-0.45 s / 0.4-0.8 s / 20-25 tok/s |
+| Smarter (Qwen3-4B) first token / first piece / speed | 0.6-1.2 s / 0.8-2.8 s (median ~1.4) / 7-10 tok/s (swapping) | 0.7-1.2 s / 1.2-2.0 s / 9-13 tok/s |
+| Standard (Apple) first token | 0.9-34 s: not usable as a figure (even a one-line session took 5-13 s on this 8 GB Mac) | 0.3-0.7 s, first piece 0.4-0.9 s |
+| Voice (Kokoro) first piece, 4-6 words | 0.16-0.17 s warm (12 words 0.30 s); 1.5 s first call per launch; 2.4 s the first time each length runs after install | 0.1-0.25 s |
+| Lesson switch (brain restart) | Basic 0.9 s, Smarter 2.6-5.7 s, Apple ~0 (new session; the instructions are read on the next reply) | Basic 1.2-1.8 s, Smarter 3-5 s; hidden behind the bridge line and the opener |
+| Recap, 6 / 12 lines | Basic 3.2-4.0 / 10.9-12.3 s; Smarter 7.0 / 21.1 s; Apple 3.6-44 / 21-81 s (Mac not usable) | Standard ~3-4 / 6-9 s; Basic 5-6 / 15-18 s; Smarter 9-12 / 25-35 s |
+
+Budget (turn end -> first word = recogniser + first piece + voice), iPhone 16 estimate:
+Standard ~1.0 s (0.7-1.4), Basic ~1.0 s (0.7-1.3), Smarter ~2.0 s (1.6-2.5): all inside the targets.
+Felt from when the learner stops (adding the 1.0-1.8 s wait): Standard and Basic 2.0-2.8 s,
+Smarter 3.0-3.8 s. Recap: Standard borderline at 12 lines, Basic and Smarter over 8 s.
+Replies already stream: the first piece is cut at the first comma after 3+ words, any sentence end,
+or 10 words, and is spoken while the rest is written.
+
+Top optimisations (not built; owner to choose):
+1. Start her reply during the wait: when Smart Turn says finished and the words end a sentence,
+   run the brain and voice the first piece at the first quiet chunk, play it when the turn ends,
+   throw it away (Qwen: roll the cache back as `interrupted` does) if the learner goes on. Hides up
+   to ~1 s of the felt delay on every brain (realtime_human_feel.md has the plan).
+2. Recap during the call: review the learner's lines 6 at a time as the call goes (Apple runs out
+   of process; Qwen only while the learner talks), so hang-up waits for at most one batch (~3-6 s).
+   Then prefer Qwen3-4B for the recap when it's loaded (better fixes, correction_quality.md) without
+   breaking the 8 s target; give `LlamaBrain.answer` a greedy sampler. The placeholder stays.
+3. Voice warm-up at call start: synthesize a few silent dummy pieces of different lengths while the
+   greeting plays (the first run of a new length after install took 2.4 s on the Mac).
+4. Smarter only: cut the first piece at 6 words instead of 10 (each token is ~0.1 s at 10 tok/s).
+5. Apple: call `prewarm()` again when the learner starts talking, in case the model was unloaded
+   during a long turn; shorter lesson instructions shorten the Qwen restart (already hidden).
 
 ## In progress
 
@@ -153,6 +268,12 @@ Other candidates from research on 29 Sep (owner to choose):
 - Free only: no paid tools, artists or assets.
 - Characters look 18-24, friendly, modestly dressed; no school uniforms.
 - Keep the app small: ship only what is used (app is ~48 MB before model downloads).
+- Characters are English coaches, never romantic, flirty or sexual, on every brain (Apple FM, Basic,
+  Smarter): `Persona.coach` in free talk and lesson instructions, a boundary and an honest example
+  turn in every free-talk seed, a code note after a flirt (`Persona.note`), and the romance words in
+  `Brain.unsafe` for all brains. Praise is
+  only for something specific the learner did; empty opening praise is held back in code
+  (`PraiseGate`), and the stop-lesson line praises only after 60 s or more of speaking.
 
 ## Where to look
 

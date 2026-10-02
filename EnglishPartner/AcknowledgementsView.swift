@@ -33,10 +33,10 @@ struct AcknowledgementsView: View {
     var body: some View {
         List {
             section("Software", software)
-            section("AI models", models)
-            section("Pictures and fonts", assets)
+            section("AI Models", models)
+            section("Pictures and Fonts", assets)
             Section {
-                NavigationLink("Full licence texts") { LicenceText() }
+                NavigationLink("Full Licence Texts") { LicenceText() }
             }
         }
         .navigationTitle("Acknowledgements")

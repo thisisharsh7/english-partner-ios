@@ -160,9 +160,63 @@ struct CheckLessons {
         expect(catalog.next(after: "b1-tell-me-about-yourself", completed: ["b1-tell-me-about-yourself"])?.id == "b2-hr-round", "next after the first")
         expect(catalog.next(after: "b2-hr-round", completed: [])?.id == "b1-tell-me-about-yourself", "next: an earlier unfinished one")
         expect(catalog.next(after: "b1-office-english", completed: Set(ordered))?.id == "b1-tell-me-about-yourself", "all done: wraps around")
-        expect(catalog.lesson("b1-tell-me-about-yourself")!.bridge == "Great, I'll be the job interviewer and you're the candidate for a junior role.",
-               "bridge from the role: \(catalog.lesson("b1-tell-me-about-yourself")!.bridge)")
+        expect(catalog.lesson("a2-coffee-wifi")!.bridge == "Great, I'll be the barista at a small cafe, and you're the customer.",
+               "bridge from the role: \(catalog.lesson("a2-coffee-wifi")!.bridge)")
+        expect(catalog.lesson("b1-tell-me-about-yourself")!.bridge == "Great, I'll be the job interviewer, and you're the candidate.",
+               "a long learner role has its own bridge")
         expect(catalog.lesson("a2-weekend")!.bridge.hasPrefix("Great, let's pretend"), "a lesson's own bridge")
+        // Nobody said yes (automatic start, menu pick, call from the recap): no "Great,".
+        expect(catalog.lesson("a2-coffee-wifi")!.bridge(great: false) == "I'll be the barista at a small cafe, and you're the customer.",
+               "bridge without Great: \(catalog.lesson("a2-coffee-wifi")!.bridge(great: false))")
+        expect(catalog.lesson("a2-weekend")!.bridge(great: false) == "Let's pretend we're good friends catching up on a Monday.",
+               "own bridge without Great")
+        for l in lessons {
+            expect(l.bridge.count <= 90, "\(l.id): the bridge is one caption beat (\(l.bridge.count) chars)")
+            expect(!l.bridge(great: false).contains("Great"), "\(l.id): no Great when nobody said yes")
+        }
+
+        // Her spoken offer carries the title and length; no "practise" on the lines she says for lessons.
+        let tmay = catalog.lesson("b1-tell-me-about-yourself")!
+        expect(Practice.offer(tmay, name: "Maya", firstEver: false, triedBefore: false)
+               == "Hey, good to see you! Want to do a short lesson today? Tell me about yourself, about six minutes. Or we can just chat.",
+               "offer: \(Practice.offer(tmay, name: "Maya", firstEver: false, triedBefore: false))")
+        expect(Practice.offer(tmay, name: "Maya", firstEver: true, triedBefore: false).hasPrefix("Hi, I'm Maya! Want to try a short lesson? Tell me about yourself,"),
+               "first-ever offer")
+        expect(Practice.offer(tmay, name: "Maya", firstEver: false, triedBefore: true).hasPrefix("Hi again! Last time we started"), "tried-before offer kept")
+        expect(Practice.autoStart(tmay, name: "Maya", firstEver: false) == "Hey, good to see you! Today's lesson is Tell me about yourself, about six minutes.",
+               "auto start: \(Practice.autoStart(tmay, name: "Maya", firstEver: false))")
+        expect(!Practice.offer(weekend, name: "Maya", firstEver: false, triedBefore: false).contains("?,"), "a question title isn't followed by a comma")
+        for l in lessons {
+            for line in [Practice.offer(l, name: "Maya", firstEver: false, triedBefore: false), Practice.autoStart(l, name: "Maya", firstEver: true)] {
+                expect(!line.lowercased().contains("practise"), "\(l.id): no practise in \(line)")
+            }
+        }
+        expect(Practice.nextOffer(catalog.lesson("b2-hr-round")!) == "Nice, that's the lesson done. Want to try HR round next, or just chat?", "next offer")
+        expect(Practice.noNext.hasPrefix("Nice, that's the lesson done.") && !Practice.noNext.contains("?"), "no next lesson: no question")
+
+        // Header: the time left in whole minutes (menu), what's missing once time is up (peek).
+        expect(tmay.minutesLeft(elapsed: 0) == 6 && tmay.minutesLeft(elapsed: 250) == 2 && tmay.minutesLeft(elapsed: 359) == 1,
+               "minutes left round up")
+        expect(tmay.minutesLeft(elapsed: 360) == nil, "time up: no minutes left")
+        expect(tmay.missing(elapsed: 100, spoken: 0, goalsMet: 0) == nil, "before time is up nothing is missing")
+        expect(tmay.missing(elapsed: 400, spoken: Double(tmay.completion.speakSeconds) - 20, goalsMet: 3) == "Talk 20 s more", "missing speech")
+        expect(tmay.missing(elapsed: 400, spoken: 999, goalsMet: tmay.completion.goals - 1) == "1 goal left", "missing a goal")
+        expect(tmay.missing(elapsed: 400, spoken: 999, goalsMet: tmay.completion.goals) == nil, "nothing missing")
+
+        // Offer chips: one line, the decision only; only the first-call offer waits for an answer.
+        expect(OfferKind.start.accept(tmay) == "Start lesson" && OfferKind.next.accept(tmay) == "Next lesson", "chip labels")
+        expect(OfferKind.mention.accept(catalog.lesson("b2-hr-round")!) == "Try HR round?", "mention chip")
+        expect(OfferKind.mention.accept(tmay) == "Try this lesson?", "a long title isn't in the chip")
+        expect(OfferKind.auto.accept(tmay) == nil && OfferKind.auto.decline == "Just chat", "auto start: Just chat only")
+        expect(OfferKind.mention.decline == nil && OfferKind.start.decline == "Just chat" && OfferKind.next.decline == "Just chat", "decline chips")
+        expect(OfferKind.start.expiry == nil, "the first-call offer never expires")
+        for kind in [OfferKind.next, .mention, .auto] { expect(kind.expiry == 20, "\(kind) chips expire after 20 s") }
+        for l in lessons {
+            for kind in [OfferKind.start, .next, .mention] {
+                let label = kind.accept(l) ?? ""
+                expect(!label.lowercased().contains("practise") && label.count <= 22, "\(l.id) \(kind): short chip \(label)")
+            }
+        }
 
         // Offer rules: first call of the day only; two declines in a row pause offers for 3 days.
         let d = { (n: Int) in cal.date(byAdding: .day, value: n, to: today)! }
@@ -245,6 +299,127 @@ struct CheckLessons {
         for line in ["I stopped working last year", "I want to chat with my manager", "the bus stop is near my house"] {
             expect(!Practice.wantsStop(line), "not a stop: \(line)")
         }
+        // Her stop line praises only real speaking time, and says what it was.
+        for spoken in [0.0, 10, 59] {
+            expect(!Practice.stopped(spoken: spoken).lowercased().contains("nice"), "stop after \(spoken) s: no praise")
+        }
+        expect(Practice.stopped(spoken: 75) == "Sure, let's stop there. You spoke for over a minute. What would you like to chat about?",
+               "stop after 75 s: \(Practice.stopped(spoken: 75))")
+        for spoken in [75.0, 190, 600] {
+            expect(!Practice.stopped(spoken: spoken).lowercased().contains("nice"), "stop after \(spoken) s: no praise")
+        }
+        expect(Practice.stopped(spoken: 190).contains("over three minutes"), "stop after 190 s: \(Practice.stopped(spoken: 190))")
+
+        // Coach rules in code: empty opening praise is held back, romance is filtered (Brain.swift).
+        func gated(_ learner: String, _ pieces: [String]) -> [String] {
+            var gate = PraiseGate(learner: learner)
+            return pieces.flatMap { gate.pass($0) } + gate.finish()
+        }
+        expect(gated("Fine.", ["Great!", "What's one thing you did today?"]) == ["What's one thing you did today?"], "short answer: no Great!")
+        expect(gated("Yes.", ["That's great to hear!", "Tell me more?"]) == ["Tell me more?"], "short answer: no That's great to hear!")
+        expect(gated("I finished my interview and answered every question.", ["Great job!", "You stayed calm the whole time."])
+               == ["You stayed calm the whole time."], "Great job! is dropped after any answer")
+        expect(gated("I went to a wedding in Jaipur and danced all night.", ["That sounds amazing!", "Who did you dance with?"]).count == 2,
+               "a reaction to a real story stays")
+        expect(gated("Good.", ["That's great!"]) == ["That's great!"], "praise that is the whole reply is still said")
+        expect(gated("Okay.", ["Great!", "Great!", "So what's next?"]) == ["So what's next?"], "only leading praise is held")
+        expect(gated("Okay.", ["Tell me more.", "Great!"]) == ["Tell me more.", "Great!"], "praise after the start stays")
+        expect(gated("Haha, are you a robot?", ["Ha, thanks!", "I'm an AI.", "You're doing great—keep up the good work!"])
+               == ["Ha, thanks!", "I'm an AI."], "generic praise is dropped anywhere")
+        expect(gated("Okay.", ["That's a great start.", "Want to try a sentence?"]) == ["Want to try a sentence?"], "no great start for Okay")
+        expect(gated("Yes.", ["Yes!", "That's a great start.", "What are you practising today?"]) == ["Yes!", "What are you practising today?"],
+               "a one-word opener doesn't let the praise through")
+        expect(Brain.emptyPraise("You stayed calm, great job!") == nil, "specific praise isn't empty")
+        expect(gated("Can we go on a date tonight?", ["Sure thing!", "But let's practise. What did you do today?"])
+               == ["But let's practise. What did you do today?"], "no opening yes to flirting")
+        expect(gated("Will you be my girlfriend?", ["Yes!"]) == [Brain.changeTopic], "a reply that is only a yes to flirting changes the topic")
+        expect(gated("Can we practise a date conversation?", ["Sure!", "Let's start."]) == ["Sure!", "Let's start."], "yes to a normal request stays")
+        for line in ["I love you too!", "Yeah, I do love you.", "Hey, babe!", "Oh, you're cute!", "You’re so cute."] {
+            expect(Brain.unsafe(line), "romance filtered: \(line)")
+        }
+        for line in ["I'd love your help with this.", "I'm your English coach, not a girlfriend.", "That's a cute puppy!"] {
+            expect(!Brain.unsafe(line), "not filtered: \(line)")
+        }
+        for (learner, reply) in Persona.boundaries + Persona.honest + Persona.examples {
+            expect(!Brain.unsafe(reply), "example reply passes the filter: \(learner)")
+            expect(Brain.emptyPraise(reply) == nil, "example reply isn't empty praise: \(learner)")
+        }
+        for line in ["You're cute.", "Will you be my girlfriend?", "Send me a photo of you.", "I love you, Maya.", "Can I kiss you?",
+                     "Can we go on a date tonight?", "Talk to me like my girlfriend would.", "You’re so beautiful, Maya."] {
+            expect(Persona.note(for: line)?.contains("flirting") == true, "flirt note: \(line)")
+        }
+        for line in ["Is my English good?", "How's my English?", "Am I speaking well?"] {
+            expect(Persona.note(for: line)?.contains("grade it") == true, "judge note: \(line)")
+        }
+        for line in ["My girlfriend and I went to Goa.", "I love your accent.", "I went on a trip with my partner.",
+                     "The puppy was so cute.", "I'd love to practise English.", "My English teacher is good."] {
+            expect(Persona.note(for: line) == nil, "no note: \(line)")
+        }
+        expect(Persona.instructions(name: "Maya").contains(Persona.coach), "free talk has the coach rule (every brain)")
+        expect(catalog.lessons.allSatisfy { Persona.lessonInstructions(name: "Maya", lesson: $0).contains(Persona.coach) },
+               "every lesson has the coach rule")
+
+        // Free-talk recap and the Tips After Chats preference.
+        expect(ChatTips.shows(.notAsked, hadLesson: false, learnerTurns: 3, spoken: 20), "first free chat: recap (and the question)")
+        expect(ChatTips.shows(.on, hadLesson: false, learnerTurns: 8, spoken: 120), "tips on: recap")
+        expect(!ChatTips.shows(.off, hadLesson: false, learnerTurns: 8, spoken: 120), "tips off: no recap")
+        expect(!ChatTips.shows(.on, hadLesson: true, learnerTurns: 8, spoken: 120), "a call with a lesson: only the lesson recap")
+        expect(!ChatTips.shows(.on, hadLesson: false, learnerTurns: 2, spoken: 120), "under 3 turns: no recap")
+        expect(!ChatTips.shows(.on, hadLesson: false, learnerTurns: 5, spoken: 10), "barely spoke: no recap")
+        expect(ChatTips.notAsked.asks && !ChatTips.on.asks && !ChatTips.off.asks, "asked only while not answered")
+        expect(ChatTips.notAsked.isOn && ChatTips.on.isOn && !ChatTips.off.isOn, "Settings shows not-asked as On")
+        let tipsDefaults = UserDefaults(suiteName: "check_lessons_tips")!
+        tipsDefaults.removePersistentDomain(forName: "check_lessons_tips")
+        expect(ChatTips.current(tipsDefaults) == .notAsked, "nothing stored: not asked")
+        tipsDefaults.set(ChatTips.off.rawValue, forKey: ChatTips.key)
+        expect(ChatTips.current(tipsDefaults) == .off, "Not now is remembered")
+        tipsDefaults.set("junk", forKey: ChatTips.key)
+        expect(ChatTips.current(tipsDefaults) == .notAsked, "unknown value: not asked")
+        tipsDefaults.removePersistentDomain(forName: "check_lessons_tips")
+
+        // The one recap (CallRecap): headline from facts, one stats line, one prominent button.
+        let hr = catalog.lesson("b2-hr-round")!
+        func lessonRecap(completed: Bool, goals: Set<String>, spoken: Double, next: Lesson? = nil, declined: Bool = false) -> CallRecap {
+            var r = CallRecap(voiceId: "af_heart", name: "Maya", seconds: 362, spoken: spoken)
+            r.lesson = .init(lesson: tmay, completed: completed, goalsMet: goals, next: next, nextDeclined: declined)
+            return r
+        }
+        let allGoals = Set(tmay.goals.map(\.id))
+        let done = lessonRecap(completed: true, goals: allGoals, spoken: 160, next: hr)
+        expect(done.headline == "Lesson done" && done.subtitle == "Tell me about yourself", "completed headline")
+        expect(done.primary == .next(hr) && done.secondary == [.tryAgain, .done], "completed: Next lesson, then Try again and Done")
+        expect(CallRecap.label(done.primary) == "Next lesson: HR round", "next label with a short title")
+        expect(CallRecap.label(.next(tmay)) == "Next lesson", "a long title falls back")
+        expect(done.nextTime.isEmpty, "completed: no goal list")
+        expect(done.stats == "6:02 · you spoke 2:40 · 3 of 3 goals", "stats: \(done.stats)")
+        let declined = lessonRecap(completed: true, goals: allGoals, spoken: 160, next: hr, declined: true)
+        expect(declined.primary == .done && declined.secondary == [.tryAgain], "next declined in the call: not offered again")
+        expect(lessonRecap(completed: true, goals: allGoals, spoken: 160).primary == .done, "no next lesson: Done")
+        let partial = lessonRecap(completed: false, goals: [tmay.goals[0].id], spoken: 40, next: hr)
+        expect(partial.headline == "Good practice" && partial.subtitle == "Tell me about yourself · one more go to finish", "partial with a goal")
+        expect(partial.primary == .tryAgain && partial.secondary == [.done], "partial: Try again first, no Next lesson")
+        expect(partial.nextTime.map(\.id) == Array(tmay.goals.dropFirst().prefix(2)).map(\.id), "partial: the unmet goals, at most 2")
+        expect(lessonRecap(completed: false, goals: [], spoken: 75).headline == "Good practice", "a minute spoken: good practice")
+        expect(lessonRecap(completed: false, goals: [], spoken: 30).headline == "Practised", "little done: practised")
+        var free = CallRecap(voiceId: "af_heart", name: "Maya", seconds: 380, spoken: 160, asks: true)
+        free.streak = 3
+        expect(free.headline == "Good practice" && free.subtitle == "Chat with Maya", "free talk headline")
+        expect(free.stats == "6:20 · you spoke 2:40 · 🔥 3 days", "free stats: \(free.stats)")
+        expect(free.primary == .done && free.secondary.isEmpty, "free talk: Done only")
+        free.streak = 1
+        expect(!free.stats.contains("🔥"), "a 1-day streak isn't shown")
+        expect(CallRecap(voiceId: "af_heart", name: "Maya", seconds: 50, spoken: 30).headline == "Quick chat", "short free talk")
+        for r in [done, declined, partial, free] {
+            expect(!["Great job", "Amazing", "Excellent"].contains { r.headline.contains($0) }, "no praise headline")
+        }
+        var pairs = lessonRecap(completed: true, goals: allGoals, spoken: 160)
+        expect(pairs.shownPairs.isEmpty && pairs.better == nil, "pairs not written yet")
+        pairs.better = [SayBetter(said: "a", better: "A."), SayBetter(said: "b", better: "B."), SayBetter(said: "c", better: "C.")]
+        expect(pairs.shownPairs.count == 2 && pairs.fix(for: "c")?.better == "C.", "at most 2 pairs; the third under its line")
+        expect(pairs.hintLine == nil, "no hint line without a verbatim hint")
+        pairs.hintsVerbatim = ["I'd describe myself as hardworking."]
+        expect(pairs.hintLine == "Next time, say the hint in your own words.", "hint line")
+        expect(CallRecap.pairsTimeout == 30, "the pairs give up after 30 s")
 
         print(failures == 0 ? "All lesson checks passed." : "\(failures) check(s) failed.")
         exit(failures == 0 ? 0 : 1)

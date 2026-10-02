@@ -4,10 +4,10 @@ import SwiftUI
 // (a neutral voice with the mic paused), so each view takes an `onHear` closure with the text to say.
 
 /// The lightbulb in the control bar, the same size and glass as the other 54 pt controls.
-/// Filled and white while the hints are open; pulses once when `pulse` turns true (a silence nudge).
+/// Filled and white while the hints are open (or waiting to open when she finishes); pulses once
+/// when `pulse` turns true (a silence nudge). Always enabled, so it never flickers between turns.
 struct HintButton: View {
     let isOpen: Bool
-    var enabled = true
     var pulse = false
     let action: () -> Void
 
@@ -21,60 +21,30 @@ struct HintButton: View {
             }
             .buttonStyle(PressStyle())
             .glassEffect(isOpen ? .regular.tint(.white) : .regular.tint(.black.opacity(0.35)), in: .circle)
-            .disabled(!enabled)
-            .opacity(enabled ? 1 : 0.35)
             .accessibilityLabel(isOpen ? "Hide hints" : "Hint")
             .accessibilityHint("Ideas for what you could say next")
-            Text("Hint").font(.caption)
+            .accessibilityAddTraits(isOpen ? .isSelected : [])
+            Text("Hint").font(.caption).accessibilityHidden(true)
         }
     }
 }
 
-/// The hint list shared by the panel and the ghost bubble: one chip per option, then the repair phrases.
+/// The hint list shared by the panel and the ghost bubble: two options, then one repair phrase
+/// (the details budget; a lesson's phrases are on the recap, not in the call).
 struct HintChips: View {
     let engine: HintEngine
     let onHear: (String) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            ForEach(engine.hints?.options ?? []) { option in
+            ForEach((engine.hints?.options ?? []).prefix(2)) { option in
                 HintChip(engine: engine, option: option, onHear: onHear)
             }
-            if !engine.phrases.isEmpty { PhraseRow(phrases: engine.phrases, onHear: onHear) }
-            ForEach(engine.repairs) { option in
+            ForEach(engine.repairs.prefix(1)) { option in
                 HintChip(engine: engine, option: option, onHear: onHear, compact: true)
             }
         }
-        .animation(.easeInOut(duration: 0.25), value: engine.hints?.options.map(\.id))
-    }
-}
-
-/// A lesson's useful phrases in one scrolling row; tap one to hear it (unless it has a gap: "My name is ...").
-struct PhraseRow: View {
-    let phrases: [HintOption]
-    let onHear: (String) -> Void
-
-    var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(phrases) { phrase in
-                    let sayable = !phrase.full.contains("...")
-                    Button { if sayable { onHear(phrase.full) } } label: {
-                        HStack(spacing: 4) {
-                            Text(phrase.full).font(.subheadline).lineLimit(1)
-                            if sayable { Image(systemName: "speaker.wave.2.fill").font(.caption2).opacity(0.7) }
-                        }
-                        .foregroundStyle(.white.opacity(0.85))
-                        .padding(.horizontal, 10).padding(.vertical, 6)
-                        .background(.white.opacity(0.08), in: .capsule)
-                    }
-                    .buttonStyle(PressStyle())
-                    .accessibilityLabel(phrase.full)
-                    .accessibilityHint(sayable ? "Plays it" : "")
-                }
-            }
-        }
-        .scrollClipDisabled()
+        .animation(.easeInOut(duration: 0.3), value: engine.hints?.options.map(\.id))
     }
 }
 
@@ -114,13 +84,16 @@ struct HintChip: View {
                     Image(systemName: "speaker.wave.2.fill").font(.subheadline).foregroundStyle(.white)
                         .frame(width: 34, height: 34)
                         .background(.white.opacity(0.18), in: .circle)
+                        .frame(width: 44, height: 44)  // 44 pt to tap, 34 pt to see
                 }
                 .buttonStyle(PressStyle())
                 .accessibilityLabel("Hear it")
             }
         }
-        .padding(.horizontal, compact ? 12 : 14).padding(.vertical, compact ? 6 : 9)
-        .background(.white.opacity(compact ? 0.08 : 0.14), in: .rect(cornerRadius: 16))
+        .padding(.leading, compact ? 12 : 14).padding(.trailing, tier == .full ? 4 : (compact ? 12 : 14))
+        .frame(minHeight: 44)
+        // Concentric with the 20 pt panel around it (20 - 12 padding).
+        .background(.white.opacity(compact ? 0.08 : 0.14), in: .rect(cornerRadius: 8))
     }
 }
 
@@ -128,7 +101,8 @@ struct HintChip: View {
 /// to a small "Hint" chip, so they speak from memory; it comes back as it was when they stop.
 struct HintsPanel: View {
     let engine: HintEngine
-    /// Her last line, shown on top when captions are off (a hint means nothing without the question).
+    /// Her last line, shown on top (the caption hides while the panel is up; a hint means nothing
+    /// without the question).
     var herLine: String? = nil
     let learnerSpeaking: Bool
     let onHear: (String) -> Void
@@ -139,10 +113,9 @@ struct HintsPanel: View {
                 if let herLine, !herLine.isEmpty {
                     Text(herLine).font(.caption).foregroundStyle(.white.opacity(0.7)).lineLimit(2)
                 }
-                Text("You could say:").font(.caption.bold()).foregroundStyle(.white.opacity(0.8))
                 HintChips(engine: engine, onHear: onHear)
             }
-            .padding(14)
+            .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(.black.opacity(0.55), in: .rect(cornerRadius: 20))
             .opacity(learnerSpeaking ? 0 : 1)
@@ -169,10 +142,7 @@ struct HintGhostBubble: View {
     var body: some View {
         HStack {
             Spacer(minLength: 48)
-            VStack(alignment: .leading, spacing: 8) {
-                Text("You could say:").font(.caption.bold()).foregroundStyle(.white.opacity(0.8))
-                HintChips(engine: engine, onHear: onHear)
-            }
+            HintChips(engine: engine, onHear: onHear)
             .padding(12)
             .overlay(RoundedRectangle(cornerRadius: 18)
                 .strokeBorder(.white.opacity(0.55), style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])))

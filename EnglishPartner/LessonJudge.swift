@@ -1,25 +1,6 @@
 import Foundation
 import FoundationModels
 
-/// What the recap screen shows after a lesson call.
-struct LessonRecap: Identifiable {
-    let id = UUID()
-    let lesson: Lesson
-    let voiceId: String
-    let name: String
-    let completed: Bool
-    let seconds: Double
-    let spoken: Double
-    let goalsMet: Set<String>
-    let words: Int
-    /// nil while being written; empty when there was nothing useful (the section is then replaced
-    /// by the lesson's phrases, never filled with made-up pairs).
-    var better: [SayBetter]?
-    /// Turns where the learner opened the hints, and what they said word for word from one.
-    var hintsUsed = 0
-    var hintsVerbatim: [String] = []
-}
-
 @Generable
 struct GoalCheck {
     @Guide(description: "The ids of the tasks the learner's line clearly does. Empty if none.")
@@ -53,7 +34,10 @@ enum LessonJudge {
         var seen = Set<String>()
         let lines = said.filter { $0.split(separator: " ").count >= 3 && seen.insert($0.lowercased()).inserted }.suffix(12)
         guard !lines.isEmpty else { return [] }
-        return SayBetter.useful(await review(Array(lines), lesson: lesson, llama: llama))
+        let started = Date()  // speed budget (speed_budget.md)
+        let pairs = SayBetter.useful(await review(Array(lines), lesson: lesson, llama: llama))
+        print(String(format: "timing: recap ready %.1f s for %d lines (%d pairs)", Date().timeIntervalSince(started), lines.count, pairs.count))
+        return pairs
     }
 
     /// The model's fixes, one per line it found a mistake in, before the code filters

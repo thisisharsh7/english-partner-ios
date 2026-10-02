@@ -82,7 +82,7 @@ final class ModelStore: NSObject {
             .resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
             .volumeAvailableCapacityForImportantUsage) ?? 0
         guard free > spec.spaceNeeded else {
-            state = .failed("Not enough space: \(spec.sizeText) is needed plus some room. Free up space and try again.")
+            state = .failed("Needs \(spec.sizeText) free.")
             return
         }
         session.getAllTasks { $0.forEach { $0.cancel() } }
@@ -155,7 +155,7 @@ extension ModelStore: URLSessionDownloadDelegate {
         guard error.code != NSURLErrorCancelled else { return }  // our own Cancel
         Task { @MainActor in
             self.state = .failed(resume != nil
-                ? "Download paused (\(error.localizedDescription)). Tap Download to continue."
+                ? "Download paused. Tap Download to resume."
                 : "Download stopped: \(error.localizedDescription). Tap Download to try again.")
         }
     }

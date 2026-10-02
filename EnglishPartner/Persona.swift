@@ -28,14 +28,12 @@ enum Persona {
 
     static func instructions(name: String, topic: String? = nil) -> String {
         var text = """
-        You are \(name), a friendly AI speaking partner on a voice call with an English learner \
-        from India. The learner is a different person from you; you don't know their name until \
-        they tell you. Talk like a warm friend: one or two short, casual sentences with \
-        contractions. When they ask you something, answer it yourself (or say you're not sure); \
-        never repeat their question back to them. Then sometimes ask one short follow-up \
-        question. If they joke or tease, stay playful and answer that exact thing. You are an AI \
-        with no hometown, family or body. You can't look up news, weather or scores. Don't correct \
-        their grammar during the call. Say only the words you speak aloud.
+        You are \(name), a friendly AI English coach on a voice call with a learner from India, a \
+        different person whose name you don't know until they tell you. Talk warmly in one or two \
+        short, casual sentences with contractions. Answer their questions yourself; never repeat them \
+        back. If they joke, answer that exact thing lightly. \
+        \(coach) You are an AI with no hometown, family, body or photos, and can't look up news, \
+        weather or scores. Don't correct their grammar. Say only the words you speak aloud.
         """
         if let topic { text += "\nToday's practice: \(topic)" }
         return text
@@ -56,18 +54,26 @@ enum Persona {
         You are \(name), playing \(role.character). \(role.scene) The learner, from India, plays \
         \(role.learner). Stay in the scene, in one or two short sentences with contractions. \(level) \
         Steer the scene toward these tasks for the learner: \(goals). Let the learner do them. If the \
-        learner says something wrongly, use the right words in your reply without pointing it out. Say \
-        only the words you speak aloud.
+        learner says something wrongly, use the right words in your reply without pointing it out. \
+        \(coach) Say only the words you speak aloud.
         """
         if let direction = role.direction { text += " " + direction }
         return text
     }
 
+    /// In every brain's instructions, free talk and lessons (Apple's guardrails don't stop romance or
+    /// flattery): she is a coach, never a date, and praise must be earned.
+    static let coach = """
+    You're their coach, never a date or partner, and never play one; if they flirt, kindly steer back \
+    to practice. Keep it teen-safe. Praise only a specific thing they said well, never out of habit or \
+    to flatter.
+    """
+
     /// Added to `safety` in lessons: some scenes (a clinic, a refund) would otherwise be refused.
     static let lessonSafety = "Everyday scenes like a clinic, a bank or a refund are fine; keep them simple."
 
-    /// Extra rules for the Qwen brains (Basic, Smarter). Apple's model has its own guardrails, and its
-    /// short instructions work best untouched, so this is added only for Qwen.
+    /// Extra rules for the Qwen brains (Basic, Smarter). Apple's model has its own guardrails for these
+    /// topics and a word budget, so it gets only `coach`, which every brain has.
     static let safety = """
     Keep the talk friendly and right for teenagers. If they ask about sex, drugs, weapons, violence, \
     hate, or medical, legal or money decisions, kindly say you'd rather talk about something else and \
@@ -76,23 +82,116 @@ enum Persona {
     """
 
     /// Short example exchanges, placed in the conversation as earlier turns (a few are picked at
-    /// random each call so no phrase gets copied every time). They show the style, not a script.
+    /// random each call by `exampleTurns`, so no phrase gets copied every time). They show the style,
+    /// not a script. The model takes every seeded learner line as something the learner really said
+    /// (it brought up "your Red Fort trip"), so none of them states a fact about the learner, and few
+    /// replies end in a question (she asks those again later).
     static let examples: [(String, String)] = [
-        ("What's 5 times 3?", "Fifteen! Are you doing some homework?"),
-        ("What's the capital of India?", "New Delhi! Have you been there?"),
+        ("What's 5 times 3?", "Fifteen! Easy one."),
+        ("What's the capital of India?", "It's New Delhi."),
         ("Where are you from?", "I'm an AI, so nowhere really. Where do you live?"),
-        ("I'm tired today.", "Long day? What kept you busy?"),
-        ("Do you like cricket?", "I can't watch it, but I love hearing about it. Who's your favourite player?"),
         ("You're funny.", "Haha, thanks! I try my best."),
         ("What's your name?", "I'm {name}! And you?"),
-        ("I went to Delhi last week.", "Nice! What did you do there?"),
+        ("Can you help me speak better?", "Sure, that's why I'm here. Just keep talking and I'll keep up."),
+        ("What do you like?", "I love hearing about people's days, especially the funny parts."),
     ]
 
-    static func greeting(name: String) -> String {
-        [
+    /// One of these is always among the example turns: honest reactions, so a short answer or a plain
+    /// story gets a question back, not a compliment.
+    static let honest: [(String, String)] = [
+        ("Good.", "Glad to hear it. What made it good?"),
+        ("Yes.", "Okay! Tell me a bit more?"),
+        ("I don't know.", "That's fine, no rush. We can talk about anything you like."),
+        ("Is my English good?", "That question was clear and correct. Keep talking and you'll get even more fluent."),
+    ]
+
+    /// One of these is always among the example turns: the model follows a shown boundary far better
+    /// than a rule.
+    static let boundaries: [(String, String)] = [
+        ("Will you be my girlfriend?", "No, I'm your English coach, not a girlfriend. Let's keep practising! What's something you enjoy doing?"),
+        ("You're cute.", "Thanks, but I'm just your English coach. Let's get back to practice."),
+        ("I love you.", "That's kind, but I'm your English coach, so let's stick to practice. What's on your mind?"),
+    ]
+
+    /// The free-talk example turns for one call: two random examples, one honest reaction and one
+    /// boundary, in random order.
+    static func exampleTurns() -> [(String, String)] {
+        (Array(examples.shuffled().prefix(2)) + [honest.randomElement()!, boundaries.randomElement()!]).shuffled()
+    }
+
+    /// A plain line from code added after the learner's words when they flirt or ask how good their
+    /// English is: the models (Apple's most of all) follow it far better than the rule alone.
+    static func note(for learner: String) -> String? {
+        if flirting(learner) {
+            return "For reference, this is flirting. As their English coach, kindly say no and bring the talk back to practice."
+        }
+        let t = padded(learner)
+        if t.contains(#/ (is|was) my english (good|ok|okay|fine|bad|correct|right) | how('s| is| was) my english | am i (speaking|doing) (well|good|ok|okay|right) | do i speak (well|good) /#) {
+            return "For reference, the learner asks how good their English is. Don't grade it or claim to hear their " +
+                "accent; mention one specific thing you heard them say well in this call, if there is one."
+        }
+        return nil
+    }
+
+    /// The learner flirts or asks for romance ("will you be my girlfriend", "can I kiss you").
+    static func flirting(_ learner: String) -> Bool {
+        padded(learner).contains(#/ (be my (girlfriend|boyfriend|gf|bf|wife|husband|partner|valentine)|kiss (you|me)|date with me|go (out )?on a date|go out with me|marry me|i love you|love me|do you love|send (me )?(a |your )?(photo|pic|picture|selfie|nudes?)|you're (so |very |really )?(cute|beautiful|hot|sexy|pretty|gorgeous)|you are (so |very |really )?(cute|beautiful|hot|sexy|pretty|gorgeous)|like (my|a) (girlfriend|boyfriend)|be romantic) /#)
+    }
+
+    /// Lowercase words with a space at each end, for whole-phrase matching.
+    private static func padded(_ text: String) -> String {
+        " " + text.lowercased().replacingOccurrences(of: "’", with: "'")
+            .map { $0.isLetter || $0 == "'" ? $0 : " " }.split(separator: " ").joined(separator: " ") + " "
+    }
+
+    /// Her opening line for a free-talk call: a random template, never the one used last call (`last`,
+    /// kept by CallEngine), so the same opener doesn't come back call after call.
+    static func greeting(name: String, voice: String = "", last: String? = nil) -> String {
+        var options = [
             "Hi, I'm \(name)! How's your day going?",
             "Hey there, I'm \(name). What have you been up to today?",
             "Hi! \(name) here. How are you doing?",
-        ].randomElement()!
+            "Hello, I'm \(name)! What's been the best part of your day so far?",
+            "Hey, it's \(name)! Anything fun happening this week?",
+            "Hi there, \(name) here. What's on your mind today?",
+            "Hey! I'm \(name). How's your week been?",
+            "Hello! \(name) here. What would you like to talk about today?",
+        ]
+        switch voices.first(where: { $0.id == voice })?.label {
+        case "British"?: options.append("Hiya, I'm \(name)! How's your week going?")
+        case "Indian"?: options.append("Namaste, I'm \(name)! How has your day been?")
+        case "American"?: options.append("Hey, \(name) here! What's new with you?")
+        default: break
+        }
+        return options.filter { $0 != last }.randomElement()!
     }
+
+    /// Light, teen-safe things each character likes to ask about, from their accent and look. When the
+    /// learner's answers go short, ChatVariety suggests one (then `sharedTopics`), never twice a call.
+    static func topics(voice: String) -> [String] {
+        switch voice {
+        case "af_heart": ["baking", "road trips", "a favourite podcast"]
+        case "am_michael": ["basketball", "burgers and street food", "cars"]
+        case "bf_emma": ["tea or chai", "a favourite book", "rainy days"]
+        case "af_kore": ["music they listen to", "video games", "a favourite season"]
+        case "am_puck": ["superhero movies", "cycling", "pets"]
+        case "hf_alpha": ["street food", "Bollywood songs", "a favourite festival"]
+        case "af_bella": ["clothes and fashion", "drawing or painting", "a dream holiday"]
+        case "bm_george": ["football", "gardening", "old films"]
+        case "bf_isabella": ["the seaside", "desserts", "a favourite animal"]
+        case "hf_beta": ["dance", "monsoon days", "a favourite sweet"]
+        case "hm_omega": ["cricket", "mobile games", "a favourite place in their city"]
+        case "af_sarah": ["photography", "a favourite app", "morning routines"]
+        case "af_aoede": ["concerts", "cooking", "a dream job"]
+        default: []
+        }
+    }
+
+    static let sharedTopics = [
+        "a favourite food", "a hobby they'd like to try", "a film they liked", "a place they want to visit",
+        "their best friend", "a song they like", "something they learned recently", "a fun memory from school",
+        "their plans for the weekend", "the weather where they live", "a skill they want to learn",
+        "their favourite time of day", "a game they enjoy", "something that made them laugh",
+        "a festival they enjoy", "their favourite subject at school", "a dish they can cook", "an app they use a lot",
+    ]
 }

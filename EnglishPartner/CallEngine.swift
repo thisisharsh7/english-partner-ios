@@ -45,8 +45,8 @@ final class CallEngine {
     static var appleBrainProblem: String {
         if UserDefaults.standard.bool(forKey: "forceBasic") { return "Test mode: acting like an iPhone without Apple Intelligence." }
         return switch SystemLanguageModel.default.availability {
-        case .unavailable(.appleIntelligenceNotEnabled): "Apple Intelligence is off: turn it on in the iPhone's Settings."
-        case .unavailable(.modelNotReady): "Apple Intelligence is still getting ready: try again later."
+        case .unavailable(.appleIntelligenceNotEnabled): "Apple Intelligence is off."
+        case .unavailable(.modelNotReady): "Apple Intelligence is still setting up."
         case .unavailable(.deviceNotEligible): "This iPhone can't use Apple Intelligence."
         default: "Apple Intelligence isn't available right now."
         }
@@ -106,11 +106,19 @@ final class CallEngine {
     private var smartTurn: SmartTurn?
     private var brain: SpeakingBrain?
     private var llamaBrain: LlamaBrain?  // kept loaded between calls (loading takes a few seconds)
+    /// Free talk only: her recent questions and the topic pool, for a note when she repeats herself or
+    /// the answers go short (Variety.swift). Nil in a lesson.
+    private var variety: ChatVariety?
     private var listener: Task<Void, Never>?
     private var replyTask: Task<Void, Never>?
     private var revealTask: Task<Void, Never>?
     /// Maya's words with the moment each one is heard, so the transcript shows them as she says them.
     private var schedule: [(word: String, at: Date)] = []
+    /// Fixed lines said as beats (bridge, then opener): where each piece starts in `schedule`, so the
+    /// caption shows the piece being said, not a 3-line block. Words of the last line to skip.
+    private var pieceStarts: [Int] = []
+    private var beats = false
+    private(set) var captionSkip = 0
 
     var inCall: Bool { audio != nil }
 
@@ -123,6 +131,8 @@ final class CallEngine {
     private(set) var lessonStartedAt: Date?
     /// The learner's own speaking time this call, from voice detection (every call; feeds the streak).
     private(set) var spokenSeconds = 0.0
+    /// Learner stopped -> her first word, per reply this call (speed_budget.md): median and p90 at hang-up.
+    private var firstWordTimes: [Double] = []
     private var spokenAtLessonStart = 0.0
     /// The learner's own speaking since the lesson started.
     var lessonSpoken: Double { spokenSeconds - spokenAtLessonStart }
@@ -131,20 +141,42 @@ final class CallEngine {
     /// Lines before this index were said before the lesson (free talk or an earlier lesson).
     private var lessonLineStart = 0
     private(set) var goalsMet: Set<String> = []
-    /// The lesson's conditions were met and she said its closing line; the call carries on.
+    /// The lesson's conditions were met and she's saying (or has said) its closing line; the call carries on.
     private(set) var lessonDone = false
+    /// Her closing line has finished: the completion moment ("Lesson done", one pulse, a success
+    /// haptic), then her next-lesson line as herself (lesson_start_end_ux.md 4.1).
+    private(set) var lessonFinished = false
+    /// "Lesson done" stays in the header for 2 s after a finished lesson ends, then the call timer
+    /// fades back (no snap when the learner talks over the next offer).
+    private(set) var doneHold = false
+    private var doneHoldTask: Task<Void, Never>?
+    /// The lesson after the finished one (the header menu keeps it after the chips expire).
+    private(set) var nextLesson: Lesson?
+    /// The learner said no to this next lesson in the call (the recap doesn't offer it again).
+    private var declinedNext: String?
     /// A goal just ticked, shown briefly in the call.
     private(set) var lastTicked: Lesson.Goal?
-    /// After a call with a lesson: what the recap screen shows (the last lesson of the call).
-    var recap: LessonRecap?
+    /// A short note in the goals slot for 3 s: the first goal at the switch ("Next: …"), or what's
+    /// missing once the time is up ("Talk 20 s more"). Each once per lesson.
+    private(set) var peek: String?
+    private var peekTask: Task<Void, Never>?
+    private var missingShown = false
+    /// Chat dividers at the lesson's edges: "Lesson · Tell me about yourself", "Lesson done", "Lesson
+    /// stopped", before the line at `index`.
+    struct Mark: Identifiable { let id = UUID(); let index: Int; let text: String }
+    private(set) var marks: [Mark] = []
+    /// After a call: the one recap (the call's last lesson, or the free-talk recap).
+    var recap: CallRecap?
     /// The last lesson that ended in this call, with the learner's lines in it, for the recap at hang-up.
-    private var endedLesson: (recap: LessonRecap, said: [String])?
+    private var endedLesson: (recap: CallRecap, said: [String])?
+    /// A lesson ran at some point in this call (then only the lesson recap, as before).
+    private var hadLesson = false
 
     /// A lesson she offered (chips under the captions or at the end of the chat), until the learner's
     /// next turn answers it. `mention`: a suggestion after the learner named one ("I have an interview
     /// tomorrow"); `auto`: the lesson started by itself (Settings) and the chip offers to just chat.
     struct Offer: Equatable {
-        enum Kind { case start, next, mention, auto }
+        typealias Kind = OfferKind
         let lesson: Lesson
         let kind: Kind
     }
@@ -164,8 +196,8 @@ final class CallEngine {
 
     /// Seconds since the call started.
     var elapsed: Double { startedAt.map { Date().timeIntervalSince($0) } ?? 0 }
-    /// Slower speech for beginners.
-    private var speed: Float { lesson?.level == .a1 ? 0.85 : 0.95 }
+    /// Settings > Listening > Speaking Speed (or "slow down" in a call), a step slower for beginners.
+    private var speed: Float { SpeakingSpeed.current().voiceSpeed(a1: lesson?.level == .a1) }
 
     /// Settings > Start Practice Automatically (UserDefaults, so Reset clears it).
     static let autoPracticeKey = "autoPractice"
@@ -180,7 +212,7 @@ final class CallEngine {
             // No Apple Intelligence on this phone: the Basic brain (downloaded once) instead.
             let useBasic = !useSmarter && !Self.appleBrainAvailable
             if useBasic && ModelStore.basic.state != .ready {
-                phase = .failed("\(Self.appleBrainProblem) Or open Settings (gear) and download the Basic brain (\(ModelStore.basic.sizeText)) once.")
+                phase = .failed(Self.appleBrainProblem)
                 return
             }
             let meter = Task { [weak self] in
@@ -212,7 +244,8 @@ final class CallEngine {
             let progress = ProgressStore.shared.progress
             let firstEver = progress.days.isEmpty && progress.lessons.isEmpty
             let pick = LessonCatalog.shared.pick(completed: progress.completed)
-            var greeting = Persona.greeting(name: name)
+            let lastGreeting = UserDefaults.standard.string(forKey: "lastGreeting")
+            var greeting = Persona.greeting(name: name, voice: voiceId, last: lastGreeting)
             var autoLesson = practise
             var offerNow: Offer?
             if let practise {
@@ -228,6 +261,10 @@ final class CallEngine {
                     offerNow = Offer(lesson: pick, kind: .start)
                 }
             }
+            if autoLesson == nil, offerNow == nil {
+                UserDefaults.standard.set(greeting, forKey: "lastGreeting")  // never the same opener two calls running
+            }
+            variety = ChatVariety(voice: voiceId, greeting: greeting)
             ProgressStore.shared.update { $0.callStarted() }
             callName = name
             stopClip()
@@ -243,7 +280,7 @@ final class CallEngine {
                     brain = llamaBrain
                     usingSmarter = true
                 } else {
-                    notice = "Not enough free memory for the Smarter brain right now, so this call uses \(Self.appleBrainAvailable ? "Standard" : "Basic"). Close other apps and try again."
+                    notice = "Using \(Self.appleBrainAvailable ? "Standard" : "Basic"): not enough memory for Smarter."
                 }
             } else {
                 llamaBrain = nil  // free its memory
@@ -259,7 +296,7 @@ final class CallEngine {
             }
             if brain == nil {
                 guard Self.appleBrainAvailable else {
-                    phase = .failed("Apple Intelligence isn't available. Turn it on in Settings and let its model download.")
+                    phase = .failed("Apple Intelligence is off.")
                     return
                 }
                 brain = Brain(name: name, greeting: greeting)
@@ -268,6 +305,7 @@ final class CallEngine {
             self.lesson = nil
             lessonStartedAt = nil
             endedLesson = nil
+            hadLesson = false
             offer = nil
             mentioned = []
             applyLevel()
@@ -284,7 +322,14 @@ final class CallEngine {
             spokenSeconds = 0
             goalsMet = []
             lessonDone = false
+            lessonFinished = false
+            doneHold = false
+            nextLesson = nil
+            declinedNext = nil
             lastTicked = nil
+            peek = nil
+            marks = []
+            captionSkip = 0
             recap = nil
             turnsSinceTick = 0
             turnsSinceSteer = 0
@@ -311,7 +356,7 @@ final class CallEngine {
             muted = false
             listener = Task.detached { [weak self] in await self?.listen(frames) }
             if let autoLesson {
-                startLesson(autoLesson, lead: greeting)
+                startLesson(autoLesson, lead: greeting, great: false)
                 if practise == nil { show(Offer(lesson: autoLesson, kind: .auto)) }
             } else {
                 speakGreeting([greeting])
@@ -320,7 +365,7 @@ final class CallEngine {
         } catch {
             // A first call that couldn't download its models is almost always no internet.
             phase = .failed(Self.firstDownloadNeeded
-                ? "Couldn't download the voices. Check your internet and try again (only needed once)."
+                ? "Couldn't download voices. Check your internet."
                 : "Couldn't start the call: \(error.localizedDescription)")
             end()
         }
@@ -438,55 +483,130 @@ final class CallEngine {
         hintPlaying = false
         holding = false
         micTip = false
+        notice = nil  // it was about this call
         avatar.interrupt()
+        let callSeconds = elapsed
         startedAt = nil
         audio?.stop()
         audio = nil
         if case .failed = phase {} else { phase = .idle }
-        if wasInCall { finishCall() }
+        if wasInCall { finishCall(seconds: callSeconds) }
     }
 
     /// Saves the call's speaking time for the streak and ends a lesson still running (saving its
-    /// attempt); then the recap for the call's last lesson, if the learner said enough in it.
-    private func finishCall() {
+    /// attempt); then the recap for the call's last lesson, if the learner said enough in it, or
+    /// after a call that stayed free talk, the light "say it better" recap (ChatTips).
+    private func finishCall(seconds: Double) {
         let spoken = spokenSeconds
         ProgressStore.shared.update { $0.addSpoken(spoken) }
+        let times = firstWordTimes.sorted()
+        firstWordTimes = []
+        if !times.isEmpty {
+            print(String(format: "timing: call first word median %.2f s, p90 %.2f s over %d replies",
+                         times[times.count / 2], times[min(times.count - 1, Int(Double(times.count) * 0.9))], times.count))
+        }
         if lesson != nil { endLesson() }
-        guard let (result, said) = endedLesson else { return }
+        let streak = ProgressStore.shared.progress.streak()
+        guard let ended = endedLesson else { return finishChat(seconds: seconds, spoken: spoken, streak: streak) }
         endedLesson = nil
+        var result = ended.recap
+        let said = ended.said
+        result.streak = streak
         recap = result
-        let lesson = result.lesson
+        guard let lesson = result.lesson?.lesson else { return }
         let llama = brain is LlamaBrain ? llamaBrain : nil
         Task { [weak self] in
             let pairs = await LessonJudge.sayItBetter(said, lesson: lesson, llama: llama)
-            guard let self, self.recap?.id == result.id else { return }
-            self.recap?.better = pairs
             if !pairs.isEmpty {
                 ProgressStore.shared.update { $0.lessons[lesson.id]?.lastBetter = pairs.map { [$0.said, $0.better] } }
             }
+            guard let self, self.recap?.id == result.id else { return }
+            self.recap?.better = pairs
+        }
+        pairsTimeout(result.id)
+    }
+
+    /// The free-talk recap: the same correction pipeline as lessons (rules, model, filters) over the
+    /// learner's lines, with no scene. Nothing is saved: the pairs and the transcript live on the screen only.
+    private func finishChat(seconds: Double, spoken: Double, streak: Int) {
+        let said = lines.filter(\.fromLearner).map(\.text)
+        let pref = ChatTips.current()
+        guard ChatTips.shows(pref, hadLesson: hadLesson, learnerTurns: said.count, spoken: spoken) else { return }
+        var result = CallRecap(voiceId: voiceId, name: callName, seconds: seconds, spoken: spoken, asks: pref.asks)
+        result.transcript = lines.filter { !$0.text.isEmpty }.map { CallRecap.Turn(fromLearner: $0.fromLearner, text: $0.text) }
+        result.streak = streak
+        recap = result
+        let llama = brain is LlamaBrain ? llamaBrain : nil
+        Task { [weak self] in
+            let pairs = await LessonJudge.sayItBetter(said, lesson: nil, llama: llama)
+            guard let self, self.recap?.id == result.id else { return }
+            self.recap?.better = pairs
+        }
+        pairsTimeout(result.id)
+    }
+
+    /// The pairs can take a while on a slow phone: after 30 s the screen says there's nothing to fix
+    /// instead of spinning (pairs that arrive later still fill in).
+    private func pairsTimeout(_ id: UUID) {
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(CallRecap.pairsTimeout))
+            guard let self, self.recap?.id == id, self.recap?.better == nil else { return }
+            self.recap?.better = []
         }
     }
 
     // MARK: - Lessons
 
     /// Once a second in a lesson call: when the lesson is complete, wait for a natural gap (she's
-    /// quiet, the learner isn't talking), then she says the closing line and progress is saved at
-    /// once. The call carries on until the learner ends it.
-    /// After the closing line she offers the next lesson (chips), or the learner goes back to chat.
+    /// quiet, the learner isn't talking), then she says the closing line alone and progress is saved
+    /// at once. When it ends: the completion moment, and 0.8 s later her next-lesson line as herself
+    /// with the chips. The call carries on until the learner ends it.
+    /// Time up but not complete: what's missing shows once in the goals slot.
     private func lessonTick() {
-        guard let lesson, inCall, !lessonDone,
-              lesson.isComplete(elapsed: lessonElapsed, spoken: lessonSpoken, goalsMet: goalsMet.count) else { return }
+        guard let lesson, inCall, !lessonDone else { return }
+        if !missingShown, let missing = lesson.missing(elapsed: lessonElapsed, spoken: lessonSpoken, goalsMet: goalsMet.count) {
+            missingShown = true
+            showPeek(missing)
+        }
+        guard lesson.isComplete(elapsed: lessonElapsed, spoken: lessonSpoken, goalsMet: goalsMet.count) else { return }
         guard phase == .listening, replyTask == nil, partial.isEmpty, !voiceActive, !hintPlaying,
               Date().timeIntervalSince(mayaStoppedAt) > 1 else { return }
         lessonDone = true
         let goals = goalsMet.count, spoken = lessonSpoken
         ProgressStore.shared.update { $0.markCompleted(lesson, goals: goals, spoken: spoken) }
+        nextLesson = LessonCatalog.shared.next(after: lesson.id, completed: ProgressStore.shared.progress.completed)
         let closer = Lesson.named(lesson.closer, callName)
-        let next = LessonCatalog.shared.next(after: lesson.id, completed: ProgressStore.shared.progress.completed)
-        let pieces = [closer] + (next.map { [Practice.nextOffer($0)] } ?? [])
-        brain?.said(pieces.joined(separator: " "))
-        speakGreeting(pieces, inBrain: true)
-        if let next { show(Offer(lesson: next, kind: .next)) }
+        brain?.said(closer)
+        speakGreeting([closer], inBrain: true) { [weak self] in self?.lessonCompleted(offer: true) }
+    }
+
+    /// The closer has ended (or was cut off: then no offer line, the learner is talking): "Lesson
+    /// done" in the header, the divider in the chat, then after 0.8 s her line as herself.
+    private func lessonCompleted(offer: Bool) {
+        guard let lesson, lessonDone, !lessonFinished else { return }
+        lessonFinished = true
+        peek = nil
+        marks.append(Mark(index: lines.count, text: "Lesson done"))
+        guard offer else { return }
+        let next = nextLesson
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(0.8))
+            // The learner started talking in the gap: they're chatting, no offer.
+            guard let self, self.inCall, self.lesson?.id == lesson.id, self.phase == .listening,
+                  self.replyTask == nil, self.partial.isEmpty, !self.voiceActive else { return }
+            self.speakGreeting([next.map(Practice.nextOffer) ?? Practice.noNext])
+            if let next { self.show(Offer(lesson: next, kind: .next)) }
+        }
+    }
+
+    /// A note in the goals slot for 3 s.
+    private func showPeek(_ text: String) {
+        peek = text
+        peekTask?.cancel()
+        peekTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            if !Task.isCancelled, self?.peek == text { self?.peek = nil }
+        }
     }
 
     /// The level that sets pacing, hints and her speed: the lesson's, else the learner's (B1 if unset).
@@ -501,31 +621,44 @@ final class CallEngine {
     /// from before carries over) while she says the bridge line and the lesson's opener, and the
     /// clock, goals, pacing, hints and recap count from now. The character stays the one called.
     /// `lead`: a line she says first (the greeting, when the lesson starts with the call).
-    func startLesson(_ next: Lesson, lead: String? = nil) {
+    /// `great`: the learner said yes (a chip, "yes", a spoken request), so the bridge starts "Great,".
+    func startLesson(_ next: Lesson, lead: String? = nil, great: Bool) {
         guard inCall, let brain else { return }
         hush()
         if lesson != nil { endLesson() }  // another lesson was running: its attempt is saved
         hideOffer()
+        doneHoldTask?.cancel()
+        doneHold = false
+        marks.append(Mark(index: lines.count, text: "Lesson · \(next.title)"))
         ProgressStore.shared.update { $0.offerAccepted() }
         lesson = next
         lessonStartedAt = Date()
+        hadLesson = true
         spokenAtLessonStart = spokenSeconds
         lessonLineStart = lines.count
         goalsMet = []
         lessonDone = false
+        lessonFinished = false
+        nextLesson = nil
+        declinedNext = nil
+        missingShown = false
         lastTicked = nil
         turnsSinceTick = 0
         turnsSinceSteer = 0
         lastPrompt = nil
         lostReply = nil
         applyLevel()
+        // The first goal peeks for 3 s while she says the bridge (not with a cue card: that is the task).
+        if next.card == nil, let first = next.goals.first { showPeek("Next: \(Lesson.named(first.text, callName))") }
         hints.reset()
         hints.phrases = next.phrases.map { HintOption(intent: .repair, starter: "", frame: "", full: $0.text) }
         hints.warmUp(level: hintLevel)
         let opener = Lesson.named(next.opener, callName)
+        let bridge = next.bridge(great: great && lead == nil)
+        variety = nil
         brain.restart(lesson: next, name: callName, opening: Practice.switchPrompt(next),
-                      greeting: next.bridge + " " + opener)
-        speakGreeting((lead.map { [$0] } ?? []) + [next.bridge, opener])
+                      greeting: bridge + " " + opener)
+        speakGreeting((lead.map { [$0] } ?? []) + [bridge, opener], beats: true)
         lessonTimer?.cancel()
         lessonTimer = Task { [weak self] in
             while !Task.isCancelled {
@@ -543,14 +676,29 @@ final class CallEngine {
         let seconds = lessonElapsed, spoken = lessonSpoken, goals = goalsMet.count
         let completed = lessonDone || lesson.isComplete(elapsed: seconds, spoken: spoken, goalsMet: goals)
         ProgressStore.shared.update { $0.finishAttempt(lesson, completed: completed, goals: goals, spoken: spoken) }
-        let said = lines.suffix(from: min(lessonLineStart, lines.count)).filter(\.fromLearner).map(\.text)
+        let part = lines.suffix(from: min(lessonLineStart, lines.count)).filter { !$0.text.isEmpty }
+        let said = part.filter(\.fromLearner).map(\.text)
         if completed || said.count >= 3 {
-            let words = said.reduce(0) { $0 + $1.split(separator: " ").count }
-            var result = LessonRecap(lesson: lesson, voiceId: voiceId, name: callName, completed: completed,
-                                     seconds: seconds, spoken: spoken, goalsMet: goalsMet, words: words)
-            result.hintsUsed = hints.hintsUsed
+            let next = LessonCatalog.shared.next(after: lesson.id, completed: ProgressStore.shared.progress.completed)
+            var result = CallRecap(voiceId: voiceId, name: callName, seconds: seconds, spoken: spoken)
+            result.lesson = CallRecap.LessonPart(lesson: lesson, completed: completed, goalsMet: goalsMet, next: next,
+                                                 nextDeclined: next != nil && declinedNext == next?.id)
+            result.transcript = part.map { CallRecap.Turn(fromLearner: $0.fromLearner, text: $0.text) }
             result.hintsVerbatim = hints.events.filter { $0.matched == .verbatim }.map(\.said)
             endedLesson = (result, said)
+        }
+        if inCall {
+            if lessonFinished {
+                // "Lesson done" holds 2 s more, then the call timer fades back.
+                doneHold = true
+                doneHoldTask?.cancel()
+                doneHoldTask = Task { [weak self] in
+                    try? await Task.sleep(for: .seconds(2))
+                    if !Task.isCancelled { self?.doneHold = false }
+                }
+            } else if !completed {
+                marks.append(Mark(index: lines.count, text: "Lesson stopped"))
+            }
         }
         print("lesson: \(lesson.id) ended (\(completed ? "complete" : "practised"), \(goals) goals, \(Int(spoken)) s spoken)")
         self.lesson = nil
@@ -559,7 +707,11 @@ final class CallEngine {
         lessonTimer = nil
         goalsMet = []
         lessonDone = false
+        lessonFinished = false
+        nextLesson = nil
         lastTicked = nil
+        peek = nil
+        peekTask?.cancel()
         hints.phrases = []
         applyLevel()
     }
@@ -571,31 +723,33 @@ final class CallEngine {
         hideOffer()
         if lesson != nil { endLesson() }
         brain?.restart(lesson: nil, name: callName, opening: Practice.chatPrompt, greeting: line)
+        variety = ChatVariety(voice: voiceId, greeting: line)
         speakGreeting([line])
     }
 
-    /// The Practise menu in the call header.
+    /// A lesson picked from the header menu.
     func practise(_ next: Lesson) {
         guard next.id != lesson?.id else { return }
-        startLesson(next)
+        startLesson(next, great: false)
     }
 
-    /// "Stop Practice" in the Practise menu.
+    /// "Stop Lesson" in the header menu.
     func stopPractice() {
         guard lesson != nil else { return }
-        backToChat(saying: Practice.stopped)
+        backToChat(saying: Practice.stopped(spoken: lessonSpoken))
     }
 
-    /// The "Let's practise" chip.
+    /// The "Start lesson" / "Next lesson" / "Try …?" chip.
     func acceptOffer() {
         guard let offer else { return }
-        startLesson(offer.lesson)
+        startLesson(offer.lesson, great: true)
     }
 
     /// The "Just chat" chip.
     func declineOffer() {
         guard let offer else { return }
         if offer.kind == .start { ProgressStore.shared.update { $0.offerDeclined() } }
+        if offer.kind == .next { declinedNext = offer.lesson.id }
         if offer.kind == .mention { return hideOffer() }
         backToChat(saying: Practice.declined)
     }
@@ -603,10 +757,10 @@ final class CallEngine {
     private func show(_ new: Offer) {
         offer = new
         offerExpiry?.cancel()
-        // A suggestion (a mention, or "just chat" after an automatic start) doesn't stay up for long.
-        guard new.kind == .mention || new.kind == .auto else { return }
+        // Only the first-call offer waits for an answer; the others go after 20 s (OfferKind.expiry).
+        guard let expiry = new.kind.expiry else { return }
         offerExpiry = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(20))
+            try? await Task.sleep(for: .seconds(expiry))
             if !Task.isCancelled, self?.offer == new { self?.offer = nil }
         }
     }
@@ -628,29 +782,32 @@ final class CallEngine {
             if offer.kind == .start || offer.kind == .next {
                 let answer = Practice.answer(text)
                 if answer == .yes {
-                    startLesson(offer.lesson)
+                    startLesson(offer.lesson, great: true)
                     return true
                 }
                 // Only a no counts toward pausing the offers ("hi Maya" over her greeting doesn't).
                 if offer.kind == .start, answer == .no { ProgressStore.shared.update { $0.offerDeclined() } }
+                if offer.kind == .next, answer == .no { declinedNext = offer.lesson.id }
                 if Practice.isBareNo(text) {
                     backToChat(saying: Practice.declined)
                     return true
                 }
-                if offer.kind == .next, lesson != nil {
-                    // Talk after the closing line: free talk again, and the new brain answers it.
-                    let herLine = lines.last { !$0.fromLearner }?.text ?? ""
-                    endLesson()
-                    brain?.restart(lesson: nil, name: callName, opening: Practice.chatPrompt, greeting: herLine)
-                }
             }
         }
+        if lessonFinished, lesson != nil {
+            // Talk after the finished lesson (over her offer, after it expired, or with no next
+            // lesson): free talk again, and the new brain answers it.
+            let herLine = lines.last { !$0.fromLearner }?.text ?? ""
+            endLesson()
+            brain?.restart(lesson: nil, name: callName, opening: Practice.chatPrompt, greeting: herLine)
+            variety = ChatVariety(voice: voiceId, greeting: herLine)
+        }
         if lesson != nil, Practice.wantsStop(text) {
-            backToChat(saying: Practice.stopped)
+            backToChat(saying: Practice.stopped(spoken: lessonSpoken))
             return true
         }
         if let wanted = Practice.request(text, in: catalog.ordered, completed: completed), wanted.id != lesson?.id {
-            startLesson(wanted)
+            startLesson(wanted, great: true)
             return true
         }
         if lesson == nil, let named = Practice.mention(text, in: catalog.ordered, completed: completed),
@@ -658,6 +815,18 @@ final class CallEngine {
             show(Offer(lesson: named, kind: .mention))
         }
         return false
+    }
+
+    /// The learner asked her to speak slower or faster: one step, saved as the setting. True if the
+    /// turn was only that (she answers with a fixed line at the new speed, the brain never sees it).
+    private func speedTurn(_ text: String) -> Bool {
+        guard let request = SpeakingSpeed.request(text, name: callName) else { return false }
+        let next = SpeakingSpeed.current().stepped(request.change)
+        if let next { UserDefaults.standard.set(next.rawValue, forKey: SpeakingSpeed.key) }
+        print("speed: \(SpeakingSpeed.current().rawValue)\(request.alsoAsks ? " (and a question)" : "")")
+        guard !request.alsoAsks else { return false }
+        speakGreeting([SpeakingSpeed.line(request.change, moved: next != nil)])
+        return true
     }
 
     /// She stops talking at once (a chip or a switch): her bubble keeps only the words heard, and any
@@ -883,6 +1052,8 @@ final class CallEngine {
                     await transcriber.feed(chunk)
                     preRoll = []
                     let turnEnd = Date()
+                    let pace = Double(gate.silentChunks) * TurnGate.chunkSecs  // quiet before the turn ended
+                    print(String(format: "timing: learner stopped, turn end decided after %.2f s (pacing wait)", pace))
                     var text = await transcriber.finish()
                     let asrSecs = Date().timeIntervalSince(turnEnd)
                     let mayaWords = await MainActor.run { self.mayaHeardWords(last: 8) }
@@ -911,7 +1082,7 @@ final class CallEngine {
                         let floor = gate.level.map { $0 - TurnGate.marginDb }
                         await MainActor.run {
                             self.learnerFloor = floor
-                            self.respond(to: text, show: true, turnEnd: turnEnd, asrSecs: asrSecs, spoken: spoken)
+                            self.respond(to: text, show: true, turnEnd: turnEnd, asrSecs: asrSecs, spoken: spoken, pace: pace)
                         }
                     } else {
                         await MainActor.run { self.showPartial = false }
@@ -996,6 +1167,7 @@ final class CallEngine {
             if cut, let end = heard.last, !".!?".contains(end) {
                 heard = heard.trimmingCharacters(in: CharacterSet(charactersIn: ",;:")) + "…"
             }
+            if cut, speaking == .closer { lessonCompleted(offer: false) }  // the moment still happens, without her offer
             if cut {
                 cutHer = wasSpeaking
                 print("barge-in: she was cut off, heard \"\(heard)\"")
@@ -1021,12 +1193,17 @@ final class CallEngine {
     /// Maya opens the call with a fixed greeting using her name (it's also her first reply in
     /// the brain's history), so it's instant and always right.
     /// `inBrain`: the brain already has the line (a lesson's closing line, via `said`).
-    /// `pieces` are said one after another in one bubble (a switch: the bridge line, then the opener).
-    private func speakGreeting(_ pieces: [String], inBrain: Bool = false) {
+    /// `pieces` are said one after another in one bubble (a switch: the bridge line, then the opener);
+    /// with `beats` the caption shows one piece at a time. `then` runs when she has finished (not
+    /// when she was cut off).
+    private func speakGreeting(_ pieces: [String], inBrain: Bool = false, beats: Bool = false, then: (() -> Void)? = nil) {
         guard let voice, let audio else { return }
         let speed = self.speed
         speaking = inBrain ? .closer : .other
         replyWritten = true
+        // A new bubble: the last reply's words are no longer hers to reveal in it.
+        if revealTask == nil { schedule = [] }
+        self.beats = beats
         replyTask = Task { [weak self] in
             var said: [String] = []
             for text in pieces {
@@ -1046,6 +1223,7 @@ final class CallEngine {
                 self.speaking = .other
                 self.mayaStoppedAt = Date()
                 self.phase = .listening
+                then?()
             }
         }
     }
@@ -1055,6 +1233,8 @@ final class CallEngine {
     private func scheduleWords(_ piece: String, start: Date, seconds: Double, visemes: [Voice.Viseme] = []) {
         let heard = start.addingTimeInterval(audio?.outputLatency ?? 0)  // when the sound reaches the ear
         let words = piece.split(separator: " ").map(String.init)
+        if revealTask == nil { pieceStarts = [] }
+        if beats { pieceStarts.append(schedule.count) }
         let weights = words.map { Double($0.count + 1) }
         let total = weights.reduce(0, +)
         var t = 0.0
@@ -1064,12 +1244,17 @@ final class CallEngine {
         }
         avatar.say(visemes, heardAt: heard)
         if revealTask == nil {
+            captionSkip = 0
             lines.append(Line(fromLearner: false, text: ""))
             let index = lines.count - 1
             revealTask = Task { [weak self] in
                 while !Task.isCancelled, let self {
-                    let heard = self.schedule.prefix { $0.at <= Date() }.map(\.word).joined(separator: " ")
+                    let count = self.schedule.prefix { $0.at <= Date() }.count
+                    let heard = self.schedule.prefix(count).map(\.word).joined(separator: " ")
                     if self.lines.indices.contains(index), self.lines[index].text != heard { self.lines[index].text = heard }
+                    // Beats: the caption starts at the piece being said.
+                    let skip = self.beats ? (self.pieceStarts.last { $0 < count } ?? 0) : 0
+                    if self.captionSkip != skip { self.captionSkip = skip }
                     if self.replyTask == nil && heard.count >= self.schedule.map(\.word).joined(separator: " ").count { break }
                     try? await Task.sleep(for: .milliseconds(60))
                 }
@@ -1077,7 +1262,7 @@ final class CallEngine {
         }
     }
 
-    private func respond(to text: String, show: Bool, turnEnd: Date? = nil, asrSecs: Double = 0, spoken: Double = 0) {
+    private func respond(to text: String, show: Bool, turnEnd: Date? = nil, asrSecs: Double = 0, spoken: Double = 0, pace: Double = 0) {
         guard let brain, let voice, let audio else { return }
         hints.learnerFinished(text)
         spokenSeconds += spoken
@@ -1088,6 +1273,13 @@ final class CallEngine {
         } else if show {
             lines.append(Line(fromLearner: true, text: text))
         }
+        // "Slow down" / "speak faster": the speed changes at once and she says a fixed line at it; a
+        // question said with it still goes on to the brain, which answers at the new speed.
+        if show, speedTurn(text) {
+            showPartial = false
+            print("learner: \(text) (speed)")
+            return
+        }
         // Yes to her offer, "let's practise an HR round", "stop the practice": handled without the brain.
         if show, practiceTurn(text) {
             showPartial = false
@@ -1095,10 +1287,11 @@ final class CallEngine {
             return
         }
         let herLine = lines.last { !$0.fromLearner }?.text ?? ""
-        let note = steer(for: text)
+        let note = steer(for: text) ?? variety?.note(for: text)
         let speed = self.speed
         phase = .thinking
         schedule = []
+        beats = false
         // Her reply to the learner's earlier words was cut before a word was heard, so the brain
         // forgot them: it gets them again with these (never twice).
         let prompt = lostReply.map { $0 + " " + text } ?? text
@@ -1131,6 +1324,10 @@ final class CallEngine {
                     if first, let turnEnd {
                         print(String(format: "reply after %.1fs (words %.1f, thinking %.1f, voice %.1f)",
                                      startsAt.timeIntervalSince(turnEnd), asrSecs, thinkSecs, voiceSecs))
+                        let total = pace + startsAt.timeIntervalSince(turnEnd)
+                        print(String(format: "timing: first word %.2f s after the learner stopped (wait %.2f, words %.2f, first piece %.2f, voice %.2f)",
+                                     total, pace, asrSecs, thinkSecs, voiceSecs))
+                        self.firstWordTimes.append(total)
                     }
                     first = false
                     spokenPieces.append(piece)
@@ -1138,6 +1335,7 @@ final class CallEngine {
                     self.phase = .speaking
                 }
                 if !Task.isCancelled { self?.replyWritten = true }
+                self?.variety?.heard(spokenPieces.joined(separator: " "))
             } catch {
                 // The brain itself failed. Say so out loud (never a silent line in the chat), but only
                 // if she hadn't started this reply.

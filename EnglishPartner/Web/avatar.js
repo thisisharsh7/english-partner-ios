@@ -211,7 +211,6 @@ async function character(voice) {
 
 async function load(a, my) {
   const name = a.url.replace(".glb", "");
-  if (!loaded) document.getElementById("loading").hidden = false;  // first character only; later the old one stays until the swap
   try {
     await head.showAvatar({
       url: "./characters/" + a.url,
@@ -261,7 +260,6 @@ async function load(a, my) {
     streaming = true;
   }
   loaded = true;
-  document.getElementById("loading").hidden = true;
   head.armature.visible = true;
   await ticks(1);  // one frame of the centred model (its textures uploaded) before the still fades
 }

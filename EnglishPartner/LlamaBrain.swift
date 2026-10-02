@@ -31,9 +31,13 @@ final class LlamaBrain: SpeakingBrain, @unchecked Sendable {
     private let ctx: OpaquePointer
     private let vocab: OpaquePointer
     private let sampler: UnsafeMutablePointer<llama_sampler>
+    /// Greedy and unpenalised, for `answer` (the recap's corrections must not avoid the learner's words).
+    private let plainSampler: UnsafeMutablePointer<llama_sampler>
     private let queue = DispatchQueue(label: "llama")
     private var prefix: String  // instructions + example turns + greeting, in ChatML
     private var turns: [String] = []  // recent turns in ChatML, to rebuild when the context fills
+    /// The whole call as (learner, her reply), for a summary of the turns a rebuild drops.
+    private var log: [(learner: String, reply: String)] = []
     private let contextSize: Int32
     /// Where Maya's reply starts. Qwen3 small models think out loud unless given an empty thinking
     /// block (what their chat template does with thinking off).
@@ -63,13 +67,15 @@ final class LlamaBrain: SpeakingBrain, @unchecked Sendable {
         ctx = c
         vocab = llama_model_get_vocab(m)
 
-        // Mild repetition penalty, then the usual top-k / top-p / temperature.
+        // Repetition, frequency and presence penalties over her last 64 tokens (she reused whole
+        // phrases from one reply to the next), then the usual top-k / top-p / temperature.
         sampler = llama_sampler_chain_init(llama_sampler_chain_default_params())
-        llama_sampler_chain_add(sampler, llama_sampler_init_penalties(llama_vocab_n_tokens(vocab), 64, 1.1, 0, 0))
+        llama_sampler_chain_add(sampler, llama_sampler_init_penalties(llama_vocab_n_tokens(vocab), 64, 1.1, 0.1, 0.3))
         llama_sampler_chain_add(sampler, llama_sampler_init_top_k(40))
         llama_sampler_chain_add(sampler, llama_sampler_init_top_p(0.9, 1))
         llama_sampler_chain_add(sampler, llama_sampler_init_temp(0.7))
         llama_sampler_chain_add(sampler, llama_sampler_init_dist(UInt32.random(in: 0...UInt32.max)))
+        plainSampler = llama_sampler_init_greedy()
 
         prefix = Self.seed(name: name, lesson: lesson, opening: "Hello!", greeting: greeting)
         try queue.sync { try decode(tokenize(prefix)) }
@@ -80,7 +86,7 @@ final class LlamaBrain: SpeakingBrain, @unchecked Sendable {
         var text = chatml("system", lesson.map {
             Persona.lessonInstructions(name: name, lesson: $0) + "\n" + Persona.safety + " " + Persona.lessonSafety
         } ?? (Persona.instructions(name: name) + "\n" + Persona.safety))
-        for (learner, reply) in lesson == nil ? Array(Persona.examples.shuffled().prefix(4)) : [] {
+        for (learner, reply) in lesson == nil ? Persona.exampleTurns() : [] {
             text += chatml("user", learner) + chatml("assistant", reply.replacingOccurrences(of: "{name}", with: name))
         }
         return text + chatml("user", opening) + chatml("assistant", greeting)
@@ -94,11 +100,13 @@ final class LlamaBrain: SpeakingBrain, @unchecked Sendable {
             let start = Date()
             self.prefix = text
             self.turns = []
+            self.log = []
             self.lastLine = nil
             llama_memory_clear(llama_get_memory(self.ctx), true)
             do {
                 try self.decode(self.tokenize(text))
-                print(String(format: "brain restart: %.2f s to prefill %@", Date().timeIntervalSince(start), lesson?.id ?? "free talk"))
+                llama_synchronize(self.ctx)  // decode returns before the GPU is done: time the real prefill
+                print(String(format: "timing: brain restart %.2f s to prefill %@ (qwen)", Date().timeIntervalSince(start), lesson?.id ?? "free talk"))
             } catch {
                 print("brain restart failed: \(error)")
             }
@@ -107,6 +115,7 @@ final class LlamaBrain: SpeakingBrain, @unchecked Sendable {
 
     deinit {
         llama_sampler_free(sampler)
+        llama_sampler_free(plainSampler)
         llama_free(ctx)
         llama_model_free(model)
     }
@@ -116,13 +125,15 @@ final class LlamaBrain: SpeakingBrain, @unchecked Sendable {
     }
 
     func reply(to text: String, note: String? = nil) -> AsyncThrowingStream<String, Error> {
-        let userTurn = Self.chatml("user", Brain.withContext(Brain.cleanSpeech(text)) + (note.map { "\n\n" + $0 } ?? ""))
+        let userText = Brain.withContext(Brain.cleanSpeech(text)) + (note.map { "\n\n" + $0 } ?? "")
+            + (Persona.note(for: text).map { "\n\n" + $0 } ?? "")
         return AsyncThrowingStream { cont in
             let cancelled = CancelFlag()
             cont.onTermination = { _ in cancelled.set() }
             queue.async {
                 do {
-                    try self.generate(userTurn: userTurn, cancelled: cancelled, into: cont)
+                    try self.generate(userText: userText, learner: Brain.cleanSpeech(text), gate: PraiseGate(learner: Brain.cleanSpeech(text)),
+                                      cancelled: cancelled, into: cont)
                     cont.finish()
                 } catch {
                     cont.finish(throwing: error)
@@ -131,40 +142,86 @@ final class LlamaBrain: SpeakingBrain, @unchecked Sendable {
         }
     }
 
-    private func generate(userTurn: String, cancelled: CancelFlag,
+    private func generate(userText: String, learner: String, gate: PraiseGate, cancelled: CancelFlag,
                           into cont: AsyncThrowingStream<String, Error>.Continuation) throws {
-        if position() > Int(contextSize) - 600 { try rebuild() }
-        let userAt = position()
-        try decode(tokenize(userTurn))
-        lastLine = .reply(userAt: userAt, replyAt: position())
-        try decode(tokenize(replyStart))
+        var gate = gate
+        let askedAt = Date()
+        var body = userText
+        if position() > Int(contextSize) - 600 {
+            // The rebuild keeps only the latest turns: what came before goes in as a short summary.
+            try rebuild()
+            if let summary = ChatVariety.summary(of: Array(log.dropLast(turns.count / 2))) { body += "\n\n" + summary }
+            print("brain: context nearly full, rebuilt from the latest turns (\(log.count) turns so far)")
+        }
+        var userTurn = Self.chatml("user", body)
+        var userAt = position()
         var bytes: [UInt8] = []
         var full = ""
         var said = ""
         var first = true
-        for _ in 0..<90 {
-            if cancelled.isSet { break }
-            let token = llama_sampler_sample(sampler, ctx, -1)
-            if llama_vocab_is_eog(vocab, token) { break }
-            try decode([token])
-            bytes += piece(token)
-            guard let raw = String(bytes: bytes, encoding: .utf8) else { continue }  // wait for a whole character
-            full = Brain.spokenOnly(raw)
-            if let looped = Brain.firstRepeat(in: full) { full = looped; break }
-            // Qwen has no built-in content filter: an unsafe word ends the reply with a change of topic.
-            if Brain.unsafe(full) {
-                full = String(full.prefix(said.count)) + " " + Brain.changeTopic
-                cont.yield(Brain.changeTopic)
-                said = full
-                break
+        var retry = true
+        var echo = EchoGate(earlier: [], on: false)
+        var tokens = 0, firstAt = askedAt
+        defer {  // speed budget (speed_budget.md): prefill = first token, then decode speed
+            let rest = Date().timeIntervalSince(firstAt)
+            print(String(format: "timing: brain qwen %d tokens after the first in %.2f s (%.1f tok/s), context %d",
+                         max(tokens - 1, 0), rest, Double(max(tokens - 1, 0)) / max(rest, 0.001), position()))
+        }
+        attempt: while true {
+            userAt = position()
+            try decode(tokenize(userTurn))
+            lastLine = .reply(userAt: userAt, replyAt: position())
+            try decode(tokenize(replyStart))
+            bytes = []
+            full = ""
+            said = ""
+            first = true
+            echo = EchoGate(earlier: log.suffix(6).map(\.reply), on: retry)
+            for _ in 0..<90 {
+                if cancelled.isSet { break }
+                let token = llama_sampler_sample(sampler, ctx, -1)
+                if tokens == 0 {
+                    firstAt = Date()
+                    print(String(format: "timing: brain first token %.2f s (qwen, prefill from %d)", firstAt.timeIntervalSince(askedAt), userAt))
+                }
+                tokens += 1
+                if llama_vocab_is_eog(vocab, token) { break }
+                try decode([token])
+                bytes += piece(token)
+                guard let raw = String(bytes: bytes, encoding: .utf8) else { continue }  // wait for a whole character
+                full = Brain.spokenOnly(raw)
+                if let looped = Brain.firstRepeat(in: full) { full = looped; break }
+                // Qwen has no built-in content filter: an unsafe word ends the reply with a change of topic.
+                if Brain.unsafe(full) {
+                    full = String(full.prefix(said.count)) + " " + Brain.changeTopic
+                    cont.yield(Brain.changeTopic)
+                    said = full
+                    break
+                }
+                while let cut = Brain.cut(String(full.dropFirst(said.count)), first: first) {
+                    let chunk = String(full.dropFirst(said.count).prefix(cut))
+                    said += chunk
+                    first = false
+                    let clean = chunk.trimmingCharacters(in: .whitespacesAndNewlines)
+                    // The reply begins like one of her recent ones: roll it back, unheard, and ask once more.
+                    if !clean.isEmpty, echo.echoes(clean), llama_memory_seq_rm(llama_get_memory(ctx), 0, llama_pos(userAt), -1) {
+                        retry = false
+                        print("brain: reply began like an earlier one, asking again")
+                        userTurn = Self.chatml("user", body + "\n\n" + Brain.sayNew)
+                        continue attempt
+                    }
+                    if !clean.isEmpty { (echo.pass(clean) ?? [clean]).forEach { gate.pass($0).forEach { cont.yield($0) } } }
+                }
             }
-            while let cut = Brain.cut(String(full.dropFirst(said.count)), first: first) {
-                let chunk = String(full.dropFirst(said.count).prefix(cut))
-                said += chunk
-                first = false
-                let clean = chunk.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !clean.isEmpty { cont.yield(clean) }
+            // The last piece (or a one-piece reply) never reached the check above.
+            if !cancelled.isSet, echo.echoes(String(full.dropFirst(said.count)).trimmingCharacters(in: .whitespacesAndNewlines)),
+               llama_memory_seq_rm(llama_get_memory(ctx), 0, llama_pos(userAt), -1) {
+                retry = false
+                print("brain: reply began like an earlier one, asking again")
+                userTurn = Self.chatml("user", body + "\n\n" + Brain.sayNew)
+                continue attempt
             }
+            break
         }
         if !cancelled.isSet {
             if let end = full.lastIndex(where: { ".!?".contains($0) }), full.distance(from: end, to: full.endIndex) > 1,
@@ -172,10 +229,13 @@ final class LlamaBrain: SpeakingBrain, @unchecked Sendable {
                 full = String(full[...end])  // cut off by the length cap: end at a full sentence
             }
             let rest = String(full.dropFirst(said.count)).trimmingCharacters(in: .whitespacesAndNewlines)
-            if !rest.isEmpty { cont.yield(rest) }
+            if !rest.isEmpty { (echo.pass(rest) ?? [rest]).forEach { gate.pass($0).forEach { cont.yield($0) } } }
+            echo.finish().forEach { gate.pass($0).forEach { cont.yield($0) } }
+            gate.finish().forEach { cont.yield($0) }
         }
         try decode(tokenize("<|im_end|>\n"))  // close Maya's turn in the cache
         turns = Array((turns + [userTurn, Self.chatml("assistant", full)]).suffix(8))
+        log.append((learner, full))
     }
 
     func said(_ text: String) {
@@ -208,6 +268,7 @@ final class LlamaBrain: SpeakingBrain, @unchecked Sendable {
             case .reply(let userAt, let replyAt):
                 from = kept == nil ? userAt : replyAt
                 self.turns.removeLast(min(kept == nil ? 2 : 1, self.turns.count))
+                if let last = self.log.popLast(), kept != nil { self.log.append((last.learner, heard)) }
             }
             if let kept { self.turns.append(kept) }
             do {
@@ -230,12 +291,13 @@ final class LlamaBrain: SpeakingBrain, @unchecked Sendable {
             queue.async {
                 llama_memory_clear(llama_get_memory(self.ctx), true)
                 self.turns = []
+                self.log = []
                 self.lastLine = nil
                 var bytes: [UInt8] = []
                 do {
                     try self.decode(self.tokenize(text))
                     for _ in 0..<maxTokens {
-                        let token = llama_sampler_sample(self.sampler, self.ctx, -1)
+                        let token = llama_sampler_sample(self.plainSampler, self.ctx, -1)
                         if llama_vocab_is_eog(self.vocab, token) { break }
                         try self.decode([token])
                         bytes += self.piece(token)

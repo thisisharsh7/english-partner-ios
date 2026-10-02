@@ -3,6 +3,42 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 1 Oct 2026
+
+- She stops repeating herself (uncommitted). When your answers are short ("Yes.", "I don't know") she
+  moves to a fresh topic each character likes instead of asking the same question again, never says the
+  same opening line twice in a row across calls, and catches herself before repeating an earlier line.
+  Long calls keep a short memory of what you told her and what she already asked.
+- Lesson start and end redesigned (uncommitted; lesson_start_end_ux.md). One recap screen for
+  lessons and free chats: "Lesson done" / "Good practice" / "Practised" (or "Quick chat"), one stats
+  line, at most two "You said / Better" pairs, phrases and the conversation folded away, a "can be
+  wrong, isn't a score" note, and one main button (Next lesson, Try again or Done). In the call the
+  offer chips are one line ("Start lesson" / "Just chat"); the switch has a haptic and a pulse, shows
+  "Goals 0/3" and the first goal for 3 s; no countdown. She says the closing line alone, the header
+  shows "Lesson done" with a success haptic, then she offers the next lesson in her own voice.
+  Chat marks where a lesson starts and ends. Stopping early no longer says "nice work".
+- Characters are coaches, not companions (uncommitted). If you flirt or ask for romance she kindly
+  brings the talk back to practice, on every brain. Praise is honest: no "Great!" for a one-word
+  answer, and stopping a lesson early never praises (it says how long you spoke after a minute or more).
+- Speed targets and timing logs (uncommitted). Every reply now logs "timing:" lines (the pause she
+  waited, the brain's first token, her first word) and each call prints its median and slowest
+  first-word time at hang-up; the recap and lesson switches log theirs too. Targets and Mac
+  measurements are in STATUS ("Speed"); `scripts/bench_latency.sh` reruns the Mac numbers.
+- She really slows down when asked (uncommitted). Say "slow down", "too fast" or "dheere bolo" (or
+  "speak faster") in a call and her voice changes from her next words, with a short "Sure, I'll slow
+  down." Settings > Listening > Speaking Speed sets it too (Slower / Normal / Faster).
+- Tips after free chats (uncommitted). After a normal chat with a few turns, a short recap shows up
+  to 3 "say it better" lines you can play in the character's voice, or "No corrections this time".
+  The first time it asks whether you want these; Settings > Tips After Chats turns them off or on.
+- Calmer call screen (uncommitted, awaiting the owner's review). The name, timer, lesson ring,
+  goals and the lessons menu are one capsule at the top (tap it for the menu); status words only
+  for things you can't see (Muted, a long think). Four buttons instead of five (Captions is in
+  Settings). Only one thing at a time above the buttons: an error, the hints, the cue card, her
+  offer, a notice or the Voice Isolation tip, which is now one line and hides itself. Hints show two
+  ideas and one repair, and the Hint button works while she talks. The start screen always has one
+  button (on iPhones without Apple Intelligence it downloads the Basic brain). Settings fits the
+  half sheet: Listening and About moved one level down. Shorter copy throughout.
+
 ## 30 Sep 2026
 
 - Lessons start inside a normal call (uncommitted, awaiting the owner's review). Tap Call as

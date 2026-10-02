@@ -46,7 +46,8 @@ final class Voice {
     }()
 
     /// `durations` has one frame count per phoneme plus the start/end tokens. Frames are turned
-    /// into seconds from the audio length. Returns [] if they don't line up (then no lip data).
+    /// into seconds from the audio length, so any `speed` lines up (Kokoro applies it to the durations
+    /// before making the audio). Returns [] if they don't line up (then no lip data).
     static func visemes(phonemes: String, durations: [Int32], samples: Int) -> [Viseme] {
         let chars = Array(phonemes)
         let total = durations.reduce(0) { $0 + Int($1) }

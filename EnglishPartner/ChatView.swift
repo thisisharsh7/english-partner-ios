@@ -9,6 +9,8 @@ import SwiftUI
 struct ChatView<Header: View, Controls: View>: View {
     @Bindable var call: CallEngine
     let name: String
+    /// The offer chips have the one transient slot (nothing more important is up).
+    var showOffer = true
     @ViewBuilder let header: () -> Header
     @ViewBuilder let controls: () -> Controls
 
@@ -29,20 +31,26 @@ struct ChatView<Header: View, Controls: View>: View {
                 ForEach(Array(call.lines.enumerated()), id: \.element.id) { i, line in
                     let lastOfGroup = i == call.lines.count - 1 || call.lines[i + 1].fromLearner != line.fromLearner
                     let firstOfGroup = i == 0 || call.lines[i - 1].fromLearner != line.fromLearner
+                    ForEach(call.marks.filter { $0.index == i }) { LessonDivider(text: $0.text) }
                     MessageRow(line: line, voice: call.voiceId, lastOfGroup: lastOfGroup)
                         .padding(.top, firstOfGroup ? 14 : 3)
                 }
+                ForEach(call.marks.filter { $0.index >= call.lines.count }) { LessonDivider(text: $0.text) }
                 if call.phase == .thinking, call.partial.isEmpty {
                     HStack(alignment: .bottom, spacing: 8) {
                         Portrait(voice: call.voiceId, size: 28)
                         TypingDots()
                     }
                     .padding(.top, 14)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(name) is thinking")
                 }
                 if !call.partial.isEmpty {
                     LiveBubble(text: call.partial).padding(.top, 14)
                 }
-                if let offer = call.offer {
+                // One transient at a time: the offer steps aside while the hints (or an error) are up,
+                // and comes back after.
+                if showOffer, let offer = call.offer {
                     OfferChips(offer: offer, accept: call.acceptOffer, decline: call.declineOffer)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                         .padding(.top, 14)
@@ -87,9 +95,11 @@ struct ChatView<Header: View, Controls: View>: View {
                 } label: {
                     Label("Latest", systemImage: "arrow.down").font(.caption.bold()).foregroundStyle(.white)
                         .padding(.horizontal, 12).padding(.vertical, 6)
+                        .glassEffect(.regular.tint(.black.opacity(0.35)), in: .capsule)
+                        .padding(.vertical, 8)  // 44 pt to tap, the small pill to see
                 }
                 .buttonStyle(PressStyle())
-                .glassEffect(.regular.tint(.black.opacity(0.35)), in: .capsule)
+                .padding(.vertical, -8)
                 .opacity(following ? 0 : 1)
                 .allowsHitTesting(!following)
                 .animation(.easeInOut(duration: 0.2), value: following)
@@ -102,16 +112,32 @@ struct ChatView<Header: View, Controls: View>: View {
     private var version: Int {
         call.lines.count * 10_000 + (call.lines.last?.text.count ?? 0) * 10 + call.partial.count
             + (call.phase == .thinking ? 1 : 0) + (call.hints.isOpen ? 2 : 0) + (call.offer != nil ? 4 : 0)
+            + call.marks.count * 100
     }
 
     private var emptyState: some View {
-        VStack(spacing: 12) {
-            Portrait(voice: call.voiceId, size: 80)
-            Text("Say hi to \(name) to start").font(.headline).fontDesign(.rounded)
-            Text("Just talk. Your words appear here as you speak.").font(.caption).foregroundStyle(.secondary)
-        }
+        // She always greets first, so no instructions: just her photo until the first line.
+        Portrait(voice: call.voiceId, size: 80)
         .frame(maxWidth: .infinity)
         .padding(.top, 60)
+    }
+}
+
+/// Where a lesson starts or ends in the conversation ("Lesson · Tell me about yourself", "Lesson
+/// done", "Lesson stopped"): a centred caption between thin lines. Content, not chrome.
+private struct LessonDivider: View {
+    let text: String
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Rectangle().fill(.white.opacity(0.2)).frame(height: 1)
+            Text(text).font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.85)
+                .layoutPriority(1)
+            Rectangle().fill(.white.opacity(0.2)).frame(height: 1)
+        }
+        .padding(.top, 18).padding(.bottom, 4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(text)
     }
 }
 
@@ -141,7 +167,7 @@ private struct MessageRow: View {
                 .contextMenu {
                     // Press and hold her reply to report it (Apple asks AI chat apps for a way to report).
                     if !line.fromLearner, let url = Self.reportURL(line.text) {
-                        Link(destination: url) { Label("Report This Reply", systemImage: "exclamationmark.bubble") }
+                        Link(destination: url) { Label("Report", systemImage: "exclamationmark.bubble") }
                     }
                 }
             if !line.fromLearner { Spacer(minLength: 48) }
@@ -206,6 +232,7 @@ struct LevelBars: View {
         }
         .frame(height: 18)
         .animation(.easeOut(duration: 0.1), value: level)
+        .accessibilityHidden(true)
     }
 }
 
@@ -246,7 +273,7 @@ struct Portrait: View {
         .frame(width: size, height: size)
         .clipShape(.circle)
         .overlay(Circle().stroke(ring ?? .clear, lineWidth: 2.5).padding(-3))
-        .animation(.easeInOut(duration: 0.25), value: ring)
+        .animation(.easeInOut(duration: 0.2), value: ring)
     }
 
     /// The character's colour as a soft vertical gradient (top mixed 45% toward white), like the

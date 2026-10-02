@@ -3,9 +3,11 @@ import SwiftUI
 /// Three screens, following common call-app layouts (research notes: call_ui_patterns.md,
 /// start_screen_layout.md): a start screen (the character with her face in the top third, her name,
 /// a row of faces, a big call button; settings behind a gear),
-/// a video call (face full screen, name/status/timer on top, captions, labeled controls), and a
-/// chat (header, bubbles that follow the newest message). One avatar view is shared by all of
-/// them so it never reloads.
+/// a video call (face full screen, one header capsule with name/timer/lesson menu, captions, one
+/// transient slot, four labeled controls), and a chat (the same header, bubbles that follow the
+/// newest message). One avatar view is shared by all of them so it never reloads.
+/// Details budget (ui_details_audit.md 5): one primary action per screen; in a call at most a header
+/// capsule, captions, one transient and a 4-button bar.
 struct ContentView: View {
     @State private var call = CallEngine()
     @State private var models = ModelStore.shared
@@ -17,10 +19,18 @@ struct ContentView: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var videoMode = true
     @State private var hintPulse = false  // nudges the Hint button after a long silence
+    @State private var hintWanted = false  // Hint tapped while she talks: the hints open when she's done
+    @State private var cueShown = false  // the lesson's cue card (IELTS Part 2) is up
+    @State private var thinkingLong = false  // she's been thinking for over 1.5 s (worth a word)
+    @State private var pulse = false  // the header capsule's one accent pulse (lesson switch, lesson done)
+    @State private var offlineNote = false  // "works offline now", once after the first call (UserDefaults, so Reset clears it)
+    private static let offlineNoteKey = "offlineNoteShown"
     @AppStorage("captions") private var captions = true
     @AppStorage("holdToTalk") private var holdToTalk = false
     @AppStorage(CallEngine.autoPracticeKey) private var autoPractice = false
+    @AppStorage(ChatTips.key) private var chatTips = ChatTips.notAsked
     @AppStorage(TurnPacing.Patience.key) private var patience = TurnPacing.Patience.standard.rawValue
+    @AppStorage(SpeakingSpeed.key) private var speakingSpeed = SpeakingSpeed.normal.rawValue
     @AppStorage(VoiceLevel.enrolledKey) private var tunedLevel: Double?
     @State private var tuneBeforeCall = false  // the one-time "Tune to your voice" before the first call
     @State private var pendingCall: (() -> Void)?
@@ -87,12 +97,80 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
             micMode = MicMode.name  // may have changed in Control Center
         }
+        // Hint tapped while she was talking: open once it's the learner's turn and the hints are in.
+        .onChange(of: call.phase == .listening && call.hints.hints != nil) { _, ready in
+            if ready, hintWanted {
+                hintWanted = false
+                call.hints.open()
+            }
+        }
+        .onChange(of: call.inCall) { _, inCall in if !inCall { hintWanted = false } }
+        // The cue card opens with its lesson and closes itself after the minute of preparation.
+        .onChange(of: call.lesson?.id, initial: true) { _, _ in cueShown = call.lesson?.card != nil }
+        .task(id: cueShown) {
+            guard cueShown else { return }
+            try? await Task.sleep(for: .seconds(60))
+            if !Task.isCancelled { cueShown = false }
+        }
+        .task(id: call.phase) {
+            thinkingLong = false
+            guard call.phase == .thinking else { return }
+            try? await Task.sleep(for: .seconds(1.5))
+            if !Task.isCancelled { thinkingLong = true }
+        }
+        // Status words are mostly gone (the face shows them), so VoiceOver hears the changes instead.
+        .onChange(of: call.muted) { _, muted in
+            if call.inCall { AccessibilityNotification.Announcement(muted ? "Muted" : "Unmuted").post() }
+        }
+        .onChange(of: call.lastTicked) { _, goal in
+            if let goal { AccessibilityNotification.Announcement("Goal done: \(Lesson.named(goal.text, name))").post() }
+        }
+        // The switch into a lesson and its completion: one pulse each (the haptics are on the header).
+        .onChange(of: call.lessonStartedAt) { _, started in
+            guard started != nil, let lesson = call.lesson else { return }
+            firePulse()
+            AccessibilityNotification.Announcement("Lesson started: \(lesson.title). \(lesson.goals.count) goals.").post()
+        }
+        .onChange(of: call.lessonFinished) { _, finished in
+            guard finished else { return }
+            firePulse()
+            AccessibilityNotification.Announcement("Lesson done.").post()
+        }
+        .onChange(of: thinkingLong) { _, long in
+            if long, call.inCall { AccessibilityNotification.Announcement("\(name) is thinking").post() }
+        }
+        // Back on the start screen (after any recap) from the first call that got as far as her
+        // greeting, with the models downloaded: the offline promise, once.
+        .onChange(of: call.inCall || call.recap != nil) { _, busy in
+            let defaults = UserDefaults.standard
+            guard !busy, !call.lines.isEmpty, !CallEngine.firstDownloadNeeded,
+                  !defaults.bool(forKey: Self.offlineNoteKey) else { return }
+            if case .failed = call.phase { return }
+            defaults.set(true, forKey: Self.offlineNoteKey)
+            offlineNote = true
+        }
+        // One recap after a lesson or a free-talk call; the free-talk one asks about tips the first time.
         .fullScreenCover(item: $call.recap, onDismiss: { call.stopClip() }) { recap in
-            RecapView(recap: recap, playing: call.playingLine, play: { call.speakOnce($0) },
-                      tryAgain: { startCall(practise: recap.lesson) },
-                      next: LessonCatalog.shared.next(after: recap.lesson.id, completed: ProgressStore.shared.progress.completed),
-                      startNext: { startCall(practise: $0) },
-                      done: { call.recap = nil })
+            CallRecapView(recap: recap, playing: call.playingLine, play: { call.speakOnce($0) },
+                          answer: { chatTips = $0 ? .on : .off },
+                          act: { action in
+                              switch action {
+                              case .next(let lesson): startCall(practise: lesson)
+                              case .tryAgain: if let lesson = recap.lesson?.lesson { startCall(practise: lesson) }
+                              case .done:
+                                  // Seen and not declined: the default stays on.
+                                  if recap.lesson == nil, chatTips == .notAsked { chatTips = .on }
+                                  call.recap = nil
+                              }
+                          })
+        }
+    }
+
+    private func firePulse() {
+        withAnimation(.easeInOut(duration: 0.3)) { pulse = true }
+        Task {
+            try? await Task.sleep(for: .seconds(0.3))
+            withAnimation(.easeInOut(duration: 0.3)) { pulse = false }
         }
     }
 
@@ -171,6 +249,7 @@ struct ContentView: View {
             // Dark glass without the interactive press glow, which flashed the circle white.
             .glassEffect(.regular.tint(.black.opacity(0.35)), in: .circle)
             .accessibilityLabel("Settings")
+            .accessibilityValue(call.needsBasic ? "Needs attention" : "")
             .frame(width: 72, alignment: .trailing)
         }
         .padding(.horizontal, 16).padding(.top, 4)
@@ -187,56 +266,45 @@ struct ContentView: View {
             .contentTransition(.opacity)
             .animation(.easeInOut(duration: 0.2), value: call.voiceId)
             characterPicker
-            if call.brainChoice == .smarter, case .downloading(let p) = models.state {
-                Text("Smarter brain downloading · \(Int(p * 100))%").font(.caption).foregroundStyle(.secondary)
-            }
-            if let notice = call.notice {
-                Text(notice).font(.caption).foregroundStyle(.orange).multilineTextAlignment(.center)
-                    .padding(.horizontal, 16)
-            }
             if call.needsBasic {
-                basicCard.padding(.horizontal, 16)
+                // The reason in one line; the button below is the fix.
+                if case .failed(let msg) = ModelStore.basic.state {
+                    errorLine(msg).padding(.horizontal, 16)
+                } else {
+                    Text("\(CallEngine.appleBrainProblem) Calls can use the free Basic brain instead.").font(.caption).foregroundStyle(.white.opacity(0.8))
+                        .multilineTextAlignment(.center).padding(.horizontal, 16)
+                        .shadow(color: .black.opacity(0.5), radius: 6)
+                }
             } else if case .failed(let msg) = call.phase {
-                Text(msg).font(.caption).foregroundStyle(.orange).multilineTextAlignment(.center)
+                errorLine(msg).padding(.horizontal, 16)
+            } else if offlineNote {
+                Label("Saybol works offline now. Try a call in airplane mode.", systemImage: "airplane")
+                    .font(.subheadline).foregroundStyle(.white).lineLimit(2)
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .background(.black.opacity(0.55), in: .rect(cornerRadius: 20))
                     .padding(.horizontal, 16)
-            }
-            // Apple asks apps to say before a large download: the first call fetches the voices.
-            if CallEngine.firstDownloadNeeded && !call.isLoading && !call.needsBasic {
-                Text("First call downloads about 150 MB of voices. Use Wi-Fi.")
-                    .font(.caption).foregroundStyle(.white.opacity(0.8))
+                    .transition(.opacity)
+                    .task {
+                        try? await Task.sleep(for: .seconds(6))
+                        withAnimation(.easeInOut(duration: 0.3)) { offlineNote = false }
+                    }
             }
             callButton.padding(.horizontal, 16)
         }
         .padding(.bottom, 8)
     }
 
-    /// On an iPhone without Apple Intelligence, the reason and the fix in one place: download the
-    /// Basic brain right here, with progress, instead of a message to go and find it in Settings.
-    private var basicCard: some View {
-        let basic = ModelStore.basic
-        return VStack(spacing: 10) {
-            Text(CallEngine.appleBrainProblem).font(.caption).foregroundStyle(.orange).multilineTextAlignment(.center)
-            switch basic.state {
-            case .downloading(let p):
-                ProgressView(value: p).tint(.accentColor)
-                Text(basic.waitingForWiFi ? "Waiting for Wi-Fi to download the Basic brain (\(basic.sizeText))."
-                     : "Downloading the Basic brain · \(Int(p * 100))% of \(basic.sizeText)")
-                    .font(.caption).foregroundStyle(.secondary)
-            default:
-                if case .failed(let msg) = basic.state {
-                    Text(msg).font(.caption).foregroundStyle(.orange).multilineTextAlignment(.center)
-                }
-                Button { basic.download() } label: {
-                    Label("Download the Basic brain (\(basic.sizeText))", systemImage: "arrow.down.circle.fill")
-                        .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44)
-                }
-                .buttonStyle(.glassProminent)
-                .tint(.accentColor)
-                Text("Once, on Wi-Fi. Then calls work offline.").font(.caption2).foregroundStyle(.secondary)
-            }
+    /// An error on its own scrim (orange text straight on the room photo was hard to read).
+    private func errorLine(_ text: String) -> some View {
+        Label {
+            Text(text).foregroundStyle(.white)
+        } icon: {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
         }
-        .padding(12)
-        .background(.black.opacity(0.45), in: .rect(cornerRadius: 18))
+        .font(.subheadline)
+        .multilineTextAlignment(.leading)
+        .padding(.horizontal, 14).padding(.vertical, 8)
+        .background(.black.opacity(0.55), in: .rect(cornerRadius: 20))
     }
 
     private var accent: String { Persona.voices.first { $0.id == call.voiceId }?.label ?? "American" }
@@ -260,7 +328,7 @@ struct ContentView: View {
                     }
                 }
                 .padding(.horizontal, 16)
-                .animation(.spring(duration: 0.25), value: call.voiceId)
+                .animation(.spring(duration: 0.3), value: call.voiceId)
             }
             .onAppear { proxy.scrollTo(call.voiceId, anchor: .center) }
             .onChange(of: call.voiceId) { _, id in withAnimation { proxy.scrollTo(id, anchor: .center) } }
@@ -268,28 +336,58 @@ struct ContentView: View {
         .sensoryFeedback(.selection, trigger: call.voiceId)
     }
 
-    /// The main button; while getting ready it shows progress inside it, never over the face.
-    private var callButton: some View {
-        // Every call opens as a video call; the learner can switch to chat inside the call.
-        Button { startCall() } label: {
-            HStack(spacing: 10) {
-                if call.isLoading { ProgressView().tint(.white) }
-                VStack(spacing: 2) {
-                    if call.isLoading {
-                        Text(loadingText).font(.headline).fontDesign(.rounded).lineLimit(1)
-                    } else {
-                        Label("Call \(name)", systemImage: "phone.fill").font(.headline).fontDesign(.rounded).lineLimit(1)
+    /// The one primary button; while getting ready it shows progress inside it, never over the face.
+    /// On an iPhone without Apple Intelligence it is the Basic brain's download instead (with its
+    /// progress), so there's never a second, dead button.
+    @ViewBuilder private var callButton: some View {
+        if call.needsBasic {
+            basicButton
+        } else {
+            // Every call opens as a video call; the learner can switch to chat inside the call.
+            Button { startCall() } label: {
+                HStack(spacing: 10) {
+                    if call.isLoading { ProgressView().tint(.white) }
+                    VStack(spacing: 2) {
+                        if call.isLoading {
+                            Text(loadingText).font(.headline).fontDesign(.rounded).lineLimit(1)
+                        } else {
+                            Label("Call \(name)", systemImage: "phone.fill").font(.headline).fontDesign(.rounded).lineLimit(1)
+                        }
+                        // Apple asks apps to say before a large download: the first call fetches the voices.
+                        if call.isLoading && firstTimeDownload {
+                            Text("First time · \(call.downloadedMB) MB").font(.caption2).opacity(0.8)
+                        } else if !call.isLoading && CallEngine.firstDownloadNeeded {
+                            Text("150 MB first time").font(.caption2).opacity(0.8)
+                        }
                     }
-                    if call.isLoading && firstTimeDownload {
-                        Text("First time only · \(call.downloadedMB) MB").font(.caption2).opacity(0.8)
-                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: 44).padding(.vertical, 6)
+            }
+            .buttonStyle(.glassProminent)
+            .tint(LessonStyle.green)
+            .disabled(call.isLoading)
+        }
+    }
+
+    private var basicButton: some View {
+        let basic = ModelStore.basic
+        let progress: Double? = if case .downloading(let p) = basic.state { p } else { nil }
+        return Button { basic.download() } label: {
+            VStack(spacing: 6) {
+                if let progress {
+                    Text(basic.waitingForWiFi ? "Waiting for Wi-Fi" : "Downloading · \(Int(progress * 100))%")
+                        .font(.headline).fontDesign(.rounded).lineLimit(1)
+                    ProgressView(value: progress).tint(.white).frame(maxWidth: 220)
+                } else {
+                    Label("Get Basic brain · \(basic.sizeText)", systemImage: "arrow.down.circle.fill")
+                        .font(.headline).fontDesign(.rounded).lineLimit(1)
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 44).padding(.vertical, 6)
         }
         .buttonStyle(.glassProminent)
-        .tint(Color(red: 0.13, green: 0.55, blue: 0.25))  // darker than system green: white text stays readable
-        .disabled(call.isLoading || call.needsBasic)
+        .tint(LessonStyle.green)
+        .disabled(progress != nil)
     }
 
     /// Like a phone call: just "Calling Priya…". The engine's internal steps (speech model, voice
@@ -297,8 +395,8 @@ struct ContentView: View {
     private var loadingText: String { firstTimeDownload ? "Getting \(name) ready…" : "Calling \(name)…" }
     private var firstTimeDownload: Bool { call.downloadedMB > 5 }
 
-    /// Set-once options, behind the gear: brain, background, captions. Dropdowns keep it short
-    /// enough to fit the half-height sheet without scrolling.
+    /// Set-once options, behind the gear: six rows that fit the half-height sheet without scrolling;
+    /// Listening and About are one level down.
     private var settingsSheet: some View {
         NavigationStack {
             Form {
@@ -315,85 +413,117 @@ struct ContentView: View {
                         downloadControls(ModelStore.basic, fallback: nil)
                     }
                 } footer: {
-                    Text(call.brainChoice == .smarter
-                         ? "Qwen3 4B. Better at conversation. One-time \(models.sizeText) download."
-                         : apple ? "Apple's built-in model. No download, fastest replies."
-                         : "Qwen3 1.7B, for iPhones without Apple Intelligence. One-time \(ModelStore.basic.sizeText) download.")
+                    Text(call.brainChoice == .smarter ? "Better replies. \(models.sizeText) download."
+                         : apple ? "Built in. Fastest."
+                         : "For iPhones without Apple Intelligence. \(ModelStore.basic.sizeText).")
                 }
                 Section {
                     Picker("Background", selection: $background) {
                         ForEach(Self.backgrounds, id: \.0) { Text($0.1).tag($0.0) }
                     }
                     .pickerStyle(.menu)
-                    Toggle("Captions in Calls", isOn: $captions)
+                    Toggle("Captions", isOn: $captions)
+                    Toggle("Tips After Chats", isOn: Binding(get: { chatTips.isOn }, set: { chatTips = $0 ? .on : .off }))
+                    Toggle("Start Lessons Automatically", isOn: $autoPractice)
+                } footer: {
+                    Text("Starts the day's lesson after hello. Say \"let's just chat\" to stop.")
                 }
                 Section {
-                    Button { tuneInSettings = true } label: {
-                        LabeledContent("Tune to My Voice", value: tunedLevel == nil ? "Not yet" : "Done")
-                    }
-                    .foregroundStyle(.primary)
-                    Button { MicMode.showPicker(inCall: call.inCall) } label: {
-                        LabeledContent("Microphone Mode", value: micMode)
-                    }
-                    .foregroundStyle(.primary)
-                    Picker("Give Me More Time", selection: $patience) {
-                        ForEach(TurnPacing.Patience.allCases) { Text($0.title).tag($0.rawValue) }
-                    }
-                    .pickerStyle(.menu)
-                    Toggle("Hold to Talk (Noisy Rooms)", isOn: $holdToTalk)
-                } header: {
-                    Text("Listening")
-                } footer: {
-                    Text("\(name) only answers a voice about as loud as yours, so a TV or people nearby don't count. Voice Isolation, in Microphone Mode, also filters them out. More Time lets you pause to think or say \"umm\" without \(name) jumping in; beginner, interview and exam lessons add a little more. With Hold to Talk, hold the mic button while you speak.")
+                    NavigationLink("Listening") { listeningSettings }
+                    NavigationLink("About") { aboutSettings }
                 }
-                Section {
-                    Toggle("Start Practice Automatically", isOn: $autoPractice)
-                } header: {
-                    Text("Practice")
-                } footer: {
-                    Text("On the first call of the day, \(name) offers a lesson (job interviews first). With this on, she starts it right after hello instead of asking. Say \"let's just chat\" to stop any time, or pick a lesson from Practise in a call.")
+            }
+            .onAppear { micMode = MicMode.name }
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .sheet(isPresented: $tuneInSettings) {
+            TuneView(call: call) { tuneInSettings = false }
+                .presentationDetents([.large])
+        }
+    }
+
+    /// How she listens: one row per section, each with a one-line footer.
+    private var listeningSettings: some View {
+        Form {
+            Section {
+                Button { tuneInSettings = true } label: {
+                    LabeledContent("Tune to My Voice", value: tunedLevel == nil ? "Not yet" : "Done")
                 }
-                Section {
-                    LabeledContent("Downloaded Models", value: storageBytes.formatted(.byteCount(style: .file)))
-                    LabeledContent("Cache and Temporary Files", value: cacheBytes.formatted(.byteCount(style: .file)))
-                    Button("Reset Saybol…", role: .destructive) { confirmReset = true }
-                        .disabled(call.inCall)
-                } header: {
-                    Text("Storage")
-                } footer: {
-                    Text("iOS clears the cache when space runs low. Reset deletes everything above, your settings and your lesson progress and streak, like a fresh install. English speech recognition is part of iOS and stays.")
+                .foregroundStyle(.primary)
+            } footer: {
+                Text("\(name) only answers a voice as loud as yours.")
+            }
+            Section {
+                Button { MicMode.showPicker(inCall: call.inCall) } label: {
+                    LabeledContent("Mic Mode", value: micMode)
                 }
-                // Apple asks for the privacy policy inside the app too (guideline 5.1.1).
-                Section {
-                    Link("Privacy Policy", destination: URL(string: "https://saybol.pages.dev/privacy")!)
-                    Link("Website", destination: URL(string: "https://saybol.pages.dev")!)
-                    NavigationLink("Acknowledgements") { AcknowledgementsView() }
-                } header: {
-                    Text("About")
-                } footer: {
+                .foregroundStyle(.primary)
+            } footer: {
+                Text("Voice Isolation filters out voices nearby.")
+            }
+            Section {
+                Picker("Give Me More Time", selection: $patience) {
+                    ForEach(TurnPacing.Patience.allCases) { Text($0.title).tag($0.rawValue) }
+                }
+                .pickerStyle(.menu)
+            } footer: {
+                Text("Time to pause or say \"umm\" before \(name) answers.")
+            }
+            Section {
+                Picker("Speaking Speed", selection: $speakingSpeed) {
+                    ForEach(SpeakingSpeed.allCases) { Text($0.title).tag($0.rawValue) }
+                }
+                .pickerStyle(.menu)
+            } footer: {
+                Text("Or say \"slow down\" or \"speak faster\" in a call.")
+            }
+            Section {
+                Toggle("Hold to Talk", isOn: $holdToTalk)
+            } footer: {
+                Text("For noisy rooms: hold the mic while you speak.")
+            }
+        }
+        .onAppear { micMode = MicMode.name }
+        .navigationTitle("Listening")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var aboutSettings: some View {
+        Form {
+            // Apple asks for the privacy policy inside the app too (guideline 5.1.1).
+            Section {
+                Link("Privacy Policy", destination: URL(string: "https://saybol.pages.dev/privacy")!)
+                Link("Website", destination: URL(string: "https://saybol.pages.dev")!)
+                NavigationLink("Acknowledgements") { AcknowledgementsView() }
+            }
+            Section {
+                LabeledContent("Downloaded Models", value: storageBytes.formatted(.byteCount(style: .file)))
+                LabeledContent("Cache", value: cacheBytes.formatted(.byteCount(style: .file)))
+                Button("Reset Saybol…", role: .destructive) { confirmReset = true }
+                    .disabled(call.inCall)
+            } header: {
+                Text("Storage")
+            } footer: {
+                VStack(spacing: 16) {
+                    Text("Reset deletes downloads, settings and lesson progress.")
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     // Testers can say exactly which build they're on.
                     Text(appVersion).frame(maxWidth: .infinity).textSelection(.enabled)
                 }
             }
-            .onAppear {
-                refreshStorage()
-                micMode = MicMode.name
-            }
-            .sheet(isPresented: $tuneInSettings) {
-                TuneView(call: call) { tuneInSettings = false }
-                    .presentationDetents([.large])
-            }
-            .confirmationDialog("Reset Saybol?", isPresented: $confirmReset, titleVisibility: .visible) {
-                Button("Delete \((storageBytes + cacheBytes).formatted(.byteCount(style: .file))) and Reset", role: .destructive) {
-                    call.resetEverything()
-                    refreshStorage()
-                }
-            } message: {
-                Text("This deletes all downloaded brains and voices, your settings, and your lesson progress and streak. Saybol downloads what it needs again the next time you call.")
-            }
-            .navigationTitle("Settings")
-            .navigationBarTitleDisplayMode(.inline)
         }
+        .onAppear { refreshStorage() }
+        .confirmationDialog("Reset Saybol?", isPresented: $confirmReset, titleVisibility: .visible) {
+            Button("Delete \((storageBytes + cacheBytes).formatted(.byteCount(style: .file))) and Reset", role: .destructive) {
+                call.resetEverything()
+                refreshStorage()
+            }
+        } message: {
+            Text("Deletes brains, voices, settings and lesson progress. Saybol downloads what it needs on the next call.")
+        }
+        .navigationTitle("About")
+        .navigationBarTitleDisplayMode(.inline)
     }
 
     private var apple: Bool { CallEngine.appleBrainAvailable }
@@ -415,7 +545,7 @@ struct ContentView: View {
         switch models.state {
         case .ready:
             HStack {
-                Label("Downloaded", systemImage: "checkmark").font(.caption).foregroundStyle(.green)
+                Label("Downloaded", systemImage: "checkmark").font(.caption).foregroundStyle(Color.accentColor)
                 Spacer()
                 Button("Delete", role: .destructive) { models.delete() }.font(.caption)
             }
@@ -424,8 +554,8 @@ struct ContentView: View {
                 ProgressView(value: p)
                 HStack {
                     Text(models.waitingForWiFi
-                         ? "Waiting for Wi-Fi to download \(models.sizeText)."
-                         : "Downloading \(Int(p * 100))% of \(models.sizeText)." + (fallback.map { " Calls use \($0) until it's done." } ?? ""))
+                         ? "Waiting for Wi-Fi"
+                         : "\(Int(p * 100))% of \(models.sizeText)." + (fallback.map { " Calls use \($0) until then." } ?? ""))
                         .font(.caption).foregroundStyle(models.waitingForWiFi ? .orange : .secondary)
                     Spacer()
                     Button("Cancel") { models.cancel() }.font(.caption)
@@ -456,121 +586,276 @@ struct ContentView: View {
             VStack(spacing: 10) {
                 callHeader
                 Spacer()
-                if captions, let text = currentCaption, !text.isEmpty {
+                if showCaption, let text = currentCaption, !text.isEmpty {
                     Text(text)
                         .font(.title3)
                         .lineLimit(3)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 16).padding(.vertical, 10)
-                        .background(.black.opacity(0.55), in: .rect(cornerRadius: 14))
-                        .padding(.horizontal)
+                        .background(.black.opacity(0.55), in: .rect(cornerRadius: 20))
+                        .padding(.horizontal, 16)
                 }
-                if let offer = call.offer {
-                    OfferChips(offer: offer, accept: call.acceptOffer, decline: call.declineOffer)
-                        .padding(.horizontal)
-                        .transition(.opacity.combined(with: .move(edge: .bottom)))
-                }
-                if call.hints.isOpen {
-                    HintsPanel(engine: call.hints, herLine: captions ? nil : call.hints.hints?.herLine,
-                               learnerSpeaking: call.voiceActive, onHear: call.playHint)
-                        .transition(.opacity.combined(with: .move(edge: .bottom)))
-                }
+                transientSlot(video: true)
                 controls
             }
             .frame(maxWidth: .infinity)
-            .animation(.easeInOut(duration: 0.25), value: call.hints.isOpen)
-            .animation(.easeInOut(duration: 0.25), value: call.offer)
+            .animation(.easeInOut(duration: 0.3), value: transient)
         }
     }
 
-    /// What's being said right now: the learner's live words, or Maya's current line.
+    /// While the hint panel is up it shows her line itself, so the caption steps aside (it comes back
+    /// with the learner's live words when they speak).
+    private var showCaption: Bool {
+        captions && !(transient == .hints && call.partial.isEmpty)
+    }
+
+    /// What's being said right now: the learner's live words, or Maya's current line (one piece of
+    /// it while she says fixed lines as beats: the bridge, then the opener).
     private var currentCaption: String? {
         if !call.partial.isEmpty { return call.partial }
         guard let last = call.lines.last else { return nil }
-        return last.fromLearner ? (call.phase == .thinking ? last.text : nil) : last.text
+        if last.fromLearner { return call.phase == .thinking ? last.text : nil }
+        guard call.captionSkip > 0 else { return last.text }
+        let words = last.text.split(separator: " ")
+        return words.dropFirst(min(call.captionSkip, max(words.count - 1, 0))).joined(separator: " ")
     }
 
-    private var callHeader: some View {
-        VStack(spacing: 6) {
-            Text(name).font(.title3.bold()).fontDesign(.rounded)
+    // MARK: Transient slot
+
+    /// The one transient above the control bar. Several can be due at once; the most important one
+    /// shows and the rest wait (an offer comes back when the hints close, if it hasn't expired).
+    private enum Transient: Equatable { case error(String), hints, cueCard, offer, notice(String), tip }
+
+    /// Priority: error > hints (asked for) > cue card (the lesson's task) > offer > notice > tip.
+    /// Exception: after an automatic start, "Just chat instead" (a 20 s way out) goes before the
+    /// cue card, which would otherwise hide it until it expires.
+    private var transient: Transient? {
+        if case .failed(let msg) = call.phase { return .error(msg) }
+        if call.hints.isOpen { return .hints }
+        if call.offer?.kind == .auto { return .offer }
+        if cueShown, call.lesson?.card != nil { return .cueCard }
+        if call.offer != nil { return .offer }
+        if let notice = call.notice { return .notice(notice) }
+        if call.micTip { return .tip }
+        return nil
+    }
+
+    /// In chat the hints (ghost bubble) and the offer chips sit at the end of the conversation, so
+    /// the slot above the bar only shows the others.
+    @ViewBuilder private func transientSlot(video: Bool) -> some View {
+        switch transient {
+        case .error(let msg):
+            errorLine(msg).padding(.horizontal, 16).transition(.opacity)
+        case .hints:
+            if video {
+                HintsPanel(engine: call.hints, herLine: call.hints.hints?.herLine,
+                           learnerSpeaking: call.voiceActive, onHear: call.playHint)
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
+        case .cueCard:
+            if let card = call.lesson?.card {
+                CueCard(lines: card) { cueShown = false }
+                    .padding(.horizontal, 16)
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
+        case .offer:
+            if video, let offer = call.offer {
+                OfferChips(offer: offer, accept: call.acceptOffer, decline: call.declineOffer)
+                    .padding(.horizontal, 16)
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
+        case .notice(let text):
+            Label(text, systemImage: "info.circle")
+                .font(.subheadline).foregroundStyle(.white).lineLimit(2)
+                .padding(.horizontal, 14).padding(.vertical, 8)
+                .background(.black.opacity(0.55), in: .rect(cornerRadius: 20))
+                .padding(.horizontal, 16)
+                .transition(.opacity)
+                .task(id: text) {
+                    try? await Task.sleep(for: .seconds(4))
+                    if !Task.isCancelled, call.notice == text { call.notice = nil }
+                }
+        case .tip:
+            micTip.transition(.opacity)
+        case nil:
+            EmptyView()
+        }
+    }
+
+    /// After background voices were ignored: Voice Isolation, one tap away (once per call). One
+    /// line, the whole capsule is the button, and it goes away by itself after 8 s on screen.
+    private var micTip: some View {
+        Button {
+            call.micTip = false
+            MicMode.showPicker(inCall: true)
+        } label: {
             HStack(spacing: 8) {
-                HStack(spacing: 8) {
-                    if call.usingSmarter {
-                        Image(systemName: "sparkles").foregroundStyle(Color.accentColor)
-                            .accessibilityLabel("Smarter brain")
+                Image(systemName: "person.2.wave.2").foregroundStyle(.white.opacity(0.8))
+                Text("Voices nearby? Try Voice Isolation")
+                Image(systemName: "chevron.right").font(.caption.weight(.bold)).opacity(0.7)
+            }
+            .font(.subheadline).foregroundStyle(.white)
+            .lineLimit(1).minimumScaleFactor(0.85)
+            .padding(.horizontal, 16).frame(minHeight: 44)
+        }
+        .buttonStyle(PressStyle())
+        .glassEffect(LessonStyle.glass, in: .capsule)
+        .padding(.horizontal, 16)
+        .accessibilityHint("Opens Mic Mode")
+        .task {
+            try? await Task.sleep(for: .seconds(8))
+            if !Task.isCancelled { call.micTip = false }
+        }
+    }
+
+    // MARK: Header
+
+    /// One glass capsule: her name, a status word only when the face can't show it (muted, a long
+    /// think), the call timer or the lesson ring and "Goals 1/3". Tap it for the lessons menu (a native
+    /// menu, so the call keeps listening). A goal that just ticked takes the capsule for a moment; the
+    /// first goal and a missing piece peek in the goals slot. At the switch and at "Lesson done" the
+    /// capsule pulses once, with a haptic (lesson_start_end_ux.md 3.2, 4.1).
+    private var callHeader: some View {
+        Menu {
+            headerMenu
+        } label: {
+            HStack(spacing: 8) {
+                if call.lesson == nil || call.lastTicked == nil {
+                    Text(name).fontWeight(.semibold).fontDesign(.rounded)
+                    if call.muted {
+                        Label("Muted", systemImage: "mic.slash.fill").foregroundStyle(Color(red: 1, green: 0.45, blue: 0.42))
+                    } else if let word = statusWord {
+                        Text(word).opacity(0.85)
                     }
-                    Text(statusString)
-                    if let startedAt = call.startedAt {
-                        if let lesson = call.lesson, let lessonStart = call.lessonStartedAt {
-                            LessonClock(lesson: lesson, startedAt: lessonStart, spoken: call.lessonSpoken,
-                                        goalsMet: call.goalsMet.count, done: call.lessonDone)
-                        } else {
-                            Text(startedAt, style: .timer).monospacedDigit()
-                        }
+                    if let lesson = call.lesson, let lessonStart = call.lessonStartedAt {
+                        LessonClock(lesson: lesson, startedAt: lessonStart, spoken: call.lessonSpoken, done: call.lessonFinished)
+                            .transition(.opacity)
+                    } else if call.doneHold {
+                        LessonRing(progress: 1, done: true).transition(.opacity)
+                        Text("Lesson done").transition(.opacity)
+                    } else if let startedAt = call.startedAt {
+                        Text(startedAt, style: .timer).monospacedDigit().opacity(0.85).transition(.opacity)
                     }
                 }
-                .font(.subheadline)
-                .padding(.horizontal, 12).padding(.vertical, 5)
-                .glassEffect(.regular.tint(.black.opacity(0.35)), in: .capsule)
-                practiseMenu
+                if let lesson = call.lesson {
+                    if call.lessonFinished && call.lastTicked == nil {
+                        Text("Lesson done").transition(.opacity)
+                    } else {
+                        GoalsPill(lesson: lesson, name: name, met: call.goalsMet, ticked: call.lastTicked, peek: call.peek)
+                            .id(lesson.id)
+                            .transition(.opacity)
+                    }
+                }
+                Image(systemName: "chevron.down").font(.caption2.weight(.bold)).opacity(0.7)
             }
-            if let lesson = call.lesson {
-                GoalsPill(lesson: lesson, name: name, met: call.goalsMet, ticked: call.lastTicked)
-                    .id(lesson.id)
-            }
+            .font(.subheadline).foregroundStyle(.white).lineLimit(1)
+            .padding(.horizontal, 16).frame(minHeight: 44)
+            .contentShape(.capsule)
         }
-        .padding(.top, 8)
+        .glassEffect(pulse ? .regular.tint(Color.accentColor.opacity(0.45)) : LessonStyle.glass, in: .capsule)
+        .animation(.easeInOut(duration: 0.2), value: call.lastTicked)
+        .animation(.easeInOut(duration: 0.2), value: statusWord)
+        .animation(.easeInOut(duration: 0.3), value: call.lesson?.id)
+        .animation(.easeInOut(duration: 0.3), value: call.lessonFinished)
+        .animation(.easeInOut(duration: 0.3), value: call.doneHold)
+        .animation(.easeInOut(duration: 0.3), value: call.peek)
+        .sensoryFeedback(.impact(weight: .medium), trigger: call.lessonStartedAt) { _, new in new != nil }
+        .sensoryFeedback(.success, trigger: call.lessonFinished) { _, new in new }
+        .padding(.horizontal, 16).padding(.top, 8)
+        .accessibilityLabel(headerLabel)
+        .accessibilityHint("Opens the lessons menu")
     }
 
-    /// The Practise menu beside the status pill: the lessons (interviews first, a tick on the ones done)
-    /// and, in a lesson, Stop Practice. Picking one turns this call into it (a native menu, so the
-    /// call keeps listening).
-    private var practiseMenu: some View {
+    /// Only for states the face can't show: muted, and a think long enough to wonder about.
+    private var statusWord: String? {
+        if call.muted { return "Muted" }
+        if call.phase == .thinking && thinkingLong { return "Thinking…" }
+        return nil
+    }
+
+    private var headerLabel: String {
+        var parts = [name]
+        if let statusWord { parts.append(statusWord) }
+        if let lesson = call.lesson {
+            if call.lessonFinished {
+                parts.append("Lesson done")
+            } else {
+                var lessonPart = "Lesson"
+                if let left = lesson.minutesLeft(elapsed: call.lessonElapsed) {
+                    lessonPart += left == 1 ? ", about 1 minute left" : ", about \(left) minutes left"
+                }
+                parts.append(lessonPart)
+                parts.append("\(call.goalsMet.count) of \(lesson.goals.count) goals")
+            }
+        } else {
+            parts.append("\(Int(call.elapsed / 60)) min")
+        }
+        return parts.joined(separator: ", ")
+    }
+
+    /// In a lesson: its goals (ticked or not, plus what's still missing once time is up), the cue card,
+    /// Stop Lesson and the other lessons. In free talk: the lessons, interviews first.
+    @ViewBuilder private var headerMenu: some View {
+        if let lesson = call.lesson {
+            Section("Goals") {
+                if !call.lessonFinished, let left = lesson.minutesLeft(elapsed: call.lessonElapsed) {
+                    Button("About \(left) min left", systemImage: "clock") {}.disabled(true)
+                }
+                ForEach(lesson.goals) { goal in
+                    Button {} label: {
+                        Label(Lesson.named(goal.text, name),
+                              systemImage: call.goalsMet.contains(goal.id) ? "checkmark.circle.fill" : "circle")
+                    }
+                    .disabled(true)
+                }
+                if !call.lessonDone, let missing = lesson.missing(elapsed: call.lessonElapsed, spoken: call.lessonSpoken,
+                                                                   goalsMet: call.goalsMet.count) {
+                    Button(missing, systemImage: "hourglass") {}.disabled(true)
+                }
+            }
+            // After a finished lesson the next one stays here once its chips have gone.
+            if call.lessonFinished, let next = call.nextLesson {
+                Button("Next Lesson: \(next.title)", systemImage: "play.circle") { call.practise(next) }
+            }
+            if lesson.card != nil {
+                Button("Show Cue Card", systemImage: "rectangle.portrait.on.rectangle.portrait") { cueShown = true }
+            }
+            Button("Stop Lesson", systemImage: "stop.circle") { call.stopPractice() }
+            Menu("Other Lessons", systemImage: "book") { lessonList }
+        } else {
+            lessonList
+        }
+    }
+
+    /// Every lesson (interviews first, a tick on the ones done). Picking one turns this call into it.
+    @ViewBuilder private var lessonList: some View {
         let catalog = LessonCatalog.shared
         let done = ProgressStore.shared.progress.completed
-        return Menu {
-            if call.lesson != nil {
-                Button("Stop Practice", systemImage: "stop.circle") { call.stopPractice() }
-            }
-            ForEach([true, false], id: \.self) { interviews in
-                Section(interviews ? "Job Interviews" : "More Practice") {
-                    ForEach(catalog.ordered.filter { $0.isInterview == interviews }) { lesson in
-                        Button { call.practise(lesson) } label: {
-                            Label {
-                                Text(lesson.title)
-                                Text("\(lesson.minutes) min" + (done.contains(lesson.id) ? " · Done" : ""))
-                            } icon: {
-                                Image(systemName: done.contains(lesson.id) ? "checkmark.circle.fill" : "circle")
-                            }
+        ForEach([true, false], id: \.self) { interviews in
+            Section(interviews ? "Job Interviews" : "More Lessons") {
+                ForEach(catalog.ordered.filter { $0.isInterview == interviews }) { lesson in
+                    Button { call.practise(lesson) } label: {
+                        Label {
+                            Text(lesson.title)
+                            Text("\(lesson.minutes) min")
+                        } icon: {
+                            Image(systemName: done.contains(lesson.id) ? "checkmark.circle.fill" : "circle")
                         }
-                        .disabled(call.lesson?.id == lesson.id)
                     }
+                    .disabled(call.lesson?.id == lesson.id)
                 }
             }
-        } label: {
-            Label("Practise", systemImage: "book.fill")
-                .font(.subheadline.weight(.semibold)).foregroundStyle(.white)
-                .padding(.horizontal, 12).frame(minHeight: 34)
         }
-        .glassEffect(.regular.tint(.black.opacity(0.35)), in: .capsule)
-        .accessibilityHint("Pick a lesson to practise in this call")
     }
 
-    /// The same control bar in video and chat, five slots that never move: captions (dimmed in chat,
-    /// which already shows every line), hint, mute (a big mic showing the learner's level), the
-    /// Chat/Video switch (named for where it takes you), end.
+    // MARK: Controls
+
+    /// The same control bar in video and chat, four slots that never move: hint, mute (a big mic
+    /// showing the learner's level), the Chat/Video switch (named for where it takes you), end.
+    /// Captions are a setting, not a button.
     private var controls: some View {
-        HStack(alignment: .bottom, spacing: 14) {
-            control(captions ? "captions.bubble.fill" : "captions.bubble", "Captions", active: captions && videoMode) {
-                captions.toggle()
-            }
-            .disabled(!videoMode)
-            .opacity(videoMode ? 1 : 0.35)
-            .accessibilityHint(videoMode ? "" : "Chat already shows every line")
-            HintButton(isOpen: call.hints.isOpen, enabled: call.phase == .listening || call.hints.isOpen,
-                       pulse: hintPulse) {
-                withAnimation(.easeInOut(duration: 0.25)) { call.hints.toggle() }
-            }
+        HStack(alignment: .bottom, spacing: 32) {
+            HintButton(isOpen: call.hints.isOpen || hintWanted, pulse: hintPulse, action: hintTapped)
             // After 8 s of listening with no voice, a single bounce says help is there.
             .task(id: call.phase) {
                 guard call.phase == .listening else { return }
@@ -582,7 +867,10 @@ struct ContentView: View {
                 holdButton
             } else {
                 VStack(spacing: 6) {
-                    Button { call.muted.toggle() } label: {
+                    Button {
+                        UISelectionFeedbackGenerator().selectionChanged()
+                        call.muted.toggle()
+                    } label: {
                         ZStack {
                             if !call.muted && call.voiceActive {
                                 LevelBars(level: call.micLevel).foregroundStyle(.white)
@@ -597,29 +885,43 @@ struct ContentView: View {
                     .buttonStyle(PressStyle())
                     .glassEffect(call.muted ? .regular.tint(.red.opacity(0.35)) : .regular.tint(.black.opacity(0.35)), in: .circle)
                     .accessibilityLabel(call.muted ? "Unmute" : "Mute")
-                    Text(call.muted ? "Unmute" : "Mute").font(.caption)
+                    Text(call.muted ? "Unmute" : "Mute").font(.caption).accessibilityHidden(true)
                 }
             }
-            control(videoMode ? "text.bubble.fill" : "video.fill", videoMode ? "Chat" : "Video", active: false) {
-                withAnimation { videoMode.toggle() }
+            control(videoMode ? "text.bubble.fill" : "video.fill", videoMode ? "Chat" : "Video") {
+                UISelectionFeedbackGenerator().selectionChanged()
+                withAnimation(.easeInOut(duration: 0.3)) { videoMode.toggle() }
             }
             .accessibilityLabel(videoMode ? "Show chat" : "Show video")
             VStack(spacing: 6) {
-                Button { call.end() } label: {
+                Button {
+                    UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
+                    call.end()
+                } label: {
                     Image(systemName: "phone.down.fill").font(.title3).frame(width: 54, height: 54)
                         .background(.red, in: .circle).foregroundStyle(.white)
                 }
                 .buttonStyle(PressStyle())
                 .accessibilityLabel("End call")
-                Text("End").font(.caption)
+                Text("End").font(.caption).accessibilityHidden(true)
             }
         }
         .padding(.bottom, 10)
-        .overlay(alignment: .top) {
-            // After background voices were ignored: Voice Isolation, one tap away (once per call).
-            if call.micTip { micTip.alignmentGuide(.top) { $0[.bottom] + 8 }.transition(.opacity) }
+    }
+
+    /// The Hint button works at any time: while she's talking it lights up and the hints open when
+    /// she's done (so it doesn't flicker between enabled and dimmed on every turn).
+    private func hintTapped() {
+        withAnimation(.easeInOut(duration: 0.3)) {
+            if call.hints.isOpen || hintWanted {
+                hintWanted = false
+                call.hints.close()
+            } else if call.phase == .listening, call.hints.hints != nil {
+                call.hints.open()
+            } else {
+                hintWanted = true
+            }
         }
-        .animation(.easeInOut(duration: 0.25), value: call.micTip)
     }
 
     /// Hold-to-talk calls: the big mic is held while speaking (no loudness check then) and released
@@ -650,39 +952,18 @@ struct ContentView: View {
             .accessibilityAction { call.holding.toggle() }  // VoiceOver: tap to talk, tap again to send
             Text(call.holding ? "Let go to send" : "Hold to talk").font(.caption).lineLimit(1).fixedSize()
                 .frame(width: 72)
+                .accessibilityHidden(true)
         }
     }
 
-    private var micTip: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "person.2.wave.2").foregroundStyle(.white.opacity(0.8))
-            Text("Voices nearby? Voice Isolation helps.").font(.footnote)
-            Button("Mic Mode") {
-                call.micTip = false
-                MicMode.showPicker(inCall: true)
-            }
-            .font(.footnote.weight(.semibold))
-            .buttonStyle(PressStyle())
-            Button { call.micTip = false } label: {
-                Image(systemName: "xmark").font(.caption.weight(.bold)).frame(width: 28, height: 28)
-            }
-            .buttonStyle(PressStyle())
-            .accessibilityLabel("Close tip")
-        }
-        .foregroundStyle(.white)
-        .padding(.leading, 14).padding(.trailing, 6).padding(.vertical, 4)
-        .glassEffect(.regular.tint(.black.opacity(0.35)), in: .capsule)
-    }
-
-    private func control(_ icon: String, _ label: String, active: Bool, action: @escaping () -> Void) -> some View {
+    private func control(_ icon: String, _ label: String, action: @escaping () -> Void) -> some View {
         VStack(spacing: 6) {
             Button(action: action) {
-                Image(systemName: icon).font(.title3).frame(width: 54, height: 54)
-                    .foregroundStyle(active ? .black : .white)
+                Image(systemName: icon).font(.title3).frame(width: 54, height: 54).foregroundStyle(.white)
             }
             .buttonStyle(PressStyle())
-            .glassEffect(active ? .regular.tint(.white) : .regular.tint(.black.opacity(0.35)), in: .circle)
-            Text(label).font(.caption)
+            .glassEffect(.regular.tint(.black.opacity(0.35)), in: .circle)
+            Text(label).font(.caption).accessibilityHidden(true)
         }
     }
 
@@ -711,19 +992,12 @@ struct ContentView: View {
     }
 
     private var chat: some View {
-        ChatView(call: call, name: name, header: { callHeader }) { controls }
-    }
-
-    private var statusString: String {
-        if call.muted { return "Muted" }
-        if call.holdMode, call.phase == .listening, !call.holding { return "Hold the mic to talk" }
-        switch call.phase {
-        case .idle: return "Ready"
-        case .loading: return "Connecting…"
-        case .listening: return "Listening"
-        case .thinking: return "Thinking…"
-        case .speaking: return "Speaking"
-        case .failed(let msg): return msg
+        ChatView(call: call, name: name, showOffer: transient == .offer, header: { callHeader }) {
+            VStack(spacing: 8) {
+                transientSlot(video: false)
+                controls
+            }
+            .animation(.easeInOut(duration: 0.3), value: transient)
         }
     }
 }

@@ -1,0 +1,67 @@
+// Checks "slow down" / "speak faster" matching (SpeakingSpeed.request) and the speed steps.
+// Run: scripts/check_speed.sh
+import Foundation
+
+@main
+struct CheckSpeed {
+    static var failures = 0
+    static func check(_ ok: Bool, _ what: String, line: Int = #line) {
+        if !ok { failures += 1; print("FAIL (line \(line)): \(what)") }
+    }
+
+    static func main() {
+        let slower = ["slow down", "Slow down please.", "please slow down", "can you slow down", "speak slowly",
+                      "speak slower", "slower please", "Slower, please!", "too fast", "you're too fast",
+                      "You are speaking too fast.", "that's too fast for me", "dheere", "dheere bolo", "thoda dheere bolo",
+                      "Can you speak slower?", "could you please talk a bit slower", "a little slower",
+                      "speak more slowly", "more slowly please", "not so fast", "don't talk so fast", "slow it down",
+                      "Maya, slow down.", "a bit slower Maya", "you are talking too fast I can't follow",
+                      "say it slowly", "go slower", "hey can you speak a little slowly"]
+        for t in slower {
+            check(SpeakingSpeed.request(t, name: "Maya")?.change == .slower, "slower: \(t)")
+        }
+        let faster = ["speak faster", "a bit faster", "you can go faster", "faster please", "can you speak faster",
+                      "talk a little faster", "speed up", "you can speed up a bit", "speak a bit quicker", "jaldi bolo",
+                      "tez bolo", "you're speaking too slowly", "go faster please", "please speak more quickly"]
+        for t in faster {
+            check(SpeakingSpeed.request(t, name: "Maya")?.change == .faster, "faster: \(t)")
+        }
+        // Ordinary uses: no command.
+        let none = ["the car was slow", "I like fast food", "I speak slowly", "my brother talks too fast",
+                    "I want to go faster in my career", "the economy will slow down", "I need to slow down at work",
+                    "the car was too fast", "this bus is faster than the train", "people speak fast in Mumbai",
+                    "she runs faster than me", "I'm a slow learner", "time goes fast", "fast", "slow",
+                    "breakfast was quick", "main dheere dheere seekh raha hoon", "my internet is slow today",
+                    "I can speak faster now", "we should go fast", "you're too slow", "I drove slowly",
+                    "he says it slowly", "it was a slow day", "I go there fast", "that was quick"]
+        for t in none {
+            check(SpeakingSpeed.request(t, name: "Maya") == nil, "no command: \(t)")
+        }
+        // A real question as well: the speed changes and the brain still answers.
+        check(SpeakingSpeed.request("Slow down. What is your favourite food?")?.alsoAsks == true, "question after")
+        check(SpeakingSpeed.request("can you speak slower and tell me about cricket")?.alsoAsks == true, "tell me")
+        check(SpeakingSpeed.request("speak a bit faster, do you like movies?")?.alsoAsks == true, "yes/no question")
+        for t in ["can you speak slower", "slow down please Maya", "you're speaking too fast I can't follow you",
+                  "slower please", "dheere bolo"] {
+            check(SpeakingSpeed.request(t, name: "Maya")?.alsoAsks == false, "only a command: \(t)")
+        }
+
+        // Steps and Kokoro values.
+        check(SpeakingSpeed.normal.stepped(.slower) == .slower && SpeakingSpeed.normal.stepped(.faster) == .faster, "steps")
+        check(SpeakingSpeed.slower.stepped(.slower) == nil && SpeakingSpeed.faster.stepped(.faster) == nil, "ends")
+        check(abs(SpeakingSpeed.normal.voiceSpeed(a1: false) - 0.95) < 0.001 && abs(SpeakingSpeed.normal.voiceSpeed(a1: true) - 0.85) < 0.001,
+              "normal is 0.95, A1 0.85 (unchanged)")
+        check(SpeakingSpeed.allCases.allSatisfy { $0.voiceSpeed(a1: true) < $0.voiceSpeed(a1: false) }, "A1 always slower")
+        check(SpeakingSpeed.allCases.allSatisfy { (0.75...1.1).contains($0.voiceSpeed(a1: true)) && (0.75...1.1).contains($0.voiceSpeed(a1: false)) },
+              "within Kokoro's natural range")
+        let d = UserDefaults(suiteName: "check_speed")!
+        d.removePersistentDomain(forName: "check_speed")
+        check(SpeakingSpeed.current(d) == .normal, "default Normal")
+        d.set("slower", forKey: SpeakingSpeed.key)
+        check(SpeakingSpeed.current(d) == .slower, "stored setting read back")
+        d.removePersistentDomain(forName: "check_speed")
+
+        print(failures == 0 ? "speed checks passed" : "\(failures) speed check(s) failed")
+        exit(failures == 0 ? 0 : 1)
+    }
+}
