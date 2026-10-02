@@ -27,6 +27,28 @@ This is an early beta: replies come from an on-device AI and can sometimes be wr
 - https://saybol.pages.dev
 - https://saybol.pages.dev/privacy
 
+## App Privacy answers
+
+App Store Connect > App Privacy. Re-check these before adding anything that sends data (a crash SDK, opt-in analytics, a feedback form, sync).
+
+Why "Data Not Collected" is accurate: Apple counts data as collected only when it is sent off the device to the developer or a third party. Saybol sends nothing.
+
+- Speech recognition, replies and voices all run on the iPhone (Apple SpeechAnalyzer, Foundation Models or llama.cpp, Kokoro). No server, no account.
+- No analytics, no ads, no tracking SDKs; `PrivacyInfo.xcprivacy` declares no tracking and no collected data types.
+- What the app keeps (progress.json with streak, lesson records and the last "say it better" pairs; UserDefaults with settings and the voice level) stays on the phone and is never uploaded. Audio is never recorded; the call's text lives in memory only and is cleared when the next call starts.
+- The only network use is model downloads from huggingface.co and Apple, which send no personal data.
+- "Report This Reply" is a mailto link: the learner's own Mail app, and they choose to send it. Apple's guidance treats that as user-initiated, not collection.
+- TestFlight crash reports and feedback are collected by Apple, not by the app.
+- The website's beta waitlist (email in Cloudflare D1) is separate from the app and is not part of the app's label.
+
+Answers to select:
+
+1. "Do you or your third-party partners collect data from this app?" > **No, we do not collect data from this app.**
+2. Privacy Policy URL: https://saybol.pages.dev/privacy
+3. Publish. The label reads **Data Not Collected**.
+
+Tracking: none (`NSPrivacyTracking` false), so no App Tracking Transparency prompt.
+
 ## Beta App Review Information (notes for Apple's reviewer)
 
 No sign-in is needed.

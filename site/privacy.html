@@ -13,6 +13,7 @@
     main { max-width: 680px; margin: 0 auto; padding: 32px 20px 64px; }
     h1 { font-size: 34px; line-height: 1.15; letter-spacing: -0.02em; margin: 24px 0 4px; }
     h2 { font-size: 21px; margin: 36px 0 8px; }
+    h3 { font-size: 18px; margin: 24px 0 4px; }
     p, li { color: #2b2f36; }
     .muted { color: #555b66; font-size: 15px; }
     a { color: #c93a28; }
@@ -23,19 +24,38 @@
   <main>
     <a href="./"><img src="assets/wordmark-dark.svg" alt="Saybol home" width="110" height="38"></a>
     <h1>Privacy</h1>
-    <p class="muted">Last updated 28 September 2026. This covers the Saybol iPhone app (beta) and this website.</p>
+    <p class="muted">Last updated 1 October 2026. This covers the Saybol iPhone app (beta) and this website.</p>
 
     <h2>The short version</h2>
-    <p>The app has no account, no ads, no analytics and no tracking. Your voice and your calls stay on your iPhone. This website only keeps your email if you join the beta list.</p>
+    <p>The app has no account, no ads, no analytics and no tracking. It keeps a little on your iPhone so your lessons and settings carry over, and it never uploads any of it. This website only keeps your email if you join the beta list.</p>
 
     <h2>The app</h2>
+    <p>Your voice is turned into text on your iPhone by Apple's speech recognition, and the replies are made on your iPhone, by Apple Intelligence or a model you download. Nothing from your calls is sent anywhere.</p>
+
+    <h3>Kept on your iPhone, never uploaded</h3>
     <ul>
-      <li><strong>Your voice:</strong> turned into text on your iPhone by Apple's speech recognition. It is not recorded, saved or uploaded.</li>
-      <li><strong>Your calls:</strong> the replies are made on your iPhone, by Apple Intelligence or a model you download. Calls are not saved after they end and are never sent anywhere.</li>
-      <li><strong>Downloads:</strong> the app downloads its voice and brain models once, from Hugging Face (huggingface.co) and Apple. Like any download, those servers see your IP address. The app sends them no personal data.</li>
-      <li><strong>Settings:</strong> your choices (character, brain, background, captions) are stored on your iPhone. Settings &gt; Reset Saybol deletes them and all downloaded models. Deleting the app deletes everything.</li>
+      <li><strong>Lesson progress and streak:</strong> how many minutes you spoke each day, which lessons you tried and finished, and when Saybol last offered you a lesson.</li>
+      <li><strong>Your last "say it better" lines:</strong> after a lesson, a few of your own sentences from it and the better versions shown in the recap. Only the most recent recap for each lesson is kept.</li>
+      <li><strong>Your voice loudness level:</strong> a number from "Tune to My Voice" (or worked out from your calls) that helps Saybol tell your voice from a TV or people nearby. It is a number, not a recording.</li>
+      <li><strong>Settings:</strong> your choices, such as character, brain, background, captions and listening options.</li>
+    </ul>
+
+    <h3>Never kept</h3>
+    <ul>
+      <li><strong>Audio:</strong> your voice is never recorded or saved.</li>
+      <li><strong>Transcripts:</strong> the text of a call is only in the app's memory, so you can read it in the chat. It is not saved to storage, and it is gone when you start the next call or close the app.</li>
+      <li><strong>Nothing is uploaded.</strong> There are no Saybol servers for the app to send anything to.</li>
+    </ul>
+
+    <h3>Network use</h3>
+    <ul>
+      <li><strong>Downloads:</strong> the app downloads its voice and brain models, from Hugging Face (huggingface.co) and Apple. Like any download, those servers see your IP address. The app sends them no personal data. Once the models are on your iPhone, calls work offline, even in airplane mode.</li>
+      <li><strong>Reporting a reply:</strong> "Report This Reply" opens your own Mail app with her reply filled in. You choose whether to send it.</li>
       <li><strong>Crash reports:</strong> if you test through TestFlight and allow it, Apple shares crash reports and feedback you send with the developer. These do not include your calls.</li>
     </ul>
+
+    <h3>Deleting it</h3>
+    <p>Settings &gt; About &gt; Reset Saybol deletes your lesson progress, "say it better" lines, voice level, settings and all downloaded models. Deleting the app deletes everything too.</p>
 
     <h2>This website</h2>
     <ul>
