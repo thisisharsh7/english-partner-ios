@@ -12,7 +12,7 @@ const FORM_ENDPOINT = "/api/join";  // Cloudflare Pages Function saving to D1 (f
 // ─── Page content: edit here ─────────────────────────────────────────────────────────────────
 // Keep it true to the app: no made-up numbers, quotes or ratings.
 const SITE = {
-  shareText: "Saybol is an iPhone app for practising spoken English on a video call with a friendly 3D character. It runs on the phone, with no account. Free TestFlight beta coming soon:",
+  shareText: "Saybol is a free iPhone app for practising your job interview in English, out loud, with a friendly interviewer on a video call. Private, and it works offline. TestFlight beta coming soon:",
   // Same order as Persona.voices in the app (the start screen's face row).
   characters: [
     { name: "Maya", accent: "American", portrait: "af_heart" },
@@ -29,20 +29,21 @@ const SITE = {
     { name: "Mia", accent: "American", portrait: "af_sarah" },
     { name: "Chloe", accent: "American", portrait: "af_aoede" },
   ],
-  greeting: "Hi, I'm Maya! How's your day going?",
-  // The hero "Try it" chat: two rounds of tap-to-answer after the greeting. Scripted, but in the
-  // style of the app's Persona.swift: one or two short, casual sentences, then one short question.
+  // The "Tell me about yourself" lesson's opener (Lessons/lessons.json).
+  greeting: "Thanks for joining. To start, could you tell me a bit about yourself?",
+  // The hero "Try it" chat: two rounds of tap-to-answer after the opener. Scripted, but in the
+  // style of the app's interview lesson: a short acknowledgement, then one question at a time.
   // She never corrects grammar during a call, so these replies don't either.
   demo: [
     [
-      { you: "Pretty good, thanks!", maya: "Glad to hear it! What did you do today?" },
-      { you: "A bit tiring, honestly.", maya: "Oh no, long day? What kept you busy?" },
-      { you: "I'm nervous to speak English.", maya: "That's okay, I'm here to listen. No rush. What did you do today?" },
+      { you: "I recently graduated in computer science.", maya: "Okay. Can you tell me about a project you worked on?" },
+      { you: "I did an internship at a bank.", maya: "Good. What was one project you worked on there?" },
+      { you: "Sorry, I'm a bit nervous.", maya: "That's okay, take your time. Maybe start with a project you worked on?" },
     ],
     [
-      { you: "I went to the office.", maya: "Nice! What kind of work do you do?" },
-      { you: "I watched a cricket match.", maya: "Oh, fun! Who won?" },
-      { you: "I cooked with my mother.", maya: "Lovely! What did you make together?" },
+      { you: "I built an app for our college library.", maya: "Interesting. What was your role in the team?" },
+      { you: "I made a website for a small shop.", maya: "Nice. What was the hardest part of it?" },
+      { you: "Um, I don't know what to say.", maya: "No rush. You could start with: one thing I'm proud of is..." },
     ],
   ],
   // The chat screen shown in "How it works".
