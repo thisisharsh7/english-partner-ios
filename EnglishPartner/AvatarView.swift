@@ -27,6 +27,11 @@ final class Avatar {
     func interrupt() { run("avatar.interrupt()") }
     func state(_ s: String) { run("avatar.state('\(s)')") }
     func nod() { run("avatar.nod()") }
+    /// The learner's first quiet moment in a turn: "complete" (the words end a clause) gets a small nod,
+    /// "filler" or "unfinished" never do.
+    func pause(_ kind: String) { run("avatar.pause('\(kind)')") }
+    /// How closely she watches and how much she reacts: 0 friendly, 1 realistic, 2 tough but polite.
+    func level(_ n: Int) { run("avatar.level(\(n))") }
     /// A possible interruption: brows up a little, eye contact, a calmer mouth (her voice is ducked).
     func heard() { run("avatar.heard()") }
     /// It wasn't one (a cough, "mm-hmm", a TV): back to normal.

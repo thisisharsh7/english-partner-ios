@@ -50,6 +50,38 @@ const IDLE = {
   arjun: { pose: "side", left: true, mix: { side: 0.4, straight: 0.4, wide: 0.2 } },
 };
 let headX = 0;  // the current model's head, for centring the camera on it
+// How closely she watches and how much she reacts, by level (Swift sends avatar.level(n)): 0 friendly
+// (free talk, today's warmth), 1 realistic (interview and exam lessons), 2 tough but polite. Never hostile:
+// higher levels only react less. base: TalkingHead mood whose face and motion she uses; smile: mouthSmile
+// baseline (null keeps happy's 0.2); listen: [ms, ms apart] of glances away while the learner talks, the
+// rest is eye contact (people look at a speaker 75-86% of the time; Andrist 2013: a 1.1 s glance every
+// ~7 s); speak: share of eye contact while she talks; nod: [min ms apart, smallest, largest tilt in rad]
+// of listening nods; note: ms of the glance down after the learner's answer; headMove: chance her head
+// follows a gaze shift. (research: character_watching_presence.md)
+const LEVELS = [
+  { base: "happy", smile: null, listen: [1200, 4500], speak: 0.6, nod: [3000, 0.06, 0.11], note: 600, headMove: 0.5 },
+  { base: "neutral", smile: 0.04, listen: [1100, 7000], speak: 0.7, nod: [6000, 0.04, 0.07], note: 800, headMove: 0.3 },
+  { base: "neutral", smile: 0, listen: [1000, 10000], speak: 0.75, nod: [12000, 0.03, 0.045], note: 900, headMove: 0.2 },
+];
+let lvl = 0;
+const rand = (a, b) => a + Math.random() * (b - a);
+// Calmer eyes than TalkingHead's own (which wander up to ±0.6 rad and look at you 20% of the time when
+// idle): smaller glances, eye contact at the level's share while she talks. While the learner talks the
+// gaze controller below holds eye contact over these.
+const EYES = { name: "eyes",
+  idle: { alt: [
+    { p: 0.5, delay: [200, 5000], dt: [200, [2000, 5000], [3000, 8000, 1, 2]],
+      vs: { headMove: [() => LEVELS[lvl].headMove], eyesRotateY: [[-0.3, 0.3]], eyesRotateX: [[-0.1, 0.3]], eyeContact: [null, 1] } },
+    { delay: [200, 5000], dt: [200, [2000, 5000, 1, 2]],
+      vs: { headMove: [() => LEVELS[lvl].headMove], eyesRotateY: [[-0.3, 0.3]], eyesRotateX: [[-0.1, 0.3]] } },
+  ] },
+  speaking: { alt: [
+    { p: () => LEVELS[lvl].speak, delay: [200, 3000], dt: [0, [3000, 8000, 1, 2], [1000, 2500]],
+      vs: { eyeContact: [1, null], headMove: [null, () => LEVELS[lvl].headMove, null], eyesRotateY: [null, [-0.35, 0.35]], eyesRotateX: [null, [-0.1, 0.3]] } },
+    { delay: [200, 3000], dt: [200, [1000, 2500, 1, 2]],
+      vs: { headMove: [() => LEVELS[lvl].headMove, null], eyesRotateY: [[-0.35, 0.35]], eyesRotateX: [[-0.1, 0.3]] } },
+  ] },
+};
 // Soft anime shading for the VRoid characters (picked in charbuild's harness, "anime" v3): a fixed
 // key light from the upper left darkens surfaces turned away (warm shadow), the baked ambient
 // occlusion in the vertex colours darkens creases, and a faint rim lifts the edges. A few ops per pixel.
@@ -107,15 +139,94 @@ function setSharpness(ratio) {
   head.onResize();
 }
 
-// The "happy" mood with this character's idle pose mix (blinks, breathing, smile and speaking poses unchanged).
+// The level's mood (happy or neutral) with this character's idle pose mix and the calmer eyes (blinks,
+// breathing and happy's speaking poses unchanged).
 function idleMood(name) {
-  const idle = IDLE[name], key = "happy-" + name, happy = head.animMoods.happy;
-  if (!idle) return "happy";
+  const idle = IDLE[name], L = LEVELS[lvl], key = `${L.base}${lvl}-${name}`, src = head.animMoods[L.base];
   if (!head.animMoods[key]) {
-    const alt = Object.entries(idle.mix).map(([pose, p]) => ({ p, delay: [5000, 30000], vs: { pose: [pose] } }));
-    head.animMoods[key] = { ...happy, anims: happy.anims.map((a) => (a.name === "pose" ? { ...a, idle: { alt } } : a)) };
+    const alt = idle && Object.entries(idle.mix).map(([pose, p]) => ({ p, delay: [5000, 30000], vs: { pose: [pose] } }));
+    const pose = (a) => (!alt ? a : a.idle ? { ...a, idle: { alt } } : { name: "pose", alt });
+    head.animMoods[key] = {
+      ...src,
+      baseline: L.smile === null ? src.baseline : { ...src.baseline, mouthSmile: L.smile },
+      anims: src.anims.map((a) => (a.name === "pose" ? pose(a) : a.name === "eyes" ? EYES : a)),
+    };
   }
   return key;
+}
+
+// The gaze controller. "listen" (the learner talks, or she waits for them): eye contact held, with a
+// short glance away at the level's rate. "note": the learner just finished; a glance down as if noting
+// the answer, then back to their eyes. "speak": TalkingHead's speaking gaze, but each piece she says
+// ends looking at the learner (the last ~2.4 s, so a question hands the turn over with eye contact).
+// "off": the start screen, TalkingHead alone. Cheap: a few short animations and timers per turn.
+let gazeMode = "off", glanceTimer = null, gazeTimers = [], nodGap = 3000;
+function dropAnims(...names) {
+  head.animQueue = head.animQueue.filter((x) => !names.includes(x.template?.name));
+}
+// TalkingHead turns her head toward wherever her eyes wandered with a 2-8 s "headmove" that also turns
+// eye contact off; it would cancel the eye contact below, so that kind is dropped.
+function lookBack() {
+  head.animQueue = head.animQueue.filter((x) => !(x.template?.name === "headmove" && x.vs.eyeContact));
+}
+function hold() {
+  dropAnims("gazehold");
+  lookBack();
+  head.animQueue.push(head.animFactory({ name: "gazehold", dt: [0, 3600000], vs: { eyeContact: [1] } }));
+}
+function listenGaze() {
+  hold();
+  if (gazeMode === "listen") return;  // keep the glance rhythm going
+  gazeMode = "listen";
+  clearTimeout(glanceTimer);
+  glanceTimer = setTimeout(glance, LEVELS[lvl].listen[1] * rand(0.3, 0.8));
+}
+// A short glance away while listening: mostly sideways, then up, then down (Andrist 2013), eyes only
+// and small, sometimes with a blink. Never within 600 ms of a nod.
+function glance() {
+  if (gazeMode !== "listen") return;
+  const [len0, gap] = LEVELS[lvl].listen;
+  if (Date.now() - lastNod < 600) { glanceTimer = setTimeout(glance, 700); return; }  // right after a nod: a moment later
+  glanceTimer = setTimeout(glance, gap * rand(0.75, 1.25));
+  if (hidden || !loaded) return;
+  const len = len0 * rand(0.75, 1.25), r = Math.random(), side = (Math.random() < 0.5 ? -1 : 1) * rand(0.15, 0.3);
+  const [y, x] = r < 0.57 ? [side, rand(-0.05, 0.05)] : r < 0.86 ? [side / 3, -rand(0.1, 0.18)] : [side / 3, rand(0.2, 0.3)];
+  head.animQueue.push(head.animFactory({ name: "glance", dt: [120, len - 120, 120],
+    vs: { eyeContact: [0], headMove: [0], eyesRotateY: [y, y, 0], eyesRotateX: [x, x, 0] } }));
+  if (Math.random() < 0.5) {
+    head.animQueue.push(head.animFactory({ name: "gblink", dt: [50, 100, 100], vs: { eyeBlinkLeft: [1, 1, 0], eyeBlinkRight: [1, 1, 0] } }));
+  }
+}
+// The learner's answer ended: a glance down as if noting it, then eye contact (glances resume if she's
+// still thinking). It fills the time the reply takes anyway; say() cuts it short before her first word.
+function noting() {
+  gazeMode = "note";
+  clearTimeout(glanceTimer);
+  dropAnims("glance", "lookat");
+  const ms = LEVELS[lvl].note * rand(0.85, 1.15), down = rand(0.25, 0.35), side = rand(-0.08, 0.08);
+  head.animQueue.push(head.animFactory({ name: "noting", dt: [350, ms, 400],
+    vs: { eyeContact: [0], headMove: [0], eyesRotateX: [down, down, 0], eyesRotateY: [side, side, 0], headRotateX: [0.04, 0.04, 0] } }));
+  hold();  // the glance's "no eye contact" wins until it ends
+  glanceTimer = setTimeout(() => { if (gazeMode === "note") { gazeMode = "off"; listenGaze(); } }, ms + 750 + 1500);
+}
+function stopGaze() {
+  gazeMode = "off";
+  clearTimeout(glanceTimer);
+  dropAnims("gazehold", "glance", "noting");
+}
+// A listening nod: one small nod of varied size, a moment after a clause ends, at most one per the
+// level's gap; at level 0 sometimes with a small smile.
+function listenNod() {
+  const [gap, lo, hi] = LEVELS[lvl].nod, now = Date.now();
+  if (!loaded || hidden || now - lastNod < nodGap) return;
+  lastNod = now;
+  nodGap = gap * rand(1, 1.3);
+  dropAnims("glance");
+  const delay = rand(100, 350);
+  head.animQueue.push(head.animFactory({ name: "lnod", delay, dt: [[120, 200], [250, 400]], vs: { headMove: [0], headRotateX: [rand(lo, hi), 0] } }));
+  if (lvl === 0 && Math.random() < 0.4) {
+    head.animQueue.push(head.animFactory({ name: "nodsmile", delay, dt: [300, 600, 400], vs: { mouthSmile: [0.15, 0.15, 0] } }));
+  }
 }
 
 // Put the new model straight into its own pose (it has only just appeared, so no transition) and note
@@ -260,6 +371,7 @@ async function load(a, my) {
     streaming = true;
   }
   loaded = true;
+  if (head.moodName !== idleMood(name)) head.setMood(idleMood(name));  // the level changed while it loaded
   head.armature.visible = true;
   await ticks(1);  // one frame of the centred model (its textures uploaded) before the still fades
 }
@@ -272,11 +384,23 @@ window.avatar = {
     const p = { visemes, vtimes, vdurations, atMs, end };
     pieces = pieces.filter((q) => q.end > Date.now()).concat(p);
     schedule(p);
+    // Eye contact from 400 ms before she starts (the noting glance ends there), her speaking gaze
+    // from the first word, and eye contact again for the last ~2.4 s of the piece.
+    const at = (ms, f) => gazeTimers.push(setTimeout(() => loaded && f(), Math.max(0, ms - Date.now())));
+    at(atMs - 400, () => { if (gazeMode !== "speak") { dropAnims("noting", "glance"); hold(); } });
+    at(atMs, () => { gazeMode = "speak"; clearTimeout(glanceTimer); dropAnims("gazehold", "glance", "noting"); });
+    at(Math.max(atMs, end - 2400), () => {
+      dropAnims("gazelock");
+      lookBack();
+      head.animQueue.push(head.animFactory({ name: "gazelock", dt: [0, Math.max(100, end + 300 - Date.now())], vs: { eyeContact: [1] } }));
+    });
   },
   interrupt() {
     calm = false;
     timers.forEach(clearTimeout);
     timers = [];
+    gazeTimers.forEach(clearTimeout);
+    gazeTimers = [];
     pieces = [];
     if (loaded) head.streamInterrupt();
   },
@@ -284,8 +408,22 @@ window.avatar = {
     if (!loaded) return;
     if (FPS[s]) head.animFrameDur = 1000 / FPS[s];
     if (FPS[s]) setSharpness(s === "thinking" ? THINKING : SHARP);
-    if (s === "listening") head.makeEyeContact(4000);
-    if (s === "thinking") head.lookAhead(900);
+    if (s === "listening") listenGaze();
+    else if (s === "thinking") noting();
+    else if (s !== "speaking") stopGaze();  // speaking: say() times the gaze to her words
+  },
+  // 0 friendly, 1 realistic, 2 tough but polite (see LEVELS).
+  level(n) {
+    n = Math.max(0, Math.min(LEVELS.length - 1, n | 0));
+    if (n === lvl) return;
+    lvl = n;
+    nodGap = LEVELS[lvl].nod[0];
+    if (loaded && shown) head.setMood(idleMood(shown.url.replace(".glb", "")));
+  },
+  // The learner paused (first quiet moment): "complete" (the words so far end a clause) gets a nod,
+  // "filler" and "unfinished" (a word search, "umm") never do.
+  pause(kind) {
+    if (kind === "complete") listenNod();
   },
   visible(on) {
     if (!head) return;
@@ -339,11 +477,9 @@ window.avatar = {
     head.animQueue.push(head.animFactory({ name: "stopnod", dt: [180, 260], vs: { headMove: [0], headRotateX: [0.12, 0] } }));
     lastNod = Date.now();
   },
+  // Older callers: a pause that ended a clause.
   nod() {
-    const now = Date.now();
-    if (!loaded || now - lastNod < 3000) return;
-    lastNod = now;
-    head.playGesture("yes", 0.7);
+    listenNod();
   },
 };
 
