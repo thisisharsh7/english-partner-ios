@@ -5,6 +5,16 @@ people would notice (the full list is `git log`).
 
 ## 3 Oct 2026
 
+- Better "say it better" tips (uncommitted). The recap now catches many more everyday mistakes on every
+  brain, Basic most of all (two breads, I am engineer, Where you are going?, I have sent it yesterday,
+  He can speaks, There is two cars), and never "corrects" Indian English like prepone, revert back or
+  today morning; those show up only in the Office English for global calls lesson, labelled "Global
+  calls". With the Smarter brain the recap uses it instead of Apple's model.
+- "Is my English good?" gets an honest answer (uncommitted): no score, one thing you really said in the
+  call that came out clearly, or a plain line if there's nothing yet. No more "Your English is great!".
+- Fewer filler openers and copied questions (uncommitted): replies no longer start with "Okay." or
+  "Sure,", empty "Great job, sweetie!" style praise is dropped, and she notices when she is about to ask
+  the same question again behind a new opener.
 - She watches you. While you talk she keeps looking at you, with a short glance away now and then,
   instead of letting her eyes wander most of the time; she looks at you as she finishes a question,
   glances down for a moment as if noting your answer, and nods once, small, when you finish a thought

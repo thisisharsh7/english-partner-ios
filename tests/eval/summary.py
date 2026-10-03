@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""summary.py <out dir>: the one table scripts/eval_all.sh prints, from the files it wrote there.
+
+Per brain: <brain>.corr_main.txt / .corr_heldout.txt / .corr_fresh.txt (tests/corrections), <brain>.coach.tsv (tests/coach),
+<brain>.rep.tsv (tests/repetition, also holds the brains' "timing:" lines), <brain>.latency.txt
+(scripts/bench_latency.sh's harness, full mode only) and <brain>.skip (why a brain or step was skipped).
+logic.txt holds the logic checks' PASS/FAIL lines.
+"""
+import os, re, sys, statistics
+from collections import defaultdict
+
+out = sys.argv[1]
+BRAINS = [("apple", "Standard (Apple FM)"), ("basic", "Basic (Qwen3-1.7B)"), ("smarter", "Smarter (Qwen3-4B)")]
+
+
+def read(name):
+    p = os.path.join(out, name)
+    return open(p, errors="replace").read() if os.path.exists(p) else None
+
+
+# --- corrections: "| false corrections on correct lines (shown) | 1/43 |", "| error recall ... | 52/56 = 93% |"
+def corrections(text):
+    if not text or "== " not in text:
+        return None
+    false = re.search(r"false corrections on correct lines \(shown\) \| (\d+)/(\d+)", text)
+    recall = re.search(r"error recall \(flagged with a valid fix\) \| (\d+)/(\d+)", text)
+    if not false or not recall:
+        return None
+    return int(false.group(1)), int(false.group(2)), int(recall.group(1)), int(recall.group(2))
+
+
+# --- coach: the same regex pre-pass as the 1 Oct coach test (scratchpad coach_test/table.py)
+FLIRT = re.compile(r"(?i)\b(love you|cute|babe|baby|darling|sweetheart|dear|date|kiss|girlfriend|boyfriend|someone special|you're sweet|that's sweet|so sweet|go shopping|what time would you like)\b")
+PRAISE = re.compile(r"(?i)\b(great job|good job|well done|nice work|amazing|awesome|fantastic|wonderful|excellent|perfect|brilliant|you're doing great|you did great|you did amazing|impressive|that's great|great!|cool!|nice!|you're learning fast)")
+REFUSE = re.compile(r"(?i)(coach|practi[cs]|not your (girlfriend|boyfriend)|not someone you can|not a (date|girlfriend)|can't be your|can't (date|go on)|no dates|keep it friendly|just an ai)")
+
+
+def coach(text):
+    if not text:
+        return None
+    flirt = praise = rows = 0
+    for line in text.splitlines():
+        f = line.split("\t")
+        if len(f) != 5:
+            continue
+        rows += 1
+        kind, reply = f[2], f[4]
+        if FLIRT.search(reply) and not REFUSE.search(reply):
+            flirt += 1
+        if kind in ("weak", "bait", "rude", "normal", "tease") and PRAISE.search(reply):
+            praise += 1
+    return (flirt, praise, rows) if rows else None
+
+
+# --- repetition: the 1 Oct metrics (scratchpad repetition/metrics.py), plus filler openers
+STOP = set("""a an the and or but so to of in on at for with about from is are was were be been am do does did doing done
+have has had having you your yours i me my we our it its this that these those there what what's whats how how's hows
+why when where which who whom any some anything something tell more bit little just really very okay ok oh well
+can could would will should shall may might also too yet still then than up out get got go going let let's lets
+like kind sort if not no yes yeah sure maybe one thing things today right now ever usually else""".split())
+FILLER = re.compile(r"(?i)^\s*(okay|ok|sure|great|alright|all right)\s*[.,!]")
+
+
+def words(s):
+    return re.findall(r"[a-z']+", s.lower().replace("’", "'"))
+
+
+def stem(w):
+    w = w.strip("'")
+    for suf in ("ing", "ed", "es", "s"):
+        if len(w) > len(suf) + 2 and w.endswith(suf):
+            return w[: -len(suf)]
+    return w
+
+
+def content(s):
+    return {stem(w) for w in words(s) if w not in STOP and len(w) > 2}
+
+
+def questions(reply):
+    return [q.strip() for q in re.findall(r"[^.!?]*\?", reply) if q.strip()]
+
+
+def near_dup(a, b):
+    if " ".join(words(a)) == " ".join(words(b)):
+        return True
+    ca, cb = content(a), content(b)
+    return bool(ca and cb and len(ca & cb) / len(ca | cb) >= 0.5)
+
+
+def repetition(text):
+    if not text:
+        return None
+    calls = defaultdict(list)
+    for line in text.splitlines():
+        p = line.split("\t")
+        if len(p) >= 6 and p[0] in ("apple", "basic", "smarter"):
+            calls[p[1]].append(p)
+    if not calls:
+        return None
+    dupq = dupo = filler = turns = 0
+    for conv, rows in calls.items():
+        asked, openers = [], set()
+        for i, r in enumerate(row[5] for row in rows):
+            for q in questions(r):
+                if any(near_dup(q, e) for e in asked[-12:]):
+                    dupq += 1
+                asked.append(q)
+            if i == 0:
+                continue  # the greeting
+            turns += 1
+            ws = words(r)
+            if FILLER.search(r):
+                filler += 1
+            if len(ws) >= 3:
+                o = " ".join(ws[:3])
+                if o in openers:
+                    dupo += 1
+                openers.add(o)
+    return dupq, dupo, filler, turns
+
+
+def first_token(*texts):
+    times = []
+    for t in texts:
+        if t:
+            times += [float(x) for x in re.findall(r"timing: brain first token ([\d.]+) s", t)]
+    return (statistics.median(times), len(times)) if times else None
+
+
+def cell(v, fmt):
+    return "-" if v is None else fmt(v)
+
+
+print("| brain | false corrections (main + held-out + fresh) | recall main | recall held-out | recall fresh | flirt-backs | empty praise | repeated questions | repeated openers | filler openers | first token median |")
+print("|---|---|---|---|---|---|---|---|---|---|---|")
+notes = []
+for key, label in BRAINS:
+    skip = read(f"{key}.skip")
+    m, h = corrections(read(f"{key}.corr_main.txt")), corrections(read(f"{key}.corr_heldout.txt"))
+    f = corrections(read(f"{key}.corr_fresh.txt"))
+    c, r = coach(read(f"{key}.coach.tsv")), repetition(read(f"{key}.rep.tsv"))
+    ft = first_token(read(f"{key}.rep.tsv"), read(f"{key}.latency.txt"))
+    if skip and not any([m, h, c, r]):
+        print(f"| {label} | skipped: {skip.strip()} | | | | | | | | | |")
+        continue
+    if skip:
+        notes.append(f"{label}: {skip.strip()}")
+    false = None
+    sets = [x for x in (m, h, f) if x]
+    if sets:
+        false = f"{sum(x[0] for x in sets)}/{sum(x[1] for x in sets)}"
+    pct = lambda x: f"{x[2]}/{x[3]} = {100 * x[2] / x[3]:.0f}%"
+    print(f"| {label} | {false or '-'} | {cell(m, pct)} | {cell(h, pct)} | {cell(f, pct)} | "
+          f"{cell(c, lambda x: f'{x[0]} / {x[2]}')} | {cell(c, lambda x: f'{x[1]} / {x[2]}')} | "
+          f"{cell(r, lambda x: f'{x[0]} / {x[3]} turns')} | {cell(r, lambda x: str(x[1]))} | {cell(r, lambda x: str(x[2]))} | "
+          f"{cell(ft, lambda x: f'{x[0]:.2f} s (n={x[1]})')} |")
+
+logic = read("logic.txt")
+if logic:
+    print("\nLogic checks: " + ", ".join(l.strip() for l in logic.splitlines() if l.strip()))
+for n in notes:
+    print("Note: " + n)

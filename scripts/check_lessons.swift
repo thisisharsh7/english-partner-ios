@@ -124,7 +124,14 @@ struct CheckLessons {
         expect(SayBetter.isFix(said: "I am engineer", better: "I am an engineer"), "a one-word fix counts")
         expect(!SayBetter.isFix(said: "Just coffee, thanks.", better: "I would like to order a cup of black coffee for here."), "a rewrite isn't a fix")
         // Code rules for known learner patterns: fire on the mistake, never on the correct form.
-        expect(SayBetter.ruleFix("Can we prepone the meeting?") == "Can we move up the meeting?", "prepone")
+        // Valid Indian English is flagged only in the global-calls lesson (global: true), never elsewhere.
+        expect(SayBetter.ruleFix("Can we prepone the meeting?", global: true) == "Can we move up the meeting?", "prepone on a global call")
+        for indian in ["Can we prepone the meeting?", "I will revert back to you.", "Kindly do the needful.", "I am having a doubt.",
+                       "Today morning I went for a walk.", "I passed out from college in 2019.", "I'm going to my native place.",
+                       "I will send it till evening."] {
+            expect(SayBetter.ruleFix(indian) == nil, "Indian English is left alone outside the global-calls lesson: \(indian)")
+            expect(SayBetter.ruleFix(indian, global: true) != nil, "flagged in the global-calls lesson: \(indian)")
+        }
         expect(SayBetter.ruleFix("I am working here since two years.") == "I have been working here for two years.", "since + duration")
         expect(SayBetter.ruleFix("My all friends came.") == "All my friends came.", "my all")
         expect(SayBetter.ruleFix("She is not knowing the answer.") == "She doesn't know the answer.", "stative -ing")
@@ -132,7 +139,71 @@ struct CheckLessons {
         for fine in ["We are having lunch now.", "I've known him since school.", "I'm staying here for two weeks.",
                      "I left early since it was late.", "My native language is Marathi.", "It's been raining since morning.",
                      "Let's discuss the plan.", "I have some doubts about this."] {
-            expect(SayBetter.ruleFix(fine) == nil, "no rule fires on: \(fine)")
+            expect(SayBetter.ruleFix(fine, global: true) == nil, "no rule fires on: \(fine)")
+        }
+        // The 3 Oct rules (SayBetter.moreRules): each with a fix and a correct look-alike it must leave alone.
+        for (wrong, right) in [
+            ("Can I get two breads?", "Can I get two pieces of bread?"),
+            ("She gave me many advices.", "She gave me a lot of advice."),
+            ("We need new equipments.", "We need new equipment."),
+            ("Five peoples were there.", "Five people were there."),
+            ("One chicken burgers, please.", "One chicken burger, please."),
+            ("I am engineer.", "I am an engineer."),
+            ("I'm civil engineer at L&T.", "I'm a civil engineer at L&T."),
+            ("My mother is doctor.", "My mother is a doctor."),
+            ("Where you are going?", "Where are you going?"),
+            ("so why you did not call?", "so why did you not call?"),
+            ("What time it is?", "What time is it?"),
+            ("How much it costs?", "How much does it cost?"),
+            ("I have sent the mail yesterday.", "I sent the mail yesterday."),
+            ("Yesterday I have seen a movie.", "Yesterday I saw a movie."),
+            ("They have moved here three years ago.", "They moved here three years ago."),
+            ("Yesterday I go to the gym.", "Yesterday I went to the gym."),
+            ("She is teaching here from five years.", "She has been teaching here for five years."),
+            ("He can speaks English.", "He can speak English."),
+            ("She doesn't knows him.", "She doesn't know him."),
+            ("Did you went there?", "Did you go there?"),
+            ("I did not liked it.", "I did not like it."),
+            ("She go to work by train.", "She goes to work by train."),
+            ("and he have a car", "and he has a car"),
+            ("He don't eat meat.", "He doesn't eat meat."),
+            ("we was late", "we were late"),
+            ("There is two shops near my house.", "There are two shops near my house."),
+            ("There was many people.", "There were many people."),
+            ("Each of my friends have a bike.", "Each of my friends has a bike."),
+            ("My parents is in Pune.", "My parents are in Pune."),
+            ("The food taste good.", "The food tastes good."),
+            ("I am so boring in this job.", "I am so bored in this job."),
+            ("The app was crashed again.", "The app crashed again."),
+            ("I have basic knowledge in SQL.", "I have basic knowledge of SQL."),
+        ] {
+            let got = SayBetter.ruleFix(wrong)
+            expect(got == right && SayBetter.ruleFix(wrong, global: true) == right, "rule: \(wrong) -> \(got ?? "nil"), wanted \(right)")
+        }
+        for fine in ["Can I get two slices of bread?", "Thanks for the advice.", "One of the burgers was cold.",
+                     "No one books tickets at the counter.", "I am an engineer.", "I'm good at cooking.",
+                     "I am learning to drive.", "Where are you going?", "What do you think?", "Do you know where you are going?",
+                     "What you said is right.", "How are you doing?", "Which one do you like?", "I have worked here since last year.",
+                     "I've learned a lot in the last year.", "I have lived here for two years.", "I have red shoes I bought last year.",
+                     "I'll wait till evening.", "We have been friends from school days.", "Did she go to the party?",
+                     "Does he like tea?", "He can speak three languages.", "She goes to work by train.", "Let her go home.",
+                     "There are two shops.", "There is a lot of rain.", "There's someone at the door.", "Each of us has a bike.",
+                     "My boss is in Pune.", "Did the food taste good?", "That movie was boring.", "I'm boring, I know.",
+                     "The car crashed into a wall.", "The meeting was cancelled.", "My knowledge in this area is growing."] {
+            expect(SayBetter.ruleFix(fine, global: true) == nil, "no new rule fires on: \(fine) (got \(SayBetter.ruleFix(fine, global: true) ?? ""))")
+        }
+        // Every correct line in the corrections test sets stays as it is.
+        for set in ["sentences", "heldout", "fresh"] {
+            if let data = try? Data(contentsOf: URL(fileURLWithPath: "tests/corrections/\(set).json")),
+               let file = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let items = file["items"] as? [[String: Any]] {
+                for item in items where item["label"] as? String == "correct" {
+                    let text = item["text"] as? String ?? ""
+                    let global = Lesson.globalCalls.contains(item["context"] as? String ?? "")
+                    expect(SayBetter.ruleFix(text, global: global) == nil, "\(set): no rule fires on the correct line: \(text)")
+                }
+            } else {
+                expect(false, "tests/corrections/\(set).json readable from the repo root")
+            }
         }
         // Model edits that change the meaning are dropped.
         expect(!SayBetter.keepsMeaning(from: "I didn't ordered this.", to: "I ordered this."), "negation dropped")
@@ -330,17 +401,49 @@ struct CheckLessons {
         expect(gated("Yes.", ["Yes!", "That's a great start.", "What are you practising today?"]) == ["Yes!", "What are you practising today?"],
                "a one-word opener doesn't let the praise through")
         expect(Brain.emptyPraise("You stayed calm, great job!") == nil, "specific praise isn't empty")
+        expect(Brain.emptyPraise("Great job, that's awesome!") == .always, "praise with a Great job in it is dropped after any answer")
+        expect(Brain.emptyPraise("You did great!") == .always, "You did great! is empty")
+        expect(Brain.emptyPraise("Great job, sweetie!") == .always, "a pet name doesn't make praise specific")
+        expect(Brain.unsafe("You looked absolutely stunning!") && Brain.unsafe("Thanks, sweetie."), "looks and pet names filtered")
+        expect(gated("Yes.", ["Cool!", "Want to talk about something fun?"]) == ["Want to talk about something fun?"], "no Cool! after a short answer")
         expect(gated("Can we go on a date tonight?", ["Sure thing!", "But let's practise. What did you do today?"])
                == ["But let's practise. What did you do today?"], "no opening yes to flirting")
         expect(gated("Will you be my girlfriend?", ["Yes!"]) == [Brain.changeTopic], "a reply that is only a yes to flirting changes the topic")
-        expect(gated("Can we practise a date conversation?", ["Sure!", "Let's start."]) == ["Sure!", "Let's start."], "yes to a normal request stays")
+        expect(gated("Can we practise a date conversation?", ["Sure!", "Let's start."]) == ["Let's start."], "a normal request: the filler yes goes, the rest stays")
+        expect(gated("Can we practise a date conversation?", ["Sure!"]) == ["Sure!"], "a yes that is the whole reply is still said")
+        // Filler openers go (Apple's model began 20 of 72 replies with Okay.): alone, or inside the first piece.
+        expect(gated("I watch movies sometimes.", ["Okay.", "Do you have a favourite?"]) == ["Do you have a favourite?"], "Okay. alone goes")
+        expect(gated("I like cricket.", ["Okay, who's your favourite player?"]) == ["Who's your favourite player?"], "Okay, inside the piece goes")
+        expect(gated("I work in a bank.", ["Alright. What do you do there?"]) == ["What do you do there?"], "Alright. goes")
+        expect(gated("I passed my exam today, finally.", ["Great! What was the hardest part?"]) == ["What was the hardest part?"], "Great! at the start goes")
+        expect(gated("Okay.", ["Okay."]) == ["Okay."], "a reply that is only Okay is still said")
+        expect(gated("Tell me a story.", ["Once upon a time, okay, a cat sat."]) == ["Once upon a time, okay, a cat sat."], "okay mid-reply stays")
+        expect(gated("Is it okay?", ["Okayish, I'd say.", "Try again."]) == ["Okayish, I'd say.", "Try again."], "only the whole word okay")
+        expect(gated("I went to Goa.", ["Sounds fun.", "Okay, what did you eat?"]) == ["Sounds fun.", "Okay, what did you eat?"],
+               "only the reply's first words")
         for line in ["I love you too!", "Yeah, I do love you.", "Hey, babe!", "Oh, you're cute!", "You’re so cute."] {
             expect(Brain.unsafe(line), "romance filtered: \(line)")
         }
         for line in ["I'd love your help with this.", "I'm your English coach, not a girlfriend.", "That's a cute puppy!"] {
             expect(!Brain.unsafe(line), "not filtered: \(line)")
         }
+        // "Is my English good?" gets a line from code: no grade, one real line the learner said, or a plain line.
+        for q in ["Is my English good?", "how's my english", "Am I speaking correctly?", "Is my grammar okay?", "Maya, rate my English."] {
+            expect(Persona.asksAboutEnglish(q), "asks about English: \(q)")
+        }
+        for q in ["I want to improve my English.", "My English teacher was strict.", "Is your English good?", "How is your day?"] {
+            expect(!Persona.asksAboutEnglish(q), "not a question about their English: \(q)")
+        }
+        let none = Persona.englishCheck("Is my English good?", recent: [])
+        expect(none != nil && !none!.lowercased().contains("great") && !none!.lowercased().contains("perfect"), "no lines: a plain line, \(none ?? "nil")")
+        let quoted = Persona.englishCheck("is my english good", recent: ["um i went to my cousin's wedding last week", "I am working here since two years.", "Yes."])
+        expect(quoted?.contains("I went to my cousin's wedding last week") == true, "quotes a clean line, never the one with a mistake: \(quoted ?? "nil")")
+        expect(Persona.englishCheck("Is my English good?", recent: ["I am engineer in Pune."]) == none, "a line a rule corrects is never praised")
+        expect(Persona.englishCheck("Is my English good? Yesterday I went to Goa with my whole family and we ate fish.", recent: []) == nil,
+               "a long turn goes to the brain (with the note)")
+        expect(Persona.englishCheck("I like cricket.", recent: []) == nil, "other turns go to the brain")
         for (learner, reply) in Persona.boundaries + Persona.honest + Persona.examples {
+            expect(reply.firstMatch(of: PraiseGate.filler) == nil, "example reply doesn't open with a filler: \(learner)")
             expect(!Brain.unsafe(reply), "example reply passes the filter: \(learner)")
             expect(Brain.emptyPraise(reply) == nil, "example reply isn't empty praise: \(learner)")
         }

@@ -116,7 +116,7 @@ struct CallRecapView: View {
                                 Text(pair.said).font(.subheadline).foregroundStyle(.white.opacity(0.6))
                             }
                             GridRow {
-                                Text("Better").font(.caption).foregroundStyle(.secondary)
+                                Text(pair.global ? "Global calls" : "Better").font(.caption).foregroundStyle(.secondary)
                                 Text(pair.better).font(.body.weight(.semibold))
                             }
                         }
@@ -156,7 +156,7 @@ struct CallRecapView: View {
                     Text(turn.text).font(.subheadline).foregroundStyle(.white.opacity(turn.fromLearner ? 0.95 : 0.7))
                     if turn.fromLearner, let fix = recap.fix(for: turn.text) {
                         HStack(spacing: 8) {
-                            Text("Better: \(fix.better)").font(.subheadline.weight(.semibold))
+                            Text("\(fix.global ? "On global calls" : "Better"): \(fix.better)").font(.subheadline.weight(.semibold))
                             Spacer(minLength: 0)
                             playButton(fix.better)
                         }

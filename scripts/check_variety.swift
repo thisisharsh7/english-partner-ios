@@ -91,6 +91,9 @@ struct CheckVariety {
         check(!ChatVariety.echoes("Do you like to cook at home?", of: earlier), "a new line isn't an echo")
         check(ChatVariety.echoes("What's your favourite podcast?", of: ["What's your favourite podcast?"]), "a repeated short question is an echo")
         check(!ChatVariety.echoes("What's your favourite song?", of: ["What's your favourite podcast?"]), "a different question isn't an echo")
+        check(ChatVariety.echoes("So what's your favourite type of cake?", of: ["What's your favourite type of cake?"]), "a lead-in doesn't hide a repeat")
+        check(ChatVariety.echoes("Yes. Do you have any plans for the weekend?", of: ["Do you have any plans for the weekend?"]), "Yes. doesn't hide a repeat")
+        check(!ChatVariety.echoes("So what?", of: ["What do you do?"]), "a lead-in alone isn't an echo")
 
         // EchoGate: a short opener waits for the next piece; an echo is caught before anything is said.
         var e = EchoGate(earlier: ["Okay. Do you use any apps a lot?"], on: true)
@@ -99,6 +102,8 @@ struct CheckVariety {
         e = EchoGate(earlier: ["Okay. Do you use any apps a lot?"], on: true)
         check(e.pass("Okay.") == [] && e.pass("Do you like cricket?") == ["Okay.", "Do you like cricket?"], "held opener goes out with a new line")
         check(e.pass("Who's your favourite player?") == ["Who's your favourite player?"], "after that, pieces pass straight through")
+        e = EchoGate(earlier: ["What's your favourite type of cake?"], on: true)
+        check(e.pass("That's great!") == [] && e.pass("What's your favourite type of cake?") == nil, "a repeat behind a new opener is an echo")
         e = EchoGate(earlier: [], on: true)
         check(e.pass("Sure!") == [] && e.finish() == ["Sure!"], "a reply that was only a short opener is still said")
         e = EchoGate(earlier: ["Okay. Do you use any apps a lot?"], on: false)

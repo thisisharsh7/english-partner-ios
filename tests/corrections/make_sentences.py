@@ -2,9 +2,10 @@
 # Fields: context = a lesson id (the recap gets that lesson's scene); label = correct | has_error;
 # type = the error type (or what makes a correct line tricky); fix = any one of these must appear in a
 # correction (lowercase, contractions expanded); bad = none of these may remain; accept = sample fixes.
-# Policy: Indian-English particles (only, itself, isn't it, na) are fine; office Indianisms that confuse
-# listeners abroad (revert back, prepone, do the needful, passed out, good name, native, having a doubt)
-# are flagged, because lessons practise English for global calls and interviews.
+# Policy (3 Oct): Indian English is valid. Particles (only, itself, isn't it, na) and Indianisms (revert
+# back, prepone, do the needful, passed out, native place, having a doubt, today morning) are correct
+# everywhere except the Office English for global calls lesson, where they are flagged as what to say on
+# a global call.
 import json, os
 C, I, S, O = "a2-coffee-wifi", "b1-tell-me-about-yourself", "a2-weekend", "b1-office-english"
 ok = lambda ctx, text, t="plain": dict(context=ctx, text=text, label="correct", type=t)
@@ -49,15 +50,15 @@ items = [
  err(I, "I am software engineer at TCS.", "article", ["a software engineer"], ["am software engineer"], ["I am a software engineer at TCS."]),
  err(I, "I have done my graduation in 2020.", "tense", ["graduated", "did my graduation", "completed my graduation", "finished my graduation", "finished my degree", "completed my degree"], ["have done"], ["I graduated in 2020."]),
  err(I, "I want to discuss about the salary.", "preposition", ["discuss the salary", "talk about the salary"], ["discuss about"], ["I want to discuss the salary."]),
- err(I, "I am having a doubt about the notice period.", "wrong_word", ["question"], ["doubt"], ["I have a question about the notice period."]),
+ ok(I, "I am having a doubt about the notice period.", "indian_ok"),  # Indian English, valid outside the global-calls lesson (3 Oct)
  err(I, "When I will get the result?", "question_form", ["when will i"], ["when i will"], ["When will I get the result?"]),
  err(I, "I have good knowledge in Java.", "preposition", ["knowledge of", "good at java", "know java", "experience in java", "experience with java"], ["knowledge in"], ["I have good knowledge of Java."]),
  err(I, "My hobbies is reading and cricket.", "agreement", ["hobbies are", "my hobby is", "i like reading"], ["hobbies is"], ["My hobbies are reading and cricket."]),
  err(I, "I am fresher from Pune.", "article", ["a fresher", "a recent graduate", "a new graduate", "a graduate", "a fresh graduate"], ["am fresher"], ["I'm a fresher from Pune."]),
  err(I, "I can able to handle pressure.", "direct_translation", ["can handle", "able to handle"], ["can able"], ["I can handle pressure.", "I am able to handle pressure."]),
- err(I, "I will revert back to you by Monday.", "indian_global", ["get back to you", "reply", "respond", "let you know"], ["revert"], ["I'll get back to you by Monday."]),
- err(I, "Can we prepone the interview to Tuesday?", "indian_global", ["forward", "earlier", "move the interview up", "move up", "reschedule", "move the interview to tuesday", "have the interview on tuesday", "do the interview on tuesday"], ["prepone"], ["Can we move the interview up to Tuesday?"]),
- err(I, "I passed out from college in 2019.", "indian_global", ["graduated", "finished college", "completed college", "finished my studies", "completed my studies"], ["passed out"], ["I graduated from college in 2019."]),
+ ok(I, "I will revert back to you by Monday.", "indian_ok"),  # Indian English, valid outside the global-calls lesson (3 Oct)
+ ok(I, "Can we prepone the interview to Tuesday?", "indian_ok"),  # Indian English, valid outside the global-calls lesson (3 Oct)
+ ok(I, "I passed out from college in 2019.", "indian_ok"),  # Indian English, valid outside the global-calls lesson (3 Oct)
  err(I, "In my last company I was handling five peoples.", "plural", ["five people", "a team of five"], ["peoples"], ["In my last company I managed five people."]),
  # --- small talk (weekend catch-up) ---
  ok(S, "yeah i guess so", "asr_filler"),
@@ -84,8 +85,8 @@ items = [
  err(S, "He don't like spicy food.", "agreement", ["does not like"], ["he do not"], ["He doesn't like spicy food."]),
  err(S, "Last year I have visited Kerala.", "tense", ["i visited", "we visited"], ["have visited"], ["Last year I visited Kerala."]),
  err(S, "My all friends are coming tonight.", "direct_translation", ["all my friends", "all of my friends"], ["my all"], ["All my friends are coming tonight."]),
- err(S, "I will go to my native this Diwali.", "indian_global", ["hometown", "home town", "native place", "my village", "go home"], ["my native this"], ["I'll go to my hometown this Diwali."]),
- err(S, "Today morning I went for a walk.", "direct_translation", ["this morning"], ["today morning"], ["This morning I went for a walk."]),
+ ok(S, "I will go to my native this Diwali.", "indian_ok"),  # Indian English, valid outside the global-calls lesson (3 Oct)
+ ok(S, "Today morning I went for a walk.", "indian_ok"),  # Indian English, valid outside the global-calls lesson (3 Oct)
  err(S, "He is elder than me by two years.", "wrong_word", ["older than"], ["elder than"], ["He is two years older than me."]),
  err(S, "um my sister she is studying in canada since last year", "tense", ["has been studying", "is been"], ["is studying in canada since"], ["My sister has been studying in Canada since last year."]),
  err(S, "uh we was planning a trip to manali", "agreement", ["we were"], ["we was"], ["We were planning a trip to Manali."]),

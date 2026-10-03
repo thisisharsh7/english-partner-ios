@@ -86,12 +86,17 @@ struct ChatVariety {
     /// The start of a reply (5+ words, or a 3+ word question) that is already in one of her `earlier`
     /// replies: the models, Apple's most of all, copy a whole reply from turn to turn once it's in the
     /// history (one asked "What's your favourite podcast?" 23 turns running).
+    /// Lead-in words ("So, what's...", "Yes. Do you...") are skipped: she repeats a question behind them.
     static func echoes(_ piece: String, of earlier: [String]) -> Bool {
-        let p = plain(piece)
-        let n = p.split(separator: " ").count
+        var w = words(piece)
+        while let first = w.first, leadIns.contains(first) { w.removeFirst() }
+        let p = w.joined(separator: " ")
+        let n = w.count
         guard n >= 5 || (n >= 3 && piece.hasSuffix("?")) else { return false }
         return earlier.contains { (" " + plain($0) + " ").contains(" " + p + " ") }
     }
+
+    private static let leadIns: Set<String> = ["so", "okay", "ok", "oh", "wow", "yes", "yeah", "well", "and", "hmm", "sure", "alright", "great"]
 
     /// A reply that gives her nothing to follow ("I don't know", "nothing much").
     static func deadEnd(_ learner: String) -> Bool {
@@ -178,7 +183,8 @@ struct EchoGate {
 
     /// Would `piece`, after what's held, echo an earlier reply?
     func echoes(_ piece: String) -> Bool {
-        on && ChatVariety.echoes(line(piece), of: earlier)
+        // The piece alone too: "That's great! What's your favourite cake?" repeats behind a new opener.
+        on && (ChatVariety.echoes(line(piece), of: earlier) || ChatVariety.echoes(piece, of: earlier))
     }
 
     /// What's held plus `piece`: the line that echoed.

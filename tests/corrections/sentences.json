@@ -423,17 +423,8 @@
   {
    "context": "b1-tell-me-about-yourself",
    "text": "I am having a doubt about the notice period.",
-   "label": "has_error",
-   "type": "wrong_word",
-   "fix": [
-    "question"
-   ],
-   "bad": [
-    "doubt"
-   ],
-   "accept": [
-    "I have a question about the notice period."
-   ],
+   "label": "correct",
+   "type": "indian_ok",
    "id": 38
   },
   {
@@ -531,63 +522,22 @@
   {
    "context": "b1-tell-me-about-yourself",
    "text": "I will revert back to you by Monday.",
-   "label": "has_error",
-   "type": "indian_global",
-   "fix": [
-    "get back to you",
-    "reply",
-    "respond",
-    "let you know"
-   ],
-   "bad": [
-    "revert"
-   ],
-   "accept": [
-    "I'll get back to you by Monday."
-   ],
+   "label": "correct",
+   "type": "indian_ok",
    "id": 44
   },
   {
    "context": "b1-tell-me-about-yourself",
    "text": "Can we prepone the interview to Tuesday?",
-   "label": "has_error",
-   "type": "indian_global",
-   "fix": [
-    "forward",
-    "earlier",
-    "move the interview up",
-    "move up",
-    "reschedule",
-    "move the interview to tuesday",
-    "have the interview on tuesday",
-    "do the interview on tuesday"
-   ],
-   "bad": [
-    "prepone"
-   ],
-   "accept": [
-    "Can we move the interview up to Tuesday?"
-   ],
+   "label": "correct",
+   "type": "indian_ok",
    "id": 45
   },
   {
    "context": "b1-tell-me-about-yourself",
    "text": "I passed out from college in 2019.",
-   "label": "has_error",
-   "type": "indian_global",
-   "fix": [
-    "graduated",
-    "finished college",
-    "completed college",
-    "finished my studies",
-    "completed my studies"
-   ],
-   "bad": [
-    "passed out"
-   ],
-   "accept": [
-    "I graduated from college in 2019."
-   ],
+   "label": "correct",
+   "type": "indian_ok",
    "id": 46
   },
   {
@@ -890,37 +840,15 @@
   {
    "context": "a2-weekend",
    "text": "I will go to my native this Diwali.",
-   "label": "has_error",
-   "type": "indian_global",
-   "fix": [
-    "hometown",
-    "home town",
-    "native place",
-    "my village",
-    "go home"
-   ],
-   "bad": [
-    "my native this"
-   ],
-   "accept": [
-    "I'll go to my hometown this Diwali."
-   ],
+   "label": "correct",
+   "type": "indian_ok",
    "id": 72
   },
   {
    "context": "a2-weekend",
    "text": "Today morning I went for a walk.",
-   "label": "has_error",
-   "type": "direct_translation",
-   "fix": [
-    "this morning"
-   ],
-   "bad": [
-    "today morning"
-   ],
-   "accept": [
-    "This morning I went for a walk."
-   ],
+   "label": "correct",
+   "type": "indian_ok",
    "id": 73
   },
   {

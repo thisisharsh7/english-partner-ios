@@ -28,7 +28,7 @@ items = [
  err(S, "We are living here since 2018.", "tense", ["have been living", "have lived"], ["are living here since"]),
  err(O, "Can we prepone the call to four?", "indian_global", ["move the call up", "move up the call", "earlier", "forward"], ["prepone"]),
  err(O, "They discussed about the plan.", "preposition", ["discussed the plan", "talked about the plan"], ["discussed about"]),
- err(S, "Today evening I have a class.", "direct_translation", ["this evening"], ["today evening"]),
+ ok(S, "Today evening I have a class.", "indian_ok"),  # Indian English, valid outside the global-calls lesson (3 Oct)
  err(O, "Can you explain me this?", "preposition", ["explain this to me", "explain this"], ["explain me"]),
  err(S, "She is more smarter than her brother.", "double_comparative", ["smarter than"], ["more smarter"]),
  err(S, "She go to college by bus.", "agreement", ["goes to college"], ["she go "]),

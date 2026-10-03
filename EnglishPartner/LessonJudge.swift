@@ -27,8 +27,8 @@ enum LessonJudge {
         }
     }
 
-    /// Up to 3 "said -> better" pairs over the learner's lines (Apple's model when it's there, else
-    /// the call's Qwen brain). [] when it fails or finds nothing worth fixing. `lesson` gives the scene.
+    /// Up to 3 "said -> better" pairs over the learner's lines (the call's Qwen brain when it has one,
+    /// else Apple's model). [] when it fails or finds nothing worth fixing. `lesson` gives the scene.
     static func sayItBetter(_ said: [String], lesson: Lesson? = nil, llama: LlamaBrain?) async -> [SayBetter] {
         // Skip 1-2 word turns, drop repeats, keep the last 12.
         var seen = Set<String>()
@@ -46,7 +46,9 @@ enum LessonJudge {
     /// fixed or copied, so a line that is fine is copied on purpose; code then keeps real changes only.
     static func review(_ lines: [String], lesson: Lesson?, llama: LlamaBrain?) async -> [SayBetter] {
         let scene = lesson.map { " Scene: \($0.role.scene) The learner is \($0.role.learner)." } ?? ""
-        let apple = await MainActor.run(body: { CallEngine.appleBrainAvailable })
+        // The call's Qwen brain when there is one: Smarter (Qwen3-4B) corrects better than Apple's model
+        // (correction_quality.md), and Basic only runs where Apple's model can't.
+        let apple = llama == nil ? await MainActor.run(body: { CallEngine.appleBrainAvailable }) : false
         let rules = """
             You check lines a learner said out loud in an English speaking practice call.\(scene) \
             The lines come from speech recognition, so punctuation, capital letters and filler words \
@@ -54,7 +56,10 @@ enum LessonJudge {
             """
         // Code fixes the patterns it knows first; the model sees those lines already fixed and
         // looks for anything else. A pair always shows the learner's own line.
-        let ruled = lines.map { SayBetter.ruleFix($0) ?? $0 }
+        // Indian English (prepone, revert back...) is valid: only the global-calls lesson flags it.
+        let global = lesson.map { Lesson.globalCalls.contains($0.id) } ?? false
+        let ruled = lines.map { SayBetter.ruleFix($0, global: global) ?? $0 }
+        let globalOnly = lines.map { global && SayBetter.ruleFix($0) == nil && SayBetter.ruleFix($0, global: true) != nil }
         // Six lines at a time: in longer lists the models copy mistakes back unfixed.
         var pairs: [SayBetter] = []
         for start in stride(from: 0, to: ruled.count, by: 6) {
@@ -66,7 +71,9 @@ enum LessonJudge {
         for pair in pairs {
             if let i = ruled.firstIndex(of: pair.said), SayBetter.keepsMeaning(from: pair.said, to: pair.better) { fixed[i] = pair.better }
         }
-        return lines.indices.compactMap { i in fixed[i].map { SayBetter(said: lines[i], better: $0) } }
+        return lines.indices.compactMap { i in
+            fixed[i].map { SayBetter(said: lines[i], better: $0, global: globalOnly[i] && $0 == ruled[i]) }
+        }
     }
 
     private static func ask(_ lines: [String], rules: String, apple: Bool, llama: LlamaBrain?) async -> String? {

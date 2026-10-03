@@ -156,10 +156,17 @@ struct Lesson: Codable, Identifiable, Hashable {
     }
 }
 
+extension Lesson {
+    /// Lessons about English for global calls: only these flag valid Indian English (SayBetter.globalRules).
+    static let globalCalls: Set<String> = ["b1-office-english"]
+}
+
 /// One "say it better" pair for the recap.
 struct SayBetter: Hashable {
     let said: String
     let better: String
+    /// Valid Indian English, shown only in the global-calls lesson as what to say on a global call.
+    var global = false
 
     /// Words changed between two lines (word-level edit distance, ignoring case and punctuation).
     static func distance(_ a: String, _ b: String) -> Int { distance(Lesson.normalized(a), Lesson.normalized(b)) }
@@ -252,7 +259,7 @@ struct SayBetter: Hashable {
             ["throw", "threw", "thrown"], ["draw", "drew", "drawn"], ["build", "built"], ["lend", "lent"],
             ["man", "men"], ["woman", "women"], ["child", "children"], ["person", "people"], ["foot", "feet"],
             ["tooth", "teeth"], ["good", "well", "better", "best"], ["bad", "badly", "worse", "worst"],
-            ["much", "many"], ["less", "fewer"], ["borrow", "lend", "lent"], ["till", "until", "by"], ["say", "tell", "told"],
+            ["much", "many"], ["less", "fewer"], ["borrow", "lend", "lent"], ["till", "until"], ["say", "tell", "told"],
             ["see", "watch"], ["make", "do"], ["since", "for"], ["two", "twice", "times"], ["can", "could", "able"],
             ["will", "would"], ["this", "these"], ["that", "those"], ["i", "me", "my"], ["he", "him", "his"],
             ["she", "her"], ["we", "us", "our"], ["they", "them", "their"],
@@ -270,16 +277,15 @@ struct SayBetter: Hashable {
             let better = p.better.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !said.isEmpty, isFix(said: said, better: better),
                   seen.insert(Lesson.normalized(said).joined(separator: " ")).inserted else { continue }
-            out.append(SayBetter(said: said, better: better))
+            out.append(SayBetter(said: said, better: better, global: p.global))
             if out.count == 3 { break }
         }
         return out
     }
 
-    /// Common Indian-English and learner patterns that sound wrong on a global call, fixed by code
-    /// because the small models miss them or "fix" them wrongly (Apple's model turns prepone into
-    /// postpone). Each is narrow on purpose: a rule that can fire on correct English doesn't go here.
-    /// Research notes: correction_quality.md.
+    /// Common learner grammar patterns, fixed by code because the small models miss them or "fix" them
+    /// wrongly. Each is narrow on purpose: a rule that can fire on correct English doesn't go here, and
+    /// neither does valid Indian English (that is `globalRules`). Research notes: correction_quality.md.
     static let rules: [(Regex<AnyRegexOutput>, String)] = {
         let be1: String = #"(?:\s+am|'m|’m|\s+are|'re|’re)"#, be3: String = #"(?:\s+is|'s|’s)"#
         let number: String = #"(one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|\d+|many|several|a few)"#
@@ -318,47 +324,183 @@ struct SayBetter: Hashable {
         add(be3 + ing + point, " has been $1$2since $3")
         add(#"\b"# + duration, "for $1 $2")
         list += [
+            (#"\b(discuss|discussed|discussing) (?:about|on)\b"#, "$1"),
+            (#"\b(my|our|your|their|his|her) all\b"#, "all $1"),
+            (#"\b(can|could) able to\b"#, "$1"),
+            (#"\bmore (better|worse|taller|shorter|bigger|smaller|older|younger|faster|slower|easier|harder|cheaper|higher|longer|happier|smarter|nicer|larger)\b"#, "$1"),
+            (#"\bmarried with\b"#, "married to"),
+            (#"\bexplain me (the \w+|this|that|it)\b"#, "explain $1 to me"),
+            (#"\btold to (me|him|her|us|them)\b"#, "told $1"),
+            (#"\belder than\b"#, "older than"),
+        ]
+        list += moreRules
+        return list.map { (try! Regex($0.0).ignoresCase(), $0.1) }
+    }()
+
+    /// Indian English that is valid in India and understood there (prepone, revert back, do the needful,
+    /// having a doubt, today morning, passed out, native place, a deadline with till), so it is never
+    /// "corrected" in free talk or a general lesson. Only the Office English for global calls lesson
+    /// (`Lesson.globalCalls`) shows these, framed as what to say on a global call (`SayBetter.global`).
+    /// Don't add rules for other Indian English forms (hn_synthesis_mapping.md).
+    static let globalRules: [(Regex<AnyRegexOutput>, String)] = {
+        let list: [(String, String)] = [
             (#"\bprepone(d)?\b"#, "move$1 up"),
             (#"\brevert(?:ed)? back to\b"#, "get back to"),
             (#"\brevert(?:ed)? back with\b"#, "get back to me with"),
             (#"\brevert(?:ed)? back\b"#, "reply"),
             (#"\bdo the needful\b"#, "take care of it"),
-            (#"\b(discuss|discussed|discussing) (?:about|on)\b"#, "$1"),
             (#"\b(?:am|are) having an? doubt\b"#, "have a question"),
             (#"\bis having an? doubt\b"#, "has a question"),
             (#"\b(have|has|had) an? doubt (?:in|on|about|regarding)\b"#, "$1 a question about"),
             (#"\b(have|has|had) an? doubt\b(?! (?:that|whether|if))"#, "$1 a question"),
             (#"\btoday (morning|afternoon|evening)\b"#, "this $1"),
             (#"\btoday night\b"#, "tonight"),
-            (#"\b(my|our|your|their|his|her) all\b"#, "all $1"),
-            (#"\b(can|could) able to\b"#, "$1"),
-            (#"\bmore (better|worse|taller|shorter|bigger|smaller|older|younger|faster|slower|easier|harder|cheaper|higher|longer|happier|smarter|nicer|larger)\b"#, "$1"),
-            (#"\bmarried with\b"#, "married to"),
-            (#"\bexplain me (the \w+|this|that|it)\b"#, "explain $1 to me"),
             (#"\bpassed out (?:from|of) (college|school|university|engineering)\b"#, "graduated from $1"),
             (#"\b(my|our|his|her|their) native place\b"#, "$1 hometown"),
             (#"\b(my|our|his|her|their) native\b(?! (?:place|town|language|tongue|village|country|city|state))"#, "$1 hometown"),
-            (#"\btold to (me|him|her|us|them)\b"#, "told $1"),
-            (#"\belder than\b"#, "older than"),
+            // A deadline with till: I will send it till evening -> by evening (I'll wait till evening is fine).
+            (#"\b(send|submit|finish|complete|deliver|share|mail|email)\b([^.?!,;]{0,40}?)\b(?:till|until)\b"#, "$1$2by"),
         ]
         return list.map { (try! Regex($0.0).ignoresCase(), $0.1) }
     }()
 
-    /// `line` with the rules applied, or nil when none fits.
-    static func ruleFix(_ line: String) -> String? {
+    /// Rules for the misses left in correction_quality.md (3 Oct; the Basic brain misses a third of
+    /// these): uncountable plurals, missing articles, statement-order questions, the present perfect
+    /// with a finished time, deadline till, from + duration, verb forms after modals and did, he/she
+    /// agreement, there is + plural, -ing feelings. Same policy as above: narrow, and each has a correct
+    /// look-alike in scripts/check_lessons.swift that it must leave alone.
+    static let moreRules: [(String, String)] = {
+        var list: [(String, String)] = []
+        func add(_ pattern: String, _ template: String) { list.append((pattern, template)) }
+        let count: String = #"(two|three|four|five|six|seven|eight|nine|ten|\d+|many|several|a few|few|so many|too many)"#
+        // Uncountables: two breads -> two pieces of bread, many advices -> a lot of advice, furnitures -> furniture.
+        add(#"\b(two|three|four|five|\d+) breads\b"#, "$1 pieces of bread")
+        add(#"\bbreads\b"#, "bread")
+        for word in ["advice", "furniture", "information", "luggage", "baggage", "equipment", "homework", "jewellery",
+                     "jewelry", "feedback", "software", "knowledge", "machinery", "scenery"] {
+            add(#"\b(?:many|so many|too many|lots of|a lot of) "# + word + #"s\b"#, "a lot of " + word)
+            add(#"\b"# + word + #"s\b"#, word)
+        }
+        add(#"\b"# + count + #" peoples\b"#, "$1 people")
+        add(#"\b(the|these|those|other|all|some|most) peoples\b"#, "$1 people")
+        // One + plural for things people order: one cheese sandwiches -> one cheese sandwich (not: no one books).
+        add(#"(^|\b(?!no\b|any\b|every\b|some\b)\w+ |[,;] )one (?!of\b)(\w+ )?(sandwich|burger|pizza|samosa|coffee|cake|ticket|dosa|roti|bottle|plate|glass)(?:es|s)\b"#, "$1one $2$3")
+        // Missing article before a job or role: I am engineer -> I am an engineer.
+        let role: String = #"(engineer|developer|doctor|teacher|student|fresher|manager|nurse|tester|designer|accountant|analyst|lawyer|housewife|homemaker|graduate|programmer|banker|clerk|driver|farmer|businessman|consultant|intern|learner|person|chef|cook|pilot|employee|professor|architect|officer)\b"#
+        let adjectives: String = #"((?:(?:software|civil|mechanical|electrical|computer|good|hard working|hard-working|new|big|small|young|senior|junior|quick|fast|recent|fresh|final year|first year|very|simple|friendly|bank|school|college|government|private|IT|data|web|team|sales)\s+)*)"#
+        let subject: String = #"\b(I am|I'm|I’m|I was|he is|she is|he's|she's|he was|she was|my (?:father|mother|brother|sister|wife|husband|friend) is)\s+"#
+        add(subject + #"(?=[aeio])"# + adjectives + role, "$1 an $2$3")
+        add(subject + #"(?=[^aeio])"# + adjectives + role, "$1 a $2$3")
+        // Statement order in a question: Where you are going? -> Where are you going?
+        let aux: String = #"(are|is|am|was|were|will|would|can|could|should|did|do|does|have|has|had)"#
+        let notAux: String = #"(?!(?:are|is|am|was|were|will|would|can|could|should|did|do|does|have|has|had|shall|may|might|must)\b)"#
+        add(#"^((?:(?:so|and|but|okay|ok|um+|uh+)\s*,?\s+)*)(what|where|when|why|how|who|which)((?:\s+"# + notAux + #"\w+)?)\s+(you|we|they|I|he|she|it)\s+"# + aux + #"\b(?=[^.!?]*\?)"#,
+            "$1$2$3 $5 $4")
+        add(#"^((?:(?:so|and|but|um+|uh+)\s*,?\s+)*)(how) much (it|this|that) costs\b"#, "$1$2 much does $3 cost")
+        // Present perfect with a finished time: I have sent the mail yesterday -> I sent the mail yesterday.
+        // The time must be in the same clause, and not after since or for (I have worked here since last
+        // year) or in "the last" (I have learned a lot in the last year).
+        let finished: String = #"(?:yesterday|last (?:night|week|month|year|weekend|time|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|(?:\w+ )?(?:years?|months?|weeks?|days?|hours?) ago|in (?:19|20)\d\d)\b"#
+        let sameClause: String = #"(?=(?:(?!\bsince\b|\bthe last\b|\bfor\b)[^.?!,;])*\b"# + finished + ")"
+        let who: String = #"\b(I|you|we|they|he|she)\s+(?:have|has|'ve|’ve)\s+"#
+        let irregular: [(String, String)] = [
+            ("sent", "sent"), ("seen", "saw"), ("done", "did"), ("gone", "went"), ("eaten", "ate"), ("taken", "took"),
+            ("given", "gave"), ("written", "wrote"), ("met", "met"), ("bought", "bought"), ("told", "told"), ("made", "made"),
+            ("got", "got"), ("come", "came"), ("spoken", "spoke"), ("heard", "heard"), ("left", "left"), ("lost", "lost"),
+            ("paid", "paid"), ("found", "found"), ("forgotten", "forgot"), ("become", "became")]
+        for (participle, past) in irregular + [(#"(\w{2,}ed)"#, "$2")] {
+            add(who + participle + #"\b"# + sameClause, "$1 " + past)
+        }
+        for (participle, past) in irregular + [(#"(\w{2,}ed)"#, "$3")] {
+            add(#"^("# + finished + #",?\s+)(I|you|we|they|he|she)\s+(?:have|has|'ve|’ve)\s+"# + participle + #"\b"#, "$1$2 " + past)
+        }
+        // Simple present after yesterday / last week at the start: Yesterday I go to the mall -> went.
+        for (base, past) in [("go", "went"), ("come", "came"), ("see", "saw"), ("eat", "ate"), ("take", "took"),
+                             ("give", "gave"), ("meet", "met"), ("buy", "bought"), ("get", "got"), ("have", "had"),
+                             ("make", "made"), ("watch", "watched"), ("play", "played"), ("visit", "visited"), ("call", "called")] {
+            add(#"^((?:yesterday|last (?:night|week|month|year|weekend|sunday|saturday)),?\s+(?:I|we|they|he|she)\s+)"# + base + #"\b"#, "$1" + past)
+        }
+        // From + a duration with a continuous or perfect verb: I am working here from two years -> for.
+        let be1: String = #"(?:\s+am|'m|’m|\s+are|'re|’re)"#, be3: String = #"(?:\s+is|'s|’s)"#
+        let span: String = "from " + count + #" (years?|months?|weeks?|days?|hours?)\b"#
+        add(be1 + #"\s+(\w+ing)\b([^.?!,]{0,40}?)\b"# + span, " have been $1$2for $3 $4")
+        add(be3 + #"\s+(\w+ing)\b([^.?!,]{0,40}?)\b"# + span, " has been $1$2for $3 $4")
+        add(#"\b(have been|has been|'ve been|’ve been)\s+(\w+ing)\b([^.?!,]{0,40}?)\b"# + span, "$1 $2$3for $4 $5")
+        // The verb after a modal or do/does/did: He can speaks -> can speak, did you went -> did you go.
+        let modal: String = #"\b(can|could|will|would|should|must|might|cannot|can't|can’t|won't|won’t|couldn't|wouldn't|shouldn't|doesn't|doesn’t|does not|didn't|didn’t|did not|don't|don’t|do not)\s+((?:not|really|also|even|never|always|easily|well)\s+)?"#
+        for (form, base) in [
+            ("speaks", "speak"), ("goes", "go"), ("likes", "like"), ("wants", "want"), ("works", "work"), ("plays", "play"),
+            ("comes", "come"), ("makes", "make"), ("takes", "take"), ("knows", "know"), ("writes", "write"),
+            ("reads", "read"), ("says", "say"), ("gets", "get"), ("lives", "live"), ("eats", "eat"), ("drinks", "drink"),
+            ("helps", "help"), ("needs", "need"), ("thinks", "think"), ("talks", "talk"), ("runs", "run"),
+            ("watches", "watch"), ("teaches", "teach"), ("understands", "understand"), ("gives", "give"), ("sees", "see"),
+            ("has", "have"), ("tells", "tell"), ("calls", "call"), ("sends", "send"), ("cooks", "cook"),
+            ("sings", "sing"), ("dances", "dance"), ("studies", "study"), ("tries", "try"), ("buys", "buy"),
+            ("drives", "drive"), ("walks", "walk"), ("finishes", "finish"), ("joins", "join"), ("stays", "stay")] {
+            add(modal + form + #"\b"#, "$1 $2" + base)
+        }
+        for (past, base) in [
+            ("went", "go"), ("came", "come"), ("saw", "see"), ("ate", "eat"), ("took", "take"), ("gave", "give"),
+            ("told", "tell"), ("made", "make"), ("bought", "buy"), ("got", "get"), ("said", "say"), ("wrote", "write"),
+            ("met", "meet"), ("sent", "send"), ("spoke", "speak"), ("knew", "know"), ("thought", "think"),
+            ("brought", "bring"), ("felt", "feel"), ("found", "find"), ("heard", "hear"), ("paid", "pay"),
+            ("ordered", "order"), ("watched", "watch"), ("called", "call"), ("played", "play"), ("worked", "work"),
+            ("asked", "ask"), ("wanted", "want"), ("finished", "finish"), ("started", "start"), ("visited", "visit"),
+            ("cooked", "cook"), ("talked", "talk"), ("helped", "help"), ("listened", "listen"), ("passed", "pass"),
+            ("liked", "like"), ("loved", "love"), ("lived", "live"), ("used", "use"), ("arrived", "arrive"),
+            ("tried", "try"), ("studied", "study"), ("received", "receive"), ("attended", "attend"), ("completed", "complete")] {
+            add(#"\b(did|didn't|didn’t|did not)\s+((?:you|we|they|I|he|she|it)\s+)?((?:not|really|even|ever)\s+)?"# + past + #"\b"#, "$1 $2$3" + base)
+        }
+        // He/she + a bare verb at the start of a clause: She go to college -> She goes (not: did she go).
+        let start: String = #"((?:^|[.?!,;]\s*|\b(?:and|but|so|because)\s+)(?:(?:um+|uh+|so|and|but|well)\s*,?\s+)*(?:my \w+ )?)"#
+        for (base, form) in [
+            ("go", "goes"), ("like", "likes"), ("want", "wants"), ("work", "works"), ("play", "plays"), ("live", "lives"),
+            ("come", "comes"), ("need", "needs"), ("know", "knows"), ("eat", "eats"), ("speak", "speaks"),
+            ("study", "studies"), ("teach", "teaches"), ("watch", "watches"), ("have", "has"), ("do", "does"),
+            ("say", "says"), ("think", "thinks"), ("love", "loves"), ("cook", "cooks"), ("stay", "stays"), ("drive", "drives")] {
+            add(start + #"(he|she)\s+"# + base + #"\b"#, "$1$2 " + form)
+        }
+        add(#"\b(he|she|it) don't\b"#, "$1 doesn't")
+        add(#"\b(he|she|it) don’t\b"#, "$1 doesn’t")
+        add(#"\b(he|she|it) do not\b"#, "$1 does not")
+        add(#"\b(we|they|you) was\b"#, "$1 were")
+        // There is + a plural: There is two cars -> There are two cars.
+        add(#"\b(there)(?: is|'s|’s) "# + count + #"\b"#, "$1 are $2")
+        add(#"\b(there) was "# + count + #"\b"#, "$1 were $2")
+        add(#"\b((?:each|every one|either|neither) of (?:the |my |our |your |their |these |those )?\w+) have\b"#, "$1 has")
+        add(#"\b(my|his|her|our|their|your) (hobbies|parents|friends|brothers|sisters|kids|colleagues|marks|results|exams|plans|eyes|shoes|clothes) is\b"#, "$1 $2 are")
+        add(#"^((?:(?:um+|uh+)\s+)*)(the|this|that|my) (cake|food|coffee|tea|pizza|biryani|soup|dish|sandwich|milk) (taste|smell|look)\b"#, "$1$2 $3 $4s")
+        // Feelings in -ing: I am boring in this class -> bored (a plain I'm boring is left alone).
+        for (ing, ed) in [("boring", "bored"), ("interesting", "interested"), ("exciting", "excited"), ("confusing", "confused"), ("tiring", "tired")] {
+            add(#"\b(I am|I'm|I’m|I was|we are|we were)\s+((?:very|really|so)\s+)?"# + ing + #"\b(?=\s+(?:in|with|about|for|at|because|during)\b)"#, "$1 $2" + ed)
+        }
+        // Verbs that are never passive: the server was crashed -> crashed.
+        add(#"\b(?:was|were) (crashed|happened|occurred|died|disappeared)\b"#, "$1")
+        add(#"\b(good|basic|strong|some|deep|little|much|no|great) knowledge in\b"#, "$1 knowledge of")
+        return list
+    }()
+
+    /// `line` with the rules applied, or nil when none fits. `global`: also the global-call rules (the
+    /// Office English for global calls lesson only).
+    static func ruleFix(_ line: String, global: Bool = false) -> String? {
         var out = line
-        for (regex, template) in rules {
+        for (regex, template) in rules + (global ? globalRules : []) {
             out = out.replacing(regex) { match in
                 var text = template
                 for i in (1..<match.output.count).reversed() {
                     // A word moved away from the start of the line loses its capital (My all -> all my).
-                    let part = match.output[i].substring.map { $0.startIndex == out.startIndex ? $0.lowercased() : String($0) }
+                    // Only its first letter, and never the word I (Yesterday I go -> yesterday I went).
+                    let part = match.output[i].substring.map { s in
+                        guard s.startIndex == out.startIndex, !s.hasPrefix("I ") && !s.hasPrefix("I'") && !s.hasPrefix("I’") else { return String(s) }
+                        return s.prefix(1).lowercased() + s.dropFirst()
+                    }
                     text = text.replacingOccurrences(of: "$\(i)", with: part ?? "")
                 }
                 return text
             }
         }
         guard out != line else { return nil }
+        out = out.replacing(/\s{2,}/, with: " ")  // an optional group that matched nothing
         if let first = line.first, first.isUppercase { out = out.prefix(1).uppercased() + out.dropFirst() }
         return out
     }

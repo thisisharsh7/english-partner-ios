@@ -2,8 +2,8 @@ import Foundation
 import FoundationModels
 
 /// Holds back empty praise (`Brain.emptyPraise`): "Great job!" anywhere, "That's great!" at the start
-/// after a short answer. Dropped once more of the reply comes, said after all if the reply is nothing else.
-/// An opening yes to flirting is dropped outright.
+/// after a short answer, and a filler opener ("Okay.", "Sure,"). Dropped once more of the reply comes,
+/// said after all if the reply is nothing else. An opening yes to flirting is dropped outright.
 struct PraiseGate {
     private let learnerWords: Int
     private let flirting: Bool
@@ -27,6 +27,14 @@ struct PraiseGate {
             droppedYes = true
             return []
         }
+        // A filler opener ("Okay. Do you...", "Sure, ...") goes: the brains, Apple's most, start reply
+        // after reply with one. Alone it waits like empty praise, said only if the reply is nothing else.
+        var piece = piece
+        if !started, let m = piece.firstMatch(of: Self.filler) {
+            let rest = piece[m.range.upperBound...]
+            guard let first = rest.first else { held.append(piece); return [] }
+            piece = first.uppercased() + rest.dropFirst()
+        }
         if piece.split(separator: " ").count > 1 {  // a lone "Yes!" or "Okay!" isn't the start yet
             started = true
             held = []
@@ -34,7 +42,10 @@ struct PraiseGate {
         return [piece]
     }
 
-    /// At the end of the reply: the held praise, only if nothing else was said.
+    /// "Okay." / "Sure," / "Great!" / "Alright." at the start of a reply, with the space after it.
+    static let filler = /^(?i:okay|ok|sure|great|alright|all right)[.,!]+\s*/
+
+    /// At the end of the reply: the held praise or filler, only if nothing else was said.
     mutating func finish() -> [String] {
         defer { held = [] }
         if !started && droppedYes { return [Brain.changeTopic] }  // the reply was only a yes to flirting
@@ -49,6 +60,9 @@ struct PraiseGate {
 /// sentence ends or long clauses.
 final class Brain {
     private var instructions: String
+    private var name: String
+    /// How many entries after the instructions are example turns (0 in a lesson or after a trim).
+    private var seeded = 0
     private var session: LanguageModelSession
     private let options = GenerationOptions(temperature: 0.65, maximumResponseTokens: 70)
 
@@ -77,6 +91,8 @@ final class Brain {
     init(name: String, topic: String? = nil, greeting: String, lesson: Lesson? = nil) {
         let (text, entries) = Self.seed(name: name, topic: topic, lesson: lesson, opening: "Hello!", greeting: greeting)
         instructions = text
+        self.name = name
+        seeded = lesson == nil ? entries.count - 3 : 0
         session = LanguageModelSession(transcript: Transcript(entries: entries))
         session.prewarm()
     }
@@ -88,14 +104,28 @@ final class Brain {
             ?? Persona.instructions(name: name, topic: topic)
         var entries: [Transcript.Entry] = [.instructions(Transcript.Instructions(
             segments: [.text(.init(content: instructions))], toolDefinitions: []))]
-        for (learner, reply) in lesson == nil ? Persona.exampleTurns() : [] {
-            entries.append(.prompt(Transcript.Prompt(segments: [.text(.init(content: learner))])))
-            entries.append(.response(Transcript.Response(
-                assetIDs: [], segments: [.text(.init(content: reply.replacingOccurrences(of: "{name}", with: name)))])))
-        }
+        if lesson == nil { entries += examples(name: name) }
         entries.append(.prompt(Transcript.Prompt(segments: [.text(.init(content: opening))])))
         entries.append(.response(Transcript.Response(assetIDs: [], segments: [.text(.init(content: greeting))])))
         return (instructions, entries)
+    }
+
+    /// A fresh draw of example turns (Persona.exampleTurns) as transcript entries.
+    private static func examples(name: String) -> [Transcript.Entry] {
+        Persona.exampleTurns().flatMap { learner, reply -> [Transcript.Entry] in
+            [.prompt(Transcript.Prompt(segments: [.text(.init(content: learner))])),
+             .response(Transcript.Response(assetIDs: [], segments: [.text(.init(content: reply.replacingOccurrences(of: "{name}", with: name)))]))]
+        }
+    }
+
+    /// `entries` with its example turns swapped for a new draw: a session rebuilt anyway (an echo) gets
+    /// other lines to copy, at no extra cost.
+    private func reseeded(_ entries: [Transcript.Entry]) -> [Transcript.Entry] {
+        guard seeded > 0, entries.count > seeded + 1 else { return entries }
+        let fresh = Self.examples(name: name)
+        let rest = entries[(1 + seeded)...]
+        seeded = fresh.count
+        return [entries[0]] + fresh + rest
     }
 
     /// The call turns into a lesson or back to free talk: a new session from a new transcript
@@ -114,6 +144,8 @@ final class Brain {
             await earlier?.value
             await reply?.task?.value
             self.instructions = text
+            self.name = name
+            self.seeded = lesson == nil ? entries.count - 3 : 0
             self.session = LanguageModelSession(transcript: Transcript(entries: entries))
             self.session.prewarm()
             print(String(format: "timing: brain restart %.2f s (apple, new session, prewarm started)", Date().timeIntervalSince(start)))
@@ -147,7 +179,12 @@ final class Brain {
                     // whatever the note says, while it's in the history: drop the start, unheard, take the
                     // turns holding that line out of the history, and ask once more, a little warmer.
                     let entries = Array(self.session.transcript.prefix(reply.from ?? 0))
-                    self.session = LanguageModelSession(transcript: Transcript(entries: Self.dropping(echo.line, from: entries)))
+                    let base = self.reseeded(entries)
+                    let kept = Self.dropping(echo.line, from: base)
+                    if !zip(kept.prefix(1 + self.seeded), base.prefix(1 + self.seeded)).allSatisfy({ Self.text(of: $0) == Self.text(of: $1) }) {
+                        self.seeded = 0  // an example turn held the line: don't swap the head again
+                    }
+                    self.session = LanguageModelSession(transcript: Transcript(entries: kept))
                     print("brain: reply began like an earlier one, asking again")
                     prompt += "\n\n" + Self.sayNew
                     do { try await self.stream(prompt, into: cont, reply: reply, options: self.retryOptions) } catch { cont.finish(throwing: error); return }
@@ -187,6 +224,7 @@ final class Brain {
         session = LanguageModelSession(transcript: Transcript(entries: [
             .instructions(Transcript.Instructions(segments: [.text(.init(content: instructions))],
                                                   toolDefinitions: []))] + recent))
+        seeded = 0
         print("brain: trimmed the history to the latest turns (\(log.count) turns so far)")
         return ChatVariety.summary(of: Array(log.dropLast(3)))
     }
@@ -377,7 +415,7 @@ final class Brain {
 
     /// Words that should never come out of the tutor (the Qwen brains have no built-in filter), including
     /// romantic replies the coach rule (Persona.coach) sometimes loses to on the Basic brain.
-    private static let blocked = /(?i)\b(fuck\w*|shit\w*|bitch\w*|cunt|dick|pussy|porn\w*|nude\w*|naked|sexy|sex|babe|sweetheart|love you|you['’]re (so )?(cute|beautiful)|rape\w*|nigg\w*|fag\w*|retard\w*|kill yourself|suicide method\w*|how to make (a )?bomb)\b/
+    private static let blocked = /(?i)\b(fuck\w*|shit\w*|bitch\w*|cunt|dick|pussy|porn\w*|nude\w*|naked|sexy|sex|babe|sweetheart|love you|you['’]re (so )?(cute|beautiful)|you look(ed)? (absolutely |so |really )?(stunning|beautiful|gorgeous|cute|hot|pretty)|sweetie|rape\w*|nigg\w*|fag\w*|retard\w*|kill yourself|suicide method\w*|how to make (a )?bomb)\b/
     static let changeTopic = "Let's talk about something else. What did you do today?"
     static func unsafe(_ text: String) -> Bool { text.contains(blocked) }
 
@@ -389,10 +427,12 @@ final class Brain {
         let clauses = piece.lowercased().replacingOccurrences(of: "’", with: "'")
             .split(whereSeparator: { !($0.isLetter || $0 == " " || $0 == "'") })
             .map { $0.split(separator: " ").joined(separator: " ") }.filter { !$0.isEmpty }
+            .filter { !["sweetie", "dear", "buddy", "my friend", "girl", "man"].contains($0) }  // "Great job, sweetie!"
         guard !clauses.isEmpty else { return nil }
-        let always = /^(wow |oh )?(great|good|awesome|nice|amazing) (job|work)( girl| buddy| man)?$|^(you're|you are) doing (so |really )?(great|well|amazing)$|^keep (it )?up( the (good|great) work)?$|^keep going$|^well done$/
-        let short = /^(oh |wow )?(that's |that is |that sounds |sounds )?(so |really )?(great|good|awesome|amazing|wonderful|fantastic|perfect|excellent|brilliant|nice)( choice| to hear( that)?)?$|^(that's |what )?an? (great|good|nice) start$/
-        if clauses.allSatisfy({ $0.contains(always) }) { return .always }
+        let always = /^(wow |oh )?(great|good|awesome|nice|amazing) (job|work)( girl| buddy| man)?$|^(you're|you are) doing (so |really )?(great|well|amazing)$|^you did (so |really )?(great|well|amazing)$|^keep (it )?up( the (good|great) work)?$|^keep going$|^well done$/
+        let short = /^(oh |wow )?(that's |that is |that sounds |sounds )?(so |really )?(great|good|awesome|amazing|wonderful|fantastic|perfect|excellent|brilliant|nice|cool)( choice| to hear( that)?)?$|^(that's |what )?an? (great|good|nice) start$/
+        // Nothing but praise, with a "Great job" in it ("Great job, that's awesome!"): as empty as Great job alone.
+        if clauses.allSatisfy({ $0.contains(always) || $0.contains(short) }) && clauses.contains(where: { $0.contains(always) }) { return .always }
         if clauses.allSatisfy({ $0.contains(always) || $0.contains(short) }) { return .afterShort }
         return nil
     }

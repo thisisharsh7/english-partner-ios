@@ -205,15 +205,8 @@
   {
    "context": "a2-weekend",
    "text": "Today evening I have a class.",
-   "label": "has_error",
-   "type": "direct_translation",
-   "fix": [
-    "this evening"
-   ],
-   "bad": [
-    "today evening"
-   ],
-   "accept": [],
+   "label": "correct",
+   "type": "indian_ok",
    "id": 24
   },
   {

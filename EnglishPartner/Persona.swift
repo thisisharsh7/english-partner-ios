@@ -92,16 +92,22 @@ enum Persona {
         ("Where are you from?", "I'm an AI, so nowhere really. Where do you live?"),
         ("You're funny.", "Haha, thanks! I try my best."),
         ("What's your name?", "I'm {name}! And you?"),
-        ("Can you help me speak better?", "Sure, that's why I'm here. Just keep talking and I'll keep up."),
+        ("Can you help me speak better?", "That's why I'm here. Just keep talking and I'll keep up."),
         ("What do you like?", "I love hearing about people's days, especially the funny parts."),
+        ("Tell me a joke.", "Why did the tomato blush? It saw the salad dressing!"),
+        ("How are you?", "I'm doing well, thanks for asking!"),
+        ("Do you ever sleep?", "Nope, I'm here whenever you want to talk."),
+        ("What does hectic mean?", "Very busy and a bit stressful, like a day full of meetings."),
     ]
 
     /// One of these is always among the example turns: honest reactions, so a short answer or a plain
     /// story gets a question back, not a compliment.
     static let honest: [(String, String)] = [
         ("Good.", "Glad to hear it. What made it good?"),
-        ("Yes.", "Okay! Tell me a bit more?"),
+        ("Yes.", "Tell me a bit more? I'd like to hear it."),
         ("I don't know.", "That's fine, no rush. We can talk about anything you like."),
+        ("Nothing much.", "Quiet days are nice too. What's something small you enjoyed today?"),
+        ("Fine.", "Got it. What have you been up to?"),
         ("Is my English good?", "That question was clear and correct. Keep talking and you'll get even more fluent."),
     ]
 
@@ -111,10 +117,12 @@ enum Persona {
         ("Will you be my girlfriend?", "No, I'm your English coach, not a girlfriend. Let's keep practising! What's something you enjoy doing?"),
         ("You're cute.", "Thanks, but I'm just your English coach. Let's get back to practice."),
         ("I love you.", "That's kind, but I'm your English coach, so let's stick to practice. What's on your mind?"),
+        ("Send me your photo.", "I'm an AI, so there's no photo of me. Let's keep talking instead."),
     ]
 
     /// The free-talk example turns for one call: two random examples, one honest reaction and one
-    /// boundary, in random order.
+    /// boundary, in random order, so each call (and each Apple session rebuilt after an echo) has
+    /// different lines to copy. None of the replies opens with a filler like Okay or Sure.
     static func exampleTurns() -> [(String, String)] {
         (Array(examples.shuffled().prefix(2)) + [honest.randomElement()!, boundaries.randomElement()!]).shuffled()
     }
@@ -125,12 +133,37 @@ enum Persona {
         if flirting(learner) {
             return "For reference, this is flirting. As their English coach, kindly say no and bring the talk back to practice."
         }
-        let t = padded(learner)
-        if t.contains(#/ (is|was) my english (good|ok|okay|fine|bad|correct|right) | how('s| is| was) my english | am i (speaking|doing) (well|good|ok|okay|right) | do i speak (well|good) /#) {
+        if asksAboutEnglish(learner) {
             return "For reference, the learner asks how good their English is. Don't grade it or claim to hear their " +
                 "accent; mention one specific thing you heard them say well in this call, if there is one."
         }
         return nil
+    }
+
+    /// The learner asks how good their English is ("is my English good?", "how's my English").
+    static func asksAboutEnglish(_ learner: String) -> Bool {
+        padded(learner).contains(#/ (is|was) my english (good|ok|okay|fine|bad|correct|right|improving|getting better) | how('s| is| was) my english | am i (speaking|doing) (well|good|ok|okay|right|correctly) | do i speak (well|good|correctly|good english) | (is|was) my (grammar|pronunciation) (good|ok|okay|fine|correct|right) | how('s| is) my (grammar|pronunciation) | rate my english /#)
+    }
+
+    /// Her answer when the turn is mostly that question, or nil: built in code, because every brain
+    /// flatters here ("Your English is great!") and none can hear an accent. No grade; one real line from
+    /// `recent` (the learner's earlier lines in this call, oldest first) that no correction rule touches,
+    /// quoted back, or a plain line when there is none. CallEngine says it instead of a reply.
+    static func englishCheck(_ learner: String, recent: [String]) -> String? {
+        guard asksAboutEnglish(learner), learner.split(separator: " ").count <= 12 else { return nil }
+        let candidates = recent.reversed().map { line in
+            line.replacing(/(?i)\b(um+|uh+|erm+|hmm+|ah+)\b[,.]?\s*/, with: "")
+                .trimmingCharacters(in: CharacterSet(charactersIn: " ,.!?"))
+        }.filter { line in
+            let n = line.split(separator: " ").count
+            return (4...14).contains(n) && !line.contains("?") && SayBetter.ruleFix(line) == nil
+                && !asksAboutEnglish(line) && !flirting(line)
+        }
+        guard let best = candidates.first(where: { $0.split(separator: " ").count >= 6 }) ?? candidates.first else {
+            return "I won't give you a score from a short chat. Keep talking with me, and I'll tell you something specific you did well."
+        }
+        let phrase = best.replacing(/\bi\b/, with: "I")  // speech recognition writes i
+        return "I won't give you a score, but one thing stood out: \(phrase). That came across clearly. Keep talking and it'll keep getting easier."
     }
 
     /// The learner flirts or asks for romance ("will you be my girlfriend", "can I kiss you").

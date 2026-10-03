@@ -4,7 +4,7 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 3 Oct 2026 (she watches you)
+Last updated: 3 Oct 2026 (she watches you; brain quality)
 
 ## She watches you (3 Oct; spec: character_watching_presence.md items 1-4)
 
@@ -22,6 +22,38 @@ at level 1/2 logged as `timing: beat`) is in the working tree, NOT committed: Ca
 another agent's uncommitted edit; until it lands, the old `nod()` call nods at every pause, rate-limited. Level 2 has no trigger yet (the persona ladder, item 6). Device check
 of the look (does the noting glance read as noting, any frown at level 1-2) still to do.
 
+
+## Brain quality, prompt + code only (3 Oct, NOT committed; tracking: scratchpad tracking/prompt_code.md)
+
+One command: `SAYBOL_GGUF_DIR=<models> scripts/eval_all.sh [--quick]` (logic checks, then per brain that
+is here: corrections main / held-out / fresh, coach test, repetition calls, latency in full mode; one
+table; waits for 20% free memory before each model run). Harnesses moved into the repo (tests/coach,
+tests/repetition, tests/eval/summary.py); new tests/corrections/fresh.json (47 lines written before the
+new rules ran). Changes: ~40 narrow `SayBetter.moreRules` (two breads, I am engineer, Where you are
+going?, have sent ... yesterday, from two years, can speaks, did you went, she go, there is two, I am
+boring in, was crashed, knowledge in), each with a fix and a look-alike in check_lessons, which also runs
+every correct test line. **Indian English is valid** (coordinator, hn_synthesis_mapping.md): prepone,
+revert back, do the needful, having a doubt, today morning, passed out, native place and a deadline till
+moved to `SayBetter.globalRules`, used only in `Lesson.globalCalls` (Office English) and shown as "Global
+calls"; test lines outside that lesson relabelled correct. The recap uses the call's Qwen brain (Smarter)
+over Apple. PraiseGate drops filler openers (Okay. / Sure, / Great! / Alright.) and "Great job, sweetie!";
+Brain.unsafe adds looks compliments and sweetie; bigger example pools with no filler openers, and Apple's
+example turns are redrawn when an echo rebuilds the session; EchoGate sees repeats behind lead-ins (So,
+Yes) and new openers. "Is my English good?" (a short turn) gets a code line in CallEngine
+(`Persona.englishCheck`): no grade, one clean line the learner said, or a plain line. Quick eval on the
+Mac, new labels:
+
+| brain | false corr. /92 | recall main | held-out | fresh | empty praise /22 | repeated questions /36 |
+|---|---|---|---|---|---|---|
+| Apple | 8 -> 1 | 90 -> 100% | 82 -> 100% | 78 -> 91% | 4 -> 3 | 5 -> 7, rerun 4 |
+| Basic | 8 -> 0 | 62 -> 100% | 59 -> 100% | 22 -> 87% | 3 -> 3 | 3 -> 2, rerun 1 |
+| Smarter | 7 -> 0 | 90 -> 100% | 94 -> 100% | 65 -> 91% | 5 -> 2 | 0 -> 1, rerun 0 |
+
+The rerun is after the EchoGate lead-in fix; Apple repeated openers 5 -> 2 there, Smarter 2 -> 3-5 (all "Have you
+ever ..." question frames). First token (Mac, shared, noisy): Basic 0.46 -> 0.39-0.66 s, Smarter 1.37 -> 0.81 s,
+Apple not usable as a figure on this Mac. Main and held-out recall are now mostly code rules written against those sets; fresh is the honest
+number. Flirt-backs 0 everywhere before and after. Two-step classify-then-fix not built: the rules leave
+the model little to find. Logic checks and the compile pass. Release build 202610030948 installed on the iPhone (launch failed: phone locked; includes the watching agent's uncommitted CallEngine edit); not yet tried on the phone. Not ported to the Mac app.
 
 ## Uncommitted, awaiting owner review (1 Oct)
 

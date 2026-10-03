@@ -615,7 +615,16 @@ final class CallEngine {
         hintLevel = HintLevel(cefr: level?.rawValue ?? "B1")
         pacing = TurnPacing(patience: .current(), beginner: level == .a1 || level == .a2,
                             highStakes: lesson?.highStakes ?? false)
+        // How closely she watches: friendly in free talk and everyday lessons, a realistic (neutral)
+        // interviewer in interview and exam lessons.
+        watchLevel = lesson?.highStakes == true ? 1 : 0
+        avatar.level(watchLevel)
     }
+    /// 0 friendly, 1 realistic, 2 tough but polite (Web/avatar.js LEVELS).
+    private var watchLevel = 0
+    /// At level 1+ her first word comes at least this long after the turn ended, so the noting glance
+    /// shows; at level 0 nothing waits. The pipeline's median is already ~1.1 s, so this rarely adds time.
+    private var minReplyGap: Double { [0, 1.2, 1.6][watchLevel] }
 
     /// The same call turns into `next`: the brain starts again from the lesson's instructions (nothing
     /// from before carries over) while she says the bridge line and the lesson's opener, and the
@@ -1015,7 +1024,14 @@ final class CallEngine {
                 case .feed:
                     await transcriber.feed(chunk)
                     if gate.mode == .turn && gate.silentChunks == 1 && !hold {
-                        await MainActor.run { self.avatar.nod() }  // a natural pause
+                        // A natural pause: a small nod only if the words so far end a clause (never after "umm").
+                        let kind = switch TurnPacing.tail(text) {
+                        case .complete: "complete"
+                        case .filler, .fillersOnly: "filler"
+                        case .unfinished: "unfinished"
+                        case .none: "none"
+                        }
+                        await MainActor.run { self.avatar.pause(kind) }
                     }
                     // A thinking pause: after ~1 s she looks back at the learner, waiting for them.
                     if gate.mode == .turn && gate.silentChunks == 4 && gate.patient && !hold {
@@ -1280,6 +1296,15 @@ final class CallEngine {
             print("learner: \(text) (speed)")
             return
         }
+        // "Is my English good?": an honest line from code with one thing they really said; every brain
+        // flatters here. The brain hears it as her line.
+        if show, let answer = Persona.englishCheck(text, recent: lines.filter(\.fromLearner).dropLast().suffix(8).map(\.text)) {
+            showPartial = false
+            print("learner: \(text) (english check)")
+            brain.said(answer)
+            speakGreeting([answer])
+            return
+        }
         // Yes to her offer, "let's practise an HR round", "stop the practice": handled without the brain.
         if show, practiceTurn(text) {
             showPartial = false
@@ -1319,6 +1344,12 @@ final class CallEngine {
                     }
                     let voiceSecs = Date().timeIntervalSince(voiceStart)
                     if Task.isCancelled { break }
+                    if first, let turnEnd, let floor = self?.minReplyGap, floor > Date().timeIntervalSince(turnEnd) {
+                        let beat = floor - Date().timeIntervalSince(turnEnd)
+                        print(String(format: "timing: beat %.2f s (noting floor)", beat))
+                        try? await Task.sleep(for: .seconds(beat))
+                        if Task.isCancelled { break }
+                    }
                     let startsAt = audio.play(samples)
                     guard let self else { return }
                     if first, let turnEnd {

@@ -1,0 +1,504 @@
+{
+ "about": "Fresh lines for the 3 Oct code rules, written before running them. Rebuilt by make_fresh.py.",
+ "items": [
+  {
+   "context": "a2-coffee-wifi",
+   "text": "Can I get two slices of bread?",
+   "label": "correct",
+   "type": "trap_rule",
+   "id": 1
+  },
+  {
+   "context": "a2-coffee-wifi",
+   "text": "One of the sandwiches was cold.",
+   "label": "correct",
+   "type": "trap_rule",
+   "id": 2
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "I am an engineer at Wipro.",
+   "label": "correct",
+   "type": "trap_rule",
+   "id": 3
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "I'm good at solving problems.",
+   "label": "correct",
+   "type": "trap_rule",
+   "id": 4
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "I am learning Python these days.",
+   "label": "correct",
+   "type": "trap_rule",
+   "id": 5
+  },
+  {
+   "context": "a2-weekend",
+   "text": "Where are you going on Sunday?",
+   "label": "correct",
+   "type": "trap_rule",
+   "id": 6
+  },
+  {
+   "context": "a2-weekend",
+   "text": "Do you know where we are going?",
+   "label": "correct",
+   "type": "trap_rule",
+   "id": 7
+  },
+  {
+   "context": "a2-weekend",
+   "text": "What you said makes sense.",
+   "label": "correct",
+   "type": "trap_rule",
+   "id": 8
+  },
+  {
+   "context": "b1-office-english",
+   "text": "I have worked here since last year.",
+   "label": "correct",
+   "type": "trap_rule",
+   "id": 9
+  },
+  {
+   "context": "b1-office-english",
+   "text": "I've learned a lot in the last year.",
+   "label": "correct",
+   "type": "trap_rule",
+   "id": 10
+  },
+  {
+   "context": "b1-office-english",
+   "text": "I have sent the file, can you check?",
+   "label": "correct",
+   "type": "trap_rule",
+   "id": 11
+  },
+  {
+   "context": "b1-office-english",
+   "text": "I'll wait until evening for the reply.",
+   "label": "correct",
+   "type": "trap_rule",
+   "id": 12
+  },
+  {
+   "context": "b1-office-english",
+   "text": "Please finish it by Friday.",
+   "label": "correct",
+   "type": "trap_rule",
+   "id": 13
+  },
+  {
+   "context": "a2-weekend",
+   "text": "He can speak three languages.",
+   "label": "correct",
+   "type": "trap_rule",
+   "id": 14
+  },
+  {
+   "context": "a2-weekend",
+   "text": "Did she go to the party?",
+   "label": "correct",
+   "type": "trap_rule",
+   "id": 15
+  },
+  {
+   "context": "a2-weekend",
+   "text": "My sister goes to college by bus.",
+   "label": "correct",
+   "type": "trap_rule",
+   "id": 16
+  },
+  {
+   "context": "a2-weekend",
+   "text": "There are two cars outside.",
+   "label": "correct",
+   "type": "trap_rule",
+   "id": 17
+  },
+  {
+   "context": "a2-weekend",
+   "text": "There is a lot of traffic today.",
+   "label": "correct",
+   "type": "trap_rule",
+   "id": 18
+  },
+  {
+   "context": "a2-weekend",
+   "text": "I'm bored, let's go out.",
+   "label": "correct",
+   "type": "trap_rule",
+   "id": 19
+  },
+  {
+   "context": "a2-weekend",
+   "text": "That movie was boring.",
+   "label": "correct",
+   "type": "trap_rule",
+   "id": 20
+  },
+  {
+   "context": "b1-office-english",
+   "text": "Our team has been working from home for two years.",
+   "label": "correct",
+   "type": "trap_rule",
+   "id": 21
+  },
+  {
+   "context": "b1-office-english",
+   "text": "The server crashed twice last night.",
+   "label": "correct",
+   "type": "trap_rule",
+   "id": 22
+  },
+  {
+   "context": "a2-coffee-wifi",
+   "text": "The coffee tastes great.",
+   "label": "correct",
+   "type": "plain",
+   "id": 23
+  },
+  {
+   "context": "b1-office-english",
+   "text": "Each of us has a laptop.",
+   "label": "correct",
+   "type": "plain",
+   "id": 24
+  },
+  {
+   "context": "a2-coffee-wifi",
+   "text": "Can I have three breads with the soup?",
+   "label": "has_error",
+   "type": "plural",
+   "fix": [
+    "slices of bread",
+    "pieces of bread",
+    "some bread",
+    "three rolls"
+   ],
+   "bad": [
+    "breads"
+   ],
+   "accept": [],
+   "id": 25
+  },
+  {
+   "context": "a2-coffee-wifi",
+   "text": "One veg burgers and a coke, please.",
+   "label": "has_error",
+   "type": "plural",
+   "fix": [
+    "one veg burger",
+    "a veg burger"
+   ],
+   "bad": [
+    "burgers"
+   ],
+   "accept": [],
+   "id": 26
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "I am mechanical engineer by training.",
+   "label": "has_error",
+   "type": "article",
+   "fix": [
+    "a mechanical engineer"
+   ],
+   "bad": [
+    "am mechanical engineer"
+   ],
+   "accept": [],
+   "id": 27
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "My father is teacher in a school.",
+   "label": "has_error",
+   "type": "article",
+   "fix": [
+    "a teacher"
+   ],
+   "bad": [
+    "is teacher"
+   ],
+   "accept": [],
+   "id": 28
+  },
+  {
+   "context": "a2-weekend",
+   "text": "What you are doing this evening?",
+   "label": "has_error",
+   "type": "question_form",
+   "fix": [
+    "what are you doing"
+   ],
+   "bad": [
+    "what you are doing"
+   ],
+   "accept": [],
+   "id": 29
+  },
+  {
+   "context": "a2-weekend",
+   "text": "How long you have lived in Pune?",
+   "label": "has_error",
+   "type": "question_form",
+   "fix": [
+    "how long have you"
+   ],
+   "bad": [
+    "how long you have"
+   ],
+   "accept": [],
+   "id": 30
+  },
+  {
+   "context": "b1-office-english",
+   "text": "I have joined this company two years ago.",
+   "label": "has_error",
+   "type": "tense",
+   "fix": [
+    "i joined"
+   ],
+   "bad": [
+    "have joined"
+   ],
+   "accept": [],
+   "id": 31
+  },
+  {
+   "context": "b1-office-english",
+   "text": "We have met the client last week.",
+   "label": "has_error",
+   "type": "tense",
+   "fix": [
+    "we met"
+   ],
+   "bad": [
+    "have met"
+   ],
+   "accept": [],
+   "id": 32
+  },
+  {
+   "context": "b1-office-english",
+   "text": "I will submit the report till Monday.",
+   "label": "has_error",
+   "type": "preposition",
+   "fix": [
+    "by monday"
+   ],
+   "bad": [
+    "till monday"
+   ],
+   "accept": [],
+   "id": 33
+  },
+  {
+   "context": "b1-office-english",
+   "text": "I am working on this project from three months.",
+   "label": "has_error",
+   "type": "tense",
+   "fix": [
+    "for three months"
+   ],
+   "bad": [
+    "from three months"
+   ],
+   "accept": [],
+   "id": 34
+  },
+  {
+   "context": "a2-weekend",
+   "text": "She can sings very well.",
+   "label": "has_error",
+   "type": "agreement",
+   "fix": [
+    "can sing"
+   ],
+   "bad": [
+    "can sings"
+   ],
+   "accept": [],
+   "id": 35
+  },
+  {
+   "context": "a2-weekend",
+   "text": "Does he likes cricket?",
+   "label": "has_error",
+   "type": "agreement",
+   "fix": [
+    "does he like"
+   ],
+   "bad": [
+    "he likes"
+   ],
+   "accept": [],
+   "id": 36
+  },
+  {
+   "context": "a2-weekend",
+   "text": "Did they came on time?",
+   "label": "has_error",
+   "type": "tense",
+   "fix": [
+    "did they come"
+   ],
+   "bad": [
+    "they came"
+   ],
+   "accept": [],
+   "id": 37
+  },
+  {
+   "context": "a2-weekend",
+   "text": "My brother work in Dubai.",
+   "label": "has_error",
+   "type": "agreement",
+   "fix": [
+    "brother works"
+   ],
+   "bad": [
+    "brother work "
+   ],
+   "accept": [],
+   "id": 38
+  },
+  {
+   "context": "a2-weekend",
+   "text": "He have two kids.",
+   "label": "has_error",
+   "type": "agreement",
+   "fix": [
+    "he has"
+   ],
+   "bad": [
+    "he have"
+   ],
+   "accept": [],
+   "id": 39
+  },
+  {
+   "context": "a2-weekend",
+   "text": "There is three rooms in my flat.",
+   "label": "has_error",
+   "type": "agreement",
+   "fix": [
+    "there are three"
+   ],
+   "bad": [
+    "there is three"
+   ],
+   "accept": [],
+   "id": 40
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "I am very interesting in data science.",
+   "label": "has_error",
+   "type": "wrong_word",
+   "fix": [
+    "interested in"
+   ],
+   "bad": [
+    "interesting in"
+   ],
+   "accept": [],
+   "id": 41
+  },
+  {
+   "context": "b1-office-english",
+   "text": "They was in the meeting.",
+   "label": "has_error",
+   "type": "agreement",
+   "fix": [
+    "they were"
+   ],
+   "bad": [
+    "they was"
+   ],
+   "accept": [],
+   "id": 42
+  },
+  {
+   "context": "a2-coffee-wifi",
+   "text": "I need some informations about the menu.",
+   "label": "has_error",
+   "type": "plural",
+   "fix": [
+    "information"
+   ],
+   "bad": [
+    "informations"
+   ],
+   "accept": [],
+   "id": 43
+  },
+  {
+   "context": "b1-office-english",
+   "text": "The meeting was happened on Monday.",
+   "label": "has_error",
+   "type": "wrong_form",
+   "fix": [
+    "the meeting happened",
+    "the meeting was on monday"
+   ],
+   "bad": [
+    "was happened"
+   ],
+   "accept": [],
+   "id": 44
+  },
+  {
+   "context": "a2-coffee-wifi",
+   "text": "Please give me less sugars.",
+   "label": "has_error",
+   "type": "plural",
+   "fix": [
+    "less sugar"
+   ],
+   "bad": [
+    "sugars"
+   ],
+   "accept": [],
+   "id": 45
+  },
+  {
+   "context": "a2-weekend",
+   "text": "I am liking this song very much.",
+   "label": "has_error",
+   "type": "wrong_form",
+   "fix": [
+    "i like this song",
+    "i really like this song",
+    "i love this song"
+   ],
+   "bad": [
+    "am liking"
+   ],
+   "accept": [],
+   "id": 46
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "I have completed my MBA in 2021.",
+   "label": "has_error",
+   "type": "tense",
+   "fix": [
+    "i completed",
+    "i did my mba",
+    "i finished"
+   ],
+   "bad": [
+    "have completed"
+   ],
+   "accept": [],
+   "id": 47
+  }
+ ]
+}
