@@ -1,7 +1,10 @@
 # Saybol landing page
 
-A static page (`index.html`, `style.css`, `main.js`) with no build step. three.js 0.180.0 and TalkingHead
-load from jsDelivr, pinned to the same versions the app uses. Everything else is in `assets/` (about 1.5 MB).
+A static page (`index.html`, `style.css`, `main.js`) with no build step. Nothing loads from other sites: three.js
+0.180.0 and TalkingHead are copied byte for byte from the app's `EnglishPartner/Web/vendor` into
+`assets/lib/` (versioned folders, cached for a year by `_headers`), and the Nunito heading font is a local
+Latin subset (`assets/fonts/`, SIL OFL). Check the network panel after any change: zero third-party requests,
+including after the 3D loads.
 
 ## Preview
 
@@ -13,8 +16,15 @@ ES modules don't load from `file://`, so open the page through a server.
 
 ## Edit the content
 
-The `SITE` block at the top of `main.js` holds the characters, the share text and the "Try it: answer
-Maya" script. The FAQ and other copy are in `index.html`.
+The `SITE` block at the top of `main.js` holds the characters, the share text and the "Try it" rounds
+(`SITE.demos`, one per lesson in "Pick your round"). Copy each round's title, minutes, opener, closer and goals
+from `Lessons/lessons.json` word for word; every `better` line must be exactly what `SayBetter.ruleFix`
+(Lesson.swift) makes of that answer, and answers without one must get none (run the rules on them).
+The FAQ and other copy are in `index.html`; regenerate the FAQPage JSON-LD in its `<head>` when the FAQ changes.
+Every number on the page has a "?" link to `numbers.html` (/numbers): update its date and facts with the page.
+`llms.txt` repeats the facts for AI assistants. "How a call works" still shows rebuilt small-talk screens:
+replace them with real lesson captures (TODO in index.html). `main.js` can play pre-rendered voice lines from
+`assets/voice/<key>.m4a` if `window.SAYBOL_VOICE` lists them; none are rendered yet, so Sound uses the browser's voice.
 
 Keep every claim true to the app as it is today, and check it against the Swift code: no made-up sign-up
 counts, quotes, ratings or outcome promises. Show real numbers or real quotes only once they exist, with

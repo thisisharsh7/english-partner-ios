@@ -1,0 +1,22 @@
+# Saybol
+
+> Saybol is a free iPhone app for practising a job interview in English, out loud, with a 3D interviewer on a video call. Speech recognition, the AI replies and the voice all run on the iPhone: no account, nothing uploaded, and calls work offline after a one-time model download.
+
+Facts, as of 3 October 2026:
+
+- Status: a TestFlight beta that is not open yet. There is a waitlist on https://saybol.pages.dev. It is not on the App Store.
+- Price: free. No ads, no account, no subscription, and no limit on calls or lessons.
+- Phones: iPhone 15 Pro or newer with iOS 26. iPhone only; there is no Android version and no date for one.
+- Lessons: 12 short lessons. Two are interviews ("Tell me about yourself", 6 min, and the HR round, 8 min). The others: everyday talk (meeting someone, a cafe, the weekend, small talk), an airport check-in, booking by phone, a polite complaint, office English for global calls, and IELTS Speaking Parts 1 and 2 practice (not an official IELTS test; no band predictions).
+- During a call: 13 characters (American, British and Indian accents), hints when you freeze, and you can interrupt her.
+- After a call: up to two "I heard / Better" lines (what it heard you say, and a better way to say it). No scores or grades. In tests on 135 typed sentences, at most 1 of 61 correct sentences was wrongly "corrected"; tips can still be wrong.
+- Brains: Standard (Apple Intelligence), Basic (Qwen3-1.7B, 1.1 GB download) and Smarter (Qwen3-4B, 2.5 GB download). Voices by Kokoro. All on the device.
+- What it doesn't do: predict whether you'll get the job, give IELTS bands, look things up online, save your calls, or work as a live helper during a real interview.
+- How it was made: one developer, with an AI coding assistant (Claude Code). The characters are restyled VRoid sample models, not AI-generated pictures. The voices are synthetic.
+- This website: no analytics, no cookies, and it loads nothing from other sites.
+
+## Links
+
+- [Home](https://saybol.pages.dev/)
+- [Where our numbers come from](https://saybol.pages.dev/numbers)
+- [Privacy](https://saybol.pages.dev/privacy)

@@ -25,24 +25,21 @@
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <!-- Fallback rounded display font for browsers without ui-rounded (everything except Safari).
-       Loaded without blocking the first paint; the system font shows until it arrives. -->
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&display=swap" media="print" onload="this.media='all'">
-  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&display=swap"></noscript>
   <link rel="preload" as="image" href="assets/maya-call.webp" fetchpriority="high">
   <link rel="stylesheet" href="style.css">
   <script type="importmap">
   {
     "imports": {
-      "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
-      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/",
-      "talkinghead": "https://cdn.jsdelivr.net/gh/met4citizen/TalkingHead@b3e277b3b46f88e557bf28a2c5612a5b04e075c3/modules/talkinghead.mjs"
+      "three": "./assets/lib/three-0.180.0/build/three.module.js",
+      "three/addons/": "./assets/lib/three-0.180.0/examples/jsm/",
+      "talkinghead": "./assets/lib/talkinghead-b3e277b/modules/talkinghead.mjs"
     }
   }
   </script>
   <script type="module" src="main.js"></script>
+  <!-- Structured data: true facts only, no ratings. The FAQ block is generated from the FAQ below; regenerate it when the FAQ changes. -->
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Saybol", "url": "https://saybol.pages.dev/", "description": "An iPhone app for practising your job interview in English, out loud, with a 3D interviewer on a video call. Speech recognition, replies and voice run on the iPhone; no account, and calls work offline after a one-time download. TestFlight beta, not open yet.", "applicationCategory": "EducationalApplication", "operatingSystem": "iOS 26", "softwareRequirements": "iPhone 15 Pro or newer with iOS 26", "inLanguage": "en", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Is it free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. No ads, no account, and no limit on calls or lessons."}}, {"@type": "Question", "name": "Will it tell me if I'll pass my interview?", "acceptedAnswer": {"@type": "Answer", "text": "No. It gives you practice and suggestions, not predictions or scores."}}, {"@type": "Question", "name": "Which iPhones?", "acceptedAnswer": {"@type": "Answer", "text": "For now, iPhone 15 Pro or newer with iOS 26. Standard needs Apple Intelligence turned on; without it, use Basic. Smarter needs about 3.2 GB of free memory, or the call uses Standard. Basic is meant to work on older iPhones too, but it hasn't been tested on one yet."}}, {"@type": "Question", "name": "Is there an Android version?", "acceptedAnswer": {"@type": "Answer", "text": "Not yet, and there's no date. Saybol runs its speech recognition, voice and AI on the phone itself, and so far that has only been built and tested on iPhones. Android phones differ a lot in memory and chips, so it needs its own work and testing first."}}, {"@type": "Question", "name": "Does it need internet?", "acceptedAnswer": {"@type": "Answer", "text": "Only to download models: about 150 MB of voices and speech tools on the first call, and Basic or Smarter if you choose them. After that, calls work offline, even in flight mode. Turn on flight mode and try a call to check."}}, {"@type": "Question", "name": "Is my voice uploaded?", "acceptedAnswer": {"@type": "Answer", "text": "No. Your voice and words stay on your iPhone, and calls aren't recorded. Only your settings, lesson progress and a few sentences from your last lesson recap are kept, on the phone. The app only goes online to download models, from Apple and Hugging Face."}}, {"@type": "Question", "name": "Why not just use ChatGPT voice?", "acceptedAnswer": {"@type": "Answer", "text": "ChatGPT voice is smarter and knows far more. Saybol does a narrower job: it plays the interviewer in a set round, asks one question at a time with follow-ups, has a face to talk to, and shows better ways to say things after the call. It runs on your iPhone, so it works offline and your practice stays private."}}, {"@type": "Question", "name": "Can I use it during a real interview?", "acceptedAnswer": {"@type": "Answer", "text": "No. It's for practice before your interview. It only listens during a call with one of its characters, and it has no live or hidden help mode."}}, {"@type": "Question", "name": "What is it built with?", "acceptedAnswer": {"@type": "Answer", "text": "Apple speech recognition, Smart Turn, Apple Intelligence or Qwen3 (1.7B for Basic, 4B for Smarter), Kokoro and TalkingHead. All run on your iPhone."}}, {"@type": "Question", "name": "Is the demo above the real app?", "acceptedAnswer": {"@type": "Answer", "text": "No, it's scripted and uses no microphone. The rounds, goals and \"Better\" lines come from the app's own lesson file and correction rules, but her replies are written for the preview. Sound uses your browser's voice, not the app's."}}, {"@type": "Question", "name": "Does this page track me?", "acceptedAnswer": {"@type": "Answer", "text": "No. No analytics and no cookies, and the page loads nothing from other sites: its fonts and 3D code are served from saybol.pages.dev. If you join the beta, your email goes to our own sign-up form on Cloudflare."}}, {"@type": "Question", "name": "When does the beta open?", "acceptedAnswer": {"@type": "Answer", "text": "Soon, but there's no date yet. Leave your email and we'll tell you."}}]}</script>
 </head>
 <body>
   <!-- Icons drawn after the app's SF Symbols. -->
@@ -75,12 +72,13 @@
     <!-- HERO -->
     <section class="hero" id="top">
       <div class="wrap hero__grid">
+        <!-- Two deliberate lines on wide screens (the spans become blocks); it wraps freely on phones. -->
+        <h1 class="display hero__title"><span>Practise your job interview</span> <span>until you're not nervous.</span></h1>
         <div class="hero__copy">
-          <h1 class="display">Practise your job interview until you're not nervous.</h1>
-          <p class="lede">A friendly interviewer on a video call, on your iPhone. Practise "Tell me about yourself" and the HR round in English, out loud. Free, private, and it works offline.</p>
+          <p class="lede">A friendly interviewer on a video call, on your iPhone, for "Tell me about yourself" and the HR round. Rehearse out loud with no one listening, not even us. Free, and it works offline.</p>
 
           <!-- WAITLIST FORM (the same markup is repeated in the final section) -->
-          <form class="waitlist" id="join" novalidate>
+          <form class="waitlist" id="join" novalidate data-cta>
             <input class="trap" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
             <div class="waitlist__form">
               <label class="sr-only" for="email-hero">Email address</label>
@@ -105,7 +103,29 @@
             </div>
           </form>
 
-          <p class="trust">Free TestFlight beta, opening soon. For iPhone 15 Pro or newer with iOS 26. Made for practice before your interview.</p>
+          <p class="hero__preview"><a href="#try" data-preview-link>Or try a 30-second preview</a></p>
+          <p class="trust">Free TestFlight beta, opening soon. iPhone-only for now: iPhone 15 Pro or newer with iOS 26<a class="q" href="/numbers#iphone" aria-label="Where the iPhone requirement comes from">?</a>. Made for practice before your interview.</p>
+
+          <!-- Desktop only: hand the page to a phone. The QR code is generated locally (no QR service). -->
+          <details class="qr">
+            <summary>Open on your iPhone</summary>
+            <div class="qr__panel">
+              <svg class="qr__code" viewBox="0 0 33 33" role="img" aria-label="QR code for saybol.pages.dev"><path stroke="#000" d="M2 2.5h7m2 0h2m1 0h1m3 0h1m1 0h1m3 0h7m-29 1h1m5 0h1m1 0h3m2 0h3m2 0h3m1 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m2 0h2m1 0h1m1 0h1m7 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m1 0h3m1 0h1m1 0h2m4 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h2m4 0h1m2 0h3m2 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m5 0h1m2 0h1m1 0h1m2 0h1m1 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-21 1h1m2 0h2m6 0h2m-20 1h1m1 0h4m1 0h2m2 0h2m2 0h2m1 0h4m1 0h2m1 0h1m-27 1h4m2 0h2m1 0h1m2 0h1m1 0h2m1 0h2m3 0h5m-28 1h1m2 0h1m2 0h2m3 0h1m2 0h2m2 0h1m2 0h5m-26 1h6m2 0h2m3 0h8m3 0h2m2 0h1m-26 1h2m1 0h1m1 0h2m3 0h3m4 0h3m2 0h1m1 0h1m-28 1h1m1 0h3m3 0h2m1 0h6m1 0h1m3 0h1m1 0h1m1 0h1m1 0h1m-28 1h4m1 0h2m4 0h1m1 0h4m1 0h2m1 0h2m1 0h1m2 0h1m-29 1h1m4 0h1m3 0h1m2 0h1m3 0h1m1 0h5m1 0h5m-29 1h1m1 0h1m1 0h1m1 0h1m2 0h3m2 0h2m2 0h1m4 0h1m1 0h1m1 0h1m-28 1h1m1 0h4m1 0h6m3 0h1m2 0h1m1 0h1m2 0h2m-26 1h2m3 0h2m1 0h1m1 0h1m1 0h1m1 0h3m2 0h1m3 0h1m2 0h1m1 0h1m-29 1h5m2 0h1m2 0h1m4 0h1m5 0h3m2 0h1m-27 1h2m4 0h1m1 0h1m2 0h2m1 0h2m1 0h1m2 0h5m1 0h3m-21 1h1m1 0h2m1 0h3m1 0h4m3 0h3m-27 1h7m2 0h1m1 0h1m1 0h3m1 0h1m1 0h2m1 0h1m1 0h1m1 0h1m-27 1h1m5 0h1m1 0h2m1 0h5m1 0h1m1 0h2m3 0h2m2 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m4 0h6m2 0h2m-29 1h1m1 0h3m1 0h1m1 0h1m2 0h1m1 0h1m1 0h3m5 0h1m1 0h2m1 0h1m-29 1h1m1 0h3m1 0h1m3 0h6m4 0h2m1 0h2m1 0h3m-29 1h1m5 0h1m1 0h4m1 0h1m2 0h1m1 0h1m2 0h2m1 0h1m1 0h1m1 0h1m-29 1h7m3 0h1m3 0h2m2 0h1m1 0h5"/></svg>
+              <p>Scan with your iPhone's camera to open saybol.pages.dev.</p>
+            </div>
+          </details>
+
+          <!-- Real lessons from the app's Lessons/lessons.json, with their minutes. Picking one rewrites the demo. -->
+          <div class="pick" role="group" aria-labelledby="pick-title">
+            <p class="pick__title" id="pick-title">Pick your round<a class="q" href="/numbers#lessons" aria-label="Where the lesson lengths come from">?</a></p>
+            <div class="pick__chips">
+              <button class="pick__btn" type="button" data-lesson="b1-tell-me-about-yourself" aria-pressed="true">Tell me about yourself <span class="pick__min">6 min</span></button>
+              <button class="pick__btn" type="button" data-lesson="b2-hr-round" aria-pressed="false">HR round <span class="pick__min">8 min</span></button>
+              <button class="pick__btn" type="button" data-lesson="b1-office-english" aria-pressed="false">Office English <span class="pick__min">3 min</span></button>
+              <button class="pick__btn" type="button" data-lesson="a2-small-talk" aria-pressed="false">Small talk <span class="pick__min">4 min</span></button>
+              <button class="pick__btn" type="button" data-lesson="b1-ielts-part1" aria-pressed="false">IELTS Speaking Part 1 <span class="pick__min">5 min</span></button>
+            </div>
+          </div>
         </div>
 
         <div class="hero__stage">
@@ -173,19 +193,38 @@
             </div>
           </div>
 
-          <!-- Try-it: tap an answer and Maya replies (scripted, runs in the browser). -->
+          <!-- Try-it: tap an answer and Maya replies (scripted, runs in the browser). The picked round
+               (main.js SITE.demos) sets the question, answers, goals, hint and recap. -->
           <div class="try" id="try" role="group" aria-labelledby="try-title" aria-describedby="try-note">
             <div class="try__head">
-              <p class="try__title" id="try-title">Try it: answer Maya</p>
+              <p class="try__title" id="try-title">Try it: <span id="try-round">Tell me about yourself</span></p>
               <button class="try__sound" type="button" id="sound" aria-pressed="false" title="Uses your browser's voice, not the app's" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="wave" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg><span>Sound off</span></button>
             </div>
             <p class="try__note" id="try-note">Scripted preview, no microphone. The real app hears your voice.</p>
-            <p class="try__asked"><span>Maya:</span> <span id="asked"></span></p>
-            <div class="try__chips" id="chips" role="group" aria-label="Your answer"></div>
-            <div class="try__end" id="try-end" hidden>
+            <p class="try__exam" id="try-exam" hidden></p>
+            <div id="try-live">
+              <p class="try__asked"><span>Maya:</span> <span id="asked"></span></p>
+              <div class="try__chips" id="chips" role="group" aria-label="Your answer"></div>
+              <div class="try__more" id="more" role="group" aria-label="Other things you can say">
+                <button class="more__btn" type="button" id="more-hint" aria-expanded="false" aria-controls="hint">Hint</button>
+                <button class="more__btn" type="button" id="more-simpler">Ask it more simply</button>
+                <button class="more__btn" type="button" id="more-skip">Skip this one</button>
+              </div>
+              <div class="hint" id="hint" hidden>
+                <ul class="hint__ideas" id="hint-ideas"></ul>
+                <p class="hint__repair">Or ask: <span id="hint-repair"></span></p>
+              </div>
+              <div class="goals">
+                <p class="goals__title">What she listens for</p>
+                <ul class="goals__list" id="goals"></ul>
+              </div>
+            </div>
+            <div class="recap" id="recap" hidden></div>
+            <div class="try__end" id="try-end" hidden data-cta>
               <div class="try__end-row">
-                <a class="btn btn--small" href="#join" data-join>Join the beta</a>
+                <a class="btn btn--small try__join" href="#join" data-join>Join the beta</a>
                 <button class="chip" type="button" id="try-again">Start again</button>
+                <button class="chip" type="button" id="try-next">Next round</button>
               </div>
             </div>
           </div>
@@ -194,7 +233,10 @@
       </div>
     </section>
 
-    <!-- HOW A CALL WORKS: the three real screens -->
+    <!-- HOW A CALL WORKS: the three real screens.
+         TODO(owner): replace these three rebuilt phones with real iPhone captures of a "Tell me about
+         yourself" lesson (the lesson offer, a follow-up with Hint visible, the recap). The current
+         clones still show small talk and the old 5-button bar. -->
     <section class="section" id="how" aria-labelledby="how-title">
       <div class="wrap">
         <h2 class="display h2" id="how-title">How a call works</h2>
@@ -221,13 +263,39 @@
       </div>
     </section>
 
+    <!-- BEFORE YOUR INTERVIEW: real lesson lengths (lessons.json "minutes"). No outcome promise, and
+         nothing about re-reading old recaps: the app doesn't show past recaps. -->
+    <section class="section" id="before" aria-labelledby="before-title">
+      <div class="wrap">
+        <h2 class="display h2" id="before-title">Before your interview</h2>
+        <ol class="plan">
+          <li class="plan__card">
+            <p class="plan__min">6 min</p>
+            <h3>A few days before</h3>
+            <p>"Tell me about yourself". Talk about your studies, give one example, and ask her a question at the end.</p>
+          </li>
+          <li class="plan__card">
+            <p class="plan__min">8 min</p>
+            <h3>The next day</h3>
+            <p>The HR round: strengths, a weakness, why this company, salary and notice period. Tap Hint if you freeze.</p>
+          </li>
+          <li class="plan__card">
+            <p class="plan__min">6 min</p>
+            <h3>The night before</h3>
+            <p>"Tell me about yourself" once more, start to finish. Read the "Better" lines in the recap straight after.</p>
+          </li>
+        </ol>
+        <p class="plan__note">About 20 minutes in all<a class="q" href="/numbers#lessons" aria-label="Where the lesson lengths come from">?</a>. Repeat any lesson as often as you like; there's no limit on calls.</p>
+      </div>
+    </section>
+
     <!-- WHAT'S IN THE APP -->
     <section class="section" id="features" aria-labelledby="features-title">
       <div class="wrap">
         <h2 class="display h2" id="features-title">What's in the app</h2>
         <div class="features">
           <article class="feature">
-            <h3>12 short lessons, interviews first</h3>
+            <h3>12 short lessons, interviews first<a class="q" href="/numbers#lessons" aria-label="Where the lesson count comes from">?</a></h3>
             <p>"Tell me about yourself" and the HR round come first. There's also small talk, travel and phone calls, office English and IELTS Speaking practice. Each lesson starts inside the call, with no menus.</p>
           </article>
           <article class="feature">
@@ -236,11 +304,11 @@
           </article>
           <article class="feature">
             <h3>A short recap, with no scores</h3>
-            <p>After a call you see up to two "You said" and "Better" lines: your own words, and a more natural way to say them. No marks, no grades.</p>
+            <p>After a call you see up to two "I heard" and "Better" lines: what she heard you say, and a more natural way to say it. No marks, no grades.</p>
           </article>
           <article class="feature">
-            <h3>Talk, don't tap</h3>
-            <p>There's no button to hold. Cut in and she stops, like a person would.</p>
+            <h3>Just talk, and cut in</h3>
+            <p>Talk when you're ready, and cut in when you like: she stops, like a person would. Prefer a button? Hold to Talk is in Settings, for noisy rooms.</p>
           </article>
           <article class="feature">
             <h3>Private, and works offline</h3>
@@ -248,7 +316,7 @@
           </article>
           <article class="feature">
             <h3>Three brains to choose from</h3>
-            <p>Standard uses Apple Intelligence. Basic is a 1.1 GB download for when Apple Intelligence is off. Smarter is a larger model, an optional 2.5 GB download.</p>
+            <p>Standard uses Apple Intelligence. Basic is a 1.1 GB download for when Apple Intelligence is off. Smarter is a larger model, an optional 2.5 GB download.<a class="q" href="/numbers#downloads" aria-label="Where the download sizes come from">?</a></p>
           </article>
         </div>
       </div>
@@ -260,7 +328,7 @@
         <div class="row-head">
           <div>
             <h2 class="display h2" id="characters-title">Pick who to talk to</h2>
-            <p class="section__intro">13 characters with American, British and Indian accents.</p>
+            <p class="section__intro">13 characters with American, British and Indian accents.<a class="q" href="/numbers#characters" aria-label="Where the character count comes from">?</a></p>
           </div>
           <div class="carousel__nav">
             <button class="round" type="button" data-scroll="-1" aria-label="Previous characters"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
@@ -301,65 +369,125 @@
       </div>
     </section>
 
-    <!-- ACCURACY: numbers from research notes correction_quality.md (Mac runs of tests/corrections). -->
-    <section class="section" id="accuracy" aria-labelledby="accuracy-title">
+    <!-- COMPARISON: dated, coarse, no brand names for paid apps, and rows where the others win. Re-check before sharing. -->
+    <section class="section" id="compare" aria-labelledby="compare-title">
       <div class="wrap wrap--narrow">
-        <h2 class="display h2" id="accuracy-title">How accurate are the tips?</h2>
-        <div class="prose">
-          <p>After a call, Saybol may show up to two "You said" and "Better" lines. We test them on 135 typed learner sentences from four lesson scenes: 61 correct and 74 with a mistake. 36 of them were written after the rules were tuned, to check the rules work on new sentences. The aim is to never "correct" good English, including casual speech and Indian English such as "only" and "itself".</p>
-        </div>
-        <table class="table">
-          <thead><tr><th scope="col">Brain</th><th scope="col">Good English wrongly "corrected"</th><th scope="col">Mistakes caught (tuning set, held-out set)</th></tr></thead>
+        <h2 class="display h2" id="compare-title">Saybol, ChatGPT voice, or a paid app?</h2>
+        <div class="compare__scroll">
+        <table class="table table--compare" data-no-sticky>
+          <thead><tr><th scope="col"><span class="sr-only">Question</span></th><th scope="col">Saybol</th><th scope="col">ChatGPT voice, Gemini Live</th><th scope="col">Paid speaking apps</th></tr></thead>
           <tbody>
-            <tr><th scope="row">Standard (Apple Intelligence)</th><td data-label="Good English wrongly corrected">1 of 61</td><td data-label="Mistakes caught (tuning, held-out)">93%, 72%</td></tr>
-            <tr><th scope="row">Smarter (Qwen3-4B)</th><td data-label="Good English wrongly corrected">1 of 61</td><td data-label="Mistakes caught (tuning, held-out)">91%, 94%</td></tr>
-            <tr><th scope="row">Basic (Qwen3-1.7B)</th><td data-label="Good English wrongly corrected">0 of 61</td><td data-label="Mistakes caught (tuning, held-out)">68%, 72%</td></tr>
+            <tr><th scope="row">Works with no internet</th><td>Yes, after the first download</td><td>No</td><td>Mostly no</td></tr>
+            <tr><th scope="row">Your voice goes to a server</th><td>No</td><td>Yes</td><td>Usually</td></tr>
+            <tr><th scope="row">Account needed</th><td>No</td><td>Yes</td><td>Yes</td></tr>
+            <tr><th scope="row">Cost</th><td>Free beta</td><td>Free and paid plans</td><td>A subscription</td></tr>
+            <tr><th scope="row">Session limits</th><td>None, it runs on your phone</td><td>Depend on the plan</td><td>Often a daily or monthly allowance</td></tr>
+            <tr><th scope="row">A set interview round with follow-ups</th><td>Yes, 2 interview lessons so far</td><td>If you ask it to play one</td><td>Some</td></tr>
+            <tr><th scope="row">A face across the table</th><td>A 3D interviewer</td><td>Voice only</td><td>Varies</td></tr>
+            <tr><th scope="row">Knows facts, answers anything</th><td>No, it's a small model on your phone and can be wrong</td><td>Yes, far better</td><td>Varies</td></tr>
+            <tr><th scope="row">Languages</th><td>English only</td><td>Many</td><td>Often many</td></tr>
+            <tr><th scope="row">Android</th><td>Not yet</td><td>Yes</td><td>Usually</td></tr>
           </tbody>
         </table>
+        </div>
         <div class="prose">
-          <p>Measured on a Mac with the app's own code, not on an iPhone, and from typed text, so speech recognition errors aren't included. When it's unsure, Saybol shows nothing. It can be wrong, and it isn't a score.</p>
+          <p>If you just want to chat about anything, ChatGPT voice or Gemini Live is smarter. Saybol is for rehearsing an interview in private.</p>
+          <p class="compare__date">As of 3 October 2026, from our notes on these apps. They change often.<a class="q" href="/numbers#compare" aria-label="How this table was checked">?</a></p>
         </div>
       </div>
     </section>
 
-    <!-- PRIVACY TABLE: kept in step with privacy.html. -->
-    <section class="section" id="privacy-table" aria-labelledby="privacy-title">
-      <div class="wrap wrap--narrow">
-        <h2 class="display h2" id="privacy-title">What leaves your phone</h2>
-        <div class="prose">
-          <p>The app has no account, no analytics and no tracking. Apart from a one-time download of its voice, speech and brain models, it works on your iPhone alone.</p>
-        </div>
-        <table class="table table--privacy">
-          <thead><tr><th scope="col">Feature</th><th scope="col">Sends</th><th scope="col">To</th><th scope="col">When</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">Speech recognition</th><td data-label="Sends">Nothing</td><td data-label="To">Stays on the iPhone (Apple SpeechAnalyzer)</td><td data-label="When">Every call</td></tr>
-            <tr><th scope="row">Her replies and the "Better" tips</th><td data-label="Sends">Nothing</td><td data-label="To">Stays on the iPhone (Apple Intelligence, or Qwen via llama.cpp)</td><td data-label="When">Every call</td></tr>
-            <tr><th scope="row">Her voice</th><td data-label="Sends">Nothing</td><td data-label="To">Stays on the iPhone (Kokoro)</td><td data-label="When">Every call</td></tr>
-            <tr><th scope="row">Model downloads</th><td data-label="Sends">A normal download request (your IP address), no personal data</td><td data-label="To">huggingface.co and Apple</td><td data-label="When">First call (about 150 MB of voices and speech tools), and Basic (1.1 GB) or Smarter (2.5 GB) if you choose them</td></tr>
-            <tr><th scope="row">Lesson progress, last tips, settings</th><td data-label="Sends">Nothing, saved on the iPhone only</td><td data-label="To">Nowhere</td><td data-label="When">Deleted by Settings, About, Reset Saybol</td></tr>
-            <tr><th scope="row">Audio and transcripts</th><td data-label="Sends">Nothing. Audio is never recorded; transcripts live in memory only</td><td data-label="To">Nowhere</td><td data-label="When">Gone at the next call</td></tr>
-            <tr><th scope="row">Report This Reply</th><td data-label="Sends">Her reply text, only if you press Send</td><td data-label="To">Your own Mail app, to the developer</td><td data-label="When">Only when you choose</td></tr>
-            <tr><th scope="row">TestFlight crash reports</th><td data-label="Sends">Crash data, if you allowed it in iOS</td><td data-label="To">Apple, then shared with the developer</td><td data-label="When">Only in the beta</td></tr>
-            <tr><th scope="row">Analytics, ads, tracking</th><td data-label="Sends">None</td><td data-label="To">Nowhere</td><td data-label="When">Never</td></tr>
-            <tr><th scope="row">This website's waitlist</th><td data-label="Sends">Your email, the date, the referral tag</td><td data-label="To">Cloudflare D1</td><td data-label="When">Only if you join</td></tr>
-          </tbody>
-        </table>
-        <div class="prose">
-          <p><a href="/privacy">Read the full privacy policy</a></p>
-        </div>
-      </div>
-    </section>
+    <!-- WHAT TO KNOW: accuracy, privacy and how it was made, folded into one band. The three summary
+         lines stay visible; the full tables and notes open below each one (nothing removed). -->
+    <section class="section" id="know" aria-labelledby="know-title">
+      <div class="wrap"><div class="know__band"><div class="wrap--narrow know__inner">
+        <h2 class="display h2" id="know-title">What to know before you try it</h2>
 
-    <!-- HOW IT WAS MADE: honest disclosure (hn_review_check.md section 4). -->
-    <section class="section" id="made" aria-labelledby="made-title">
-      <div class="wrap wrap--narrow">
-        <h2 class="display h2" id="made-title">How Saybol was made</h2>
-        <div class="prose">
-          <p>One person builds Saybol, with a lot of help from an AI coding assistant, Claude Code, for the app, this website and much of the text.</p>
-          <p>The characters aren't AI-generated pictures. They're pixiv's free VRoid sample models, recoloured and restyled by script. Their voices are synthetic, made on your iPhone by the open Kokoro voice model.</p>
-          <p>Her replies and the "Better" tips come from an AI model running on your iPhone (Apple Intelligence or Qwen), so they can be wrong. The lessons were written with AI help, and no English teacher has reviewed them yet.</p>
+        <div class="know__item" id="privacy-table">
+          <p class="know__line">Nothing leaves your phone during a call. No account, no analytics.</p>
+          <details class="know__more">
+            <summary>What leaves your phone</summary>
+            <div class="know__body">
+              <div class="prose">
+                <p>The app has no account, no analytics and no tracking. Apart from a one-time download of its voice, speech and brain models, it works on your iPhone alone.</p>
+              </div>
+            <table class="table table--privacy" data-no-sticky>
+              <thead><tr><th scope="col">Feature</th><th scope="col">Sends</th><th scope="col">To</th><th scope="col">When</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Speech recognition</th><td data-label="Sends">Nothing</td><td data-label="To">Stays on the iPhone (Apple SpeechAnalyzer)</td><td data-label="When">Every call</td></tr>
+                <tr><th scope="row">Her replies and the "Better" tips</th><td data-label="Sends">Nothing</td><td data-label="To">Stays on the iPhone (Apple Intelligence, or Qwen via llama.cpp)</td><td data-label="When">Every call</td></tr>
+                <tr><th scope="row">Her voice</th><td data-label="Sends">Nothing</td><td data-label="To">Stays on the iPhone (Kokoro)</td><td data-label="When">Every call</td></tr>
+                <tr><th scope="row">Model downloads</th><td data-label="Sends">A normal download request (your IP address), no personal data</td><td data-label="To">huggingface.co and Apple</td><td data-label="When">First call (about 150 MB of voices and speech tools), and Basic (1.1 GB) or Smarter (2.5 GB) if you choose them</td></tr>
+                <tr><th scope="row">Lesson progress, last tips, settings</th><td data-label="Sends">Nothing, saved on the iPhone only</td><td data-label="To">Nowhere</td><td data-label="When">Deleted by Settings, About, Reset Saybol</td></tr>
+                <tr><th scope="row">Audio and transcripts</th><td data-label="Sends">Nothing. Audio is never recorded; transcripts live in memory only</td><td data-label="To">Nowhere</td><td data-label="When">Gone at the next call</td></tr>
+                <tr><th scope="row">Report This Reply</th><td data-label="Sends">Her reply text, only if you press Send</td><td data-label="To">Your own Mail app, to the developer</td><td data-label="When">Only when you choose</td></tr>
+                <tr><th scope="row">TestFlight crash reports</th><td data-label="Sends">Crash data, if you allowed it in iOS</td><td data-label="To">Apple, then shared with the developer</td><td data-label="When">Only in the beta</td></tr>
+                <tr><th scope="row">Analytics, ads, tracking</th><td data-label="Sends">None</td><td data-label="To">Nowhere</td><td data-label="When">Never</td></tr>
+                <tr><th scope="row">This website's waitlist</th><td data-label="Sends">Your email, the date, the referral tag</td><td data-label="To">Cloudflare D1</td><td data-label="When">Only if you join</td></tr>
+              </tbody>
+            </table>
+              <!-- Phones: the same facts as two short lists. -->
+              <div class="privacy-lists" data-no-sticky>
+                <h3>Stays on your phone</h3>
+                <ul>
+                  <li>Your voice, and the text of what you say (Apple speech recognition)</li>
+                  <li>Her replies and the "Better" tips (Apple Intelligence, or Qwen)</li>
+                  <li>Her voice (Kokoro)</li>
+                  <li>Lesson progress, last tips and settings, until Reset Saybol</li>
+                  <li>Nothing is recorded. Transcripts are gone at the next call.</li>
+                </ul>
+                <h3>Leaves your phone, only these</h3>
+                <ul>
+                  <li>Model downloads from huggingface.co and Apple: a normal download request with your IP address<a class="q" href="/numbers#downloads" aria-label="Where the download sizes come from">?</a></li>
+                  <li>Report This Reply: her reply text, only if you press Send in your own Mail app</li>
+                  <li>TestFlight crash reports, if you allowed them in iOS</li>
+                  <li>This website's waitlist: your email, the date and the referral tag, only if you join</li>
+                </ul>
+              </div>
+              <div class="prose">
+                <p>This page loads nothing from other sites: its fonts and 3D code are served from saybol.pages.dev. <a href="/privacy">Read the full privacy policy</a></p>
+              </div>
+            </div>
+          </details>
         </div>
-      </div>
+
+        <div class="know__item" id="accuracy">
+          <p class="know__line">In our tests, at most 1 of 61 good sentences was wrongly "corrected". Tips can still be wrong.<a class="q" href="/numbers#accuracy" aria-label="How the tips were tested">?</a></p>
+          <details class="know__more">
+            <summary>How accurate are the tips?</summary>
+            <div class="know__body">
+              <div class="prose">
+                <p>After a call, Saybol may show up to two "I heard" and "Better" lines. We test them on 135 typed learner sentences from four lesson scenes: 61 correct and 74 with a mistake. 36 of them were written after the rules were tuned, to check the rules work on new sentences. The aim is to never "correct" good English, including casual speech and Indian English such as "only" and "itself".</p>
+              </div>
+            <table class="table" data-no-sticky>
+              <thead><tr><th scope="col">Brain</th><th scope="col">Good English wrongly "corrected"</th><th scope="col">Mistakes caught (tuning set, held-out set)</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Standard (Apple Intelligence)</th><td data-label="Good English wrongly corrected">1 of 61</td><td data-label="Mistakes caught (tuning, held-out)">93%, 72%</td></tr>
+                <tr><th scope="row">Smarter (Qwen3-4B)</th><td data-label="Good English wrongly corrected">1 of 61</td><td data-label="Mistakes caught (tuning, held-out)">91%, 94%</td></tr>
+                <tr><th scope="row">Basic (Qwen3-1.7B)</th><td data-label="Good English wrongly corrected">0 of 61</td><td data-label="Mistakes caught (tuning, held-out)">68%, 72%</td></tr>
+              </tbody>
+            </table>
+              <div class="prose">
+                <p>Measured on a Mac with the app's own code, not on an iPhone, and from typed text, so speech recognition errors aren't included. When it's unsure, Saybol shows nothing. It can be wrong, and it isn't a score.</p>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <div class="know__item" id="made">
+          <p class="know__line">One person builds Saybol, with an AI coding assistant. The voices are synthetic.</p>
+          <details class="know__more">
+            <summary>How Saybol was made</summary>
+            <div class="know__body">
+              <div class="prose">
+                <p>One person builds Saybol, with a lot of help from an AI coding assistant, Claude Code, for the app, this website and much of the text.</p>
+                <p>The characters aren't AI-generated pictures. They're pixiv's free VRoid sample models, recoloured and restyled by script. Their voices are synthetic, made on your iPhone by the open Kokoro voice model.</p>
+                <p>Her replies and the "Better" tips come from an AI model running on your iPhone (Apple Intelligence or Qwen), so they can be wrong. The lessons were written with AI help, and no English teacher has reviewed them yet.</p>
+              </div>
+            </div>
+          </details>
+        </div>
+      </div></div></div>
     </section>
 
     <!-- FAQ -->
@@ -369,7 +497,7 @@
         <div class="faq">
           <details>
             <summary>Is it free?</summary>
-            <p>Yes. No ads and no account.</p>
+            <p>Yes. No ads, no account, and no limit on calls or lessons.</p>
           </details>
           <details>
             <summary>Will it tell me if I'll pass my interview?</summary>
@@ -377,15 +505,27 @@
           </details>
           <details>
             <summary>Which iPhones?</summary>
-            <p>For now, iPhone 15 Pro or newer with iOS 26. Standard needs Apple Intelligence turned on; without it, use Basic. Smarter needs about 3.2 GB of free memory, or the call uses Standard. Basic is meant to work on older iPhones too, but it hasn't been tested on one yet.</p>
+            <p>For now, iPhone 15 Pro or newer with iOS 26. Standard needs Apple Intelligence turned on; without it, use Basic. Smarter needs about 3.2 GB of free memory, or the call uses Standard. Basic is meant to work on older iPhones too, but it hasn't been tested on one yet.<a class="q" href="/numbers#iphone" aria-label="Where these numbers come from">?</a></p>
+          </details>
+          <details>
+            <summary>Is there an Android version?</summary>
+            <p>Not yet, and there's no date. Saybol runs its speech recognition, voice and AI on the phone itself, and so far that has only been built and tested on iPhones. Android phones differ a lot in memory and chips, so it needs its own work and testing first.</p>
           </details>
           <details>
             <summary>Does it need internet?</summary>
-            <p>Only to download models: about 150 MB of voices and speech tools on the first call, and Basic or Smarter if you choose them. After that, calls work offline, even in flight mode.</p>
+            <p>Only to download models: about 150 MB of voices and speech tools on the first call, and Basic or Smarter if you choose them.<a class="q" href="/numbers#downloads" aria-label="Where the download sizes come from">?</a> After that, calls work offline, even in flight mode. Turn on flight mode and try a call to check.</p>
           </details>
           <details>
             <summary>Is my voice uploaded?</summary>
             <p>No. Your voice and words stay on your iPhone, and calls aren't recorded. Only your settings, lesson progress and a few sentences from your last lesson recap are kept, on the phone. The app only goes online to download models, from Apple and Hugging Face.</p>
+          </details>
+          <details>
+            <summary>Why not just use ChatGPT voice?</summary>
+            <p>ChatGPT voice is smarter and knows far more. Saybol does a narrower job: it plays the interviewer in a set round, asks one question at a time with follow-ups, has a face to talk to, and shows better ways to say things after the call. It runs on your iPhone, so it works offline and your practice stays private.</p>
+          </details>
+          <details>
+            <summary>Can I use it during a real interview?</summary>
+            <p>No. It's for practice before your interview. It only listens during a call with one of its characters, and it has no live or hidden help mode.</p>
           </details>
           <details>
             <summary>What is it built with?</summary>
@@ -393,7 +533,11 @@
           </details>
           <details>
             <summary>Is the demo above the real app?</summary>
-            <p>No, it's scripted and uses no microphone. Sound uses your browser's voice, not the app's.</p>
+            <p>No, it's scripted and uses no microphone. The rounds, goals and "Better" lines come from the app's own lesson file and correction rules, but her replies are written for the preview. Sound uses your browser's voice, not the app's.</p>
+          </details>
+          <details>
+            <summary>Does this page track me?</summary>
+            <p>No. No analytics and no cookies, and the page loads nothing from other sites: its fonts and 3D code are served from saybol.pages.dev. If you join the beta, your email goes to our own sign-up form on Cloudflare.</p>
           </details>
           <details>
             <summary>When does the beta open?</summary>
@@ -409,7 +553,7 @@
         <img class="final__icon" src="assets/icon.svg" alt="" width="72" height="72" loading="lazy">
         <h2 class="display h2" id="final-title">Want to try it?</h2>
         <p class="lede">We'll email you when the beta opens. Nothing else.</p>
-        <form class="waitlist waitlist--center" novalidate>
+        <form class="waitlist waitlist--center" novalidate data-cta>
             <input class="trap" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
           <div class="waitlist__form">
             <label class="sr-only" for="email-final">Email address</label>
@@ -445,13 +589,13 @@
       </div>
       <details class="foot__more" id="privacy">
         <summary class="foot__h">Privacy</summary>
-        <p class="foot__small">The app keeps your voice and calls on your iPhone. This page only keeps your email, on Cloudflare, to tell you about the beta. It loads a font from Google Fonts and 3D code from jsDelivr, which can see your IP address. <a href="/privacy">Full privacy policy</a></p>
+        <p class="foot__small">The app keeps your voice and calls on your iPhone. This page only keeps your email, on Cloudflare, to tell you about the beta. It loads nothing from other sites, and has no analytics and no cookies. <a href="/privacy">Full privacy policy</a></p>
       </details>
       <details class="foot__more">
         <summary class="foot__h">Credits</summary>
         <ul class="foot__small credits">
           <li>Room photos from <a href="https://polyhaven.com/license">Poly Haven</a>, CC0.</li>
-          <li>Wordmark in <a href="https://fonts.google.com/specimen/Leckerli+One">Leckerli One</a>, SIL Open Font License.</li>
+          <li>Wordmark in <a href="https://fonts.google.com/specimen/Leckerli+One">Leckerli One</a>, and headings in <a href="https://github.com/googlefonts/nunito">Nunito</a> (<a href="assets/fonts/OFL.txt">SIL Open Font License</a>).</li>
           <li>3D avatar by <a href="https://github.com/met4citizen/TalkingHead">TalkingHead</a> (MIT) and <a href="https://threejs.org">three.js</a> (MIT).</li>
           <li>Synthetic voices made on the iPhone by Kokoro, and the Basic and Smarter brains by Qwen, all Apache-2.0.</li>
           <li>Speech recognition and the Standard brain by Apple, on the device.</li>
@@ -463,7 +607,7 @@
     <p class="wrap foot__small foot__legal">© 2026 Saybol. Apple Intelligence and TestFlight are trademarks of Apple Inc.</p>
   </footer>
 
-  <!-- Sticky call to action on phones, shown while no form is on screen. -->
+  <!-- Sticky call to action on phones: shown while no form or other Join button is on screen, never over the tables, gone after joining. -->
   <div class="sticky" id="sticky" hidden>
     <a class="btn" href="#join" data-join>Join the beta</a>
   </div>

@@ -29,23 +29,232 @@ const SITE = {
     { name: "Mia", accent: "American", portrait: "af_sarah" },
     { name: "Chloe", accent: "American", portrait: "af_aoede" },
   ],
-  // The "Tell me about yourself" lesson's opener (Lessons/lessons.json).
-  greeting: "Thanks for joining. To start, could you tell me a bit about yourself?",
-  // The hero "Try it" chat: two rounds of tap-to-answer after the opener. Scripted, but in the
-  // style of the app's interview lesson: a short acknowledgement, then one question at a time.
-  // She never corrects grammar during a call, so these replies don't either.
-  demo: [
-    [
-      { you: "I recently graduated in computer science.", maya: "Okay. Can you tell me about a project you worked on?" },
-      { you: "I did an internship at a bank.", maya: "Good. What was one project you worked on there?" },
-      { you: "Sorry, I'm a bit nervous.", maya: "That's okay, take your time. Maybe start with a project you worked on?" },
-    ],
-    [
-      { you: "I built an app for our college library.", maya: "Interesting. What was your role in the team?" },
-      { you: "I made a website for a small shop.", maya: "Nice. What was the hardest part of it?" },
-      { you: "Um, I don't know what to say.", maya: "No rush. You could start with: one thing I'm proud of is..." },
-    ],
-  ],
+  // The hero "Try it" chat, one script per round. Taken from the app's Lessons/lessons.json: the
+  // title, minutes, opener and closer, the goals and their "Try:" lines are copied word for word
+  // ({name} is Maya), and the hint ideas are the lesson's phrases plus the app's repair line
+  // (Hints.swift). Her replies are scripted in the lesson's style: a short acknowledgement, then one
+  // question at a time. She never corrects grammar during a call, so these replies don't either.
+  // `ticks`: goals the answer meets (the lesson's keywords, or its model judge for judge goals).
+  // `better`: exactly what the app's code rules (SayBetter.ruleFix in Lesson.swift) turn the answer
+  // into; checked by running those rules on every answer here (correct answers get none).
+  // `next`: the step that follows; null ends the call and shows the recap.
+  demos: {
+    "b1-tell-me-about-yourself": {
+      title: "Tell me about yourself", minutes: 6,
+      goals: [
+        { id: "intro", text: "Talk about your studies and experience", hint: "Try: I recently graduated in ... and I did an internship at ..." },
+        { id: "example", text: "Answer with an example", hint: "Try: For example, in my final project I ..." },
+        { id: "question", text: "Ask a question at the end", hint: "Try: Could you tell me more about the team?" },
+      ],
+      opener: "Thanks for joining. To start, could you tell me a bit about yourself?",
+      steps: {
+        s1: {
+          hint: ["I recently graduated in ... from ...", "Currently, I'm ..."],
+          simpler: "Sure. What did you study, and what are you doing now?",
+          skip: { maya: "Of course. Then tell me about a project you worked on.", next: "s2" },
+          options: [
+            { you: "I passed out from college last year, in computer science.", better: "I graduated from college last year, in computer science.", ticks: ["intro"], maya: "Okay. Can you tell me about a project you worked on?", next: "s2" },
+            { you: "I did an internship at a bank. I am having experience in Java.", better: "I did an internship at a bank. I have experience in Java.", ticks: ["intro"], maya: "Good. Can you give me one example of what you did there?", next: "s2" },
+            { you: "Sorry, I'm a bit nervous.", maya: "That's okay, take your time. Maybe tell me about one project you worked on?", next: "s2" },
+          ],
+        },
+        s2: {
+          hint: ["One thing I'm proud of is ...", "For example, in my final project I ..."],
+          simpler: "Sure. What is one thing you made at college or at work?",
+          skip: { maya: "No problem. Before we finish, do you have any questions for me?", next: "s3" },
+          options: [
+            { you: "In my final year project, I built an app for our college library.", ticks: ["intro", "example"], maya: "Nice, that's a clear example. Before we finish, do you have any questions for me?", next: "s3" },
+            { you: "For example, I made a website for a small shop, and I am knowing HTML well.", better: "For example, I made a website for a small shop, and I know HTML well.", ticks: ["example"], maya: "Good. Before we finish, do you have any questions for me?", next: "s3" },
+            { you: "Um, I don't know what to say.", maya: "No rush, we can come back to it. Before we finish, do you have any questions for me?", next: "s3" },
+          ],
+        },
+        s3: {
+          hint: ["I'm looking for a role where ...", "Could you tell me more about ...?"],
+          simpler: "Is there anything you want to ask me?",
+          skip: { maya: "That's all from my side. Thank you, it was good to talk to you, and we'll be in touch soon.", next: null },
+          options: [
+            { you: "Yes. Could you tell me more about the team?", ticks: ["question"], maya: "It's a small team, and you'd have a mentor. That's all from my side. Thank you, it was good to talk to you, and we'll be in touch soon.", next: null },
+            { you: "What are the next steps?", ticks: ["question"], maya: "We'll email you within a week. That's all from my side. Thank you, it was good to talk to you, and we'll be in touch soon.", next: null },
+            { you: "No, I don't have any questions.", maya: "That's all from my side. Thank you, it was good to talk to you, and we'll be in touch soon.", next: null },
+          ],
+        },
+      },
+    },
+    "b2-hr-round": {
+      title: "HR round", minutes: 8,
+      goals: [
+        { id: "strength", text: "Back a strength with an example", hint: "Try: My greatest strength is ..., for example ..." },
+        { id: "weakness", text: "Share a weakness and how you're fixing it", hint: "Try: Something I'm working on is ..." },
+        { id: "salary", text: "Answer salary and notice period clearly", hint: "Try: My expected CTC is ..., and I can join within 30 days." },
+      ],
+      opener: "Hello, I'm Maya from HR. This round is just to get to know you. Shall we begin?",
+      steps: {
+        s1: {
+          hint: ["Yes, let's begin.", "Sure, I'm ready."],
+          options: [
+            { you: "Yes, let's begin.", maya: "Great. What would you say is your greatest strength?", next: "s2" },
+            { you: "Yes. I'm a little nervous, sorry.", maya: "No problem, it's just a conversation. What would you say is your greatest strength?", next: "s2" },
+            { you: "Sure. How long will it take?", maya: "Just a few minutes. So, what would you say is your greatest strength?", next: "s2" },
+          ],
+        },
+        s2: {
+          hint: ["My greatest strength is ..., for example ...", "I'm good at ..."],
+          simpler: "What are you good at? Give me one example.",
+          skip: { maya: "Sure. Then what's one weakness you're working on?", next: "s3" },
+          options: [
+            { you: "I'm a quick learner. For example, I learned Flutter in two weeks for my project.", ticks: ["strength"], maya: "That's a good example. And what's one weakness you're working on?", next: "s3" },
+            { you: "Teamwork. I can able to work with anyone, for example in our college fest team.", better: "Teamwork. I can work with anyone, for example in our college fest team.", ticks: ["strength"], maya: "Good. And what's one weakness you're working on?", next: "s3" },
+            { you: "I'm a hard worker.", maya: "Okay. Can you give me an example of that?", next: "s2b" },
+          ],
+        },
+        s2b: {
+          hint: ["For example, in my final project I ...", "One time, I ..."],
+          simpler: "Tell me about one time you worked very hard.",
+          skip: { maya: "That's fine. Let's move on. What's one weakness you're working on?", next: "s3" },
+          options: [
+            { you: "In my final project, I stayed late every day until the demo worked.", ticks: ["strength"], maya: "That shows it well. And what's one weakness you're working on?", next: "s3" },
+            { you: "Sorry, I can't think of one right now.", maya: "That's fine. Let's move on. What's one weakness you're working on?", next: "s3" },
+          ],
+        },
+        s3: {
+          hint: ["Something I'm working on is ...", "I'm trying to ..."],
+          simpler: "What is one thing you want to get better at?",
+          skip: { maya: "Thank you, that covers everything from HR. We'll share the next steps by email soon.", next: null },
+          options: [
+            { you: "Something I'm working on is public speaking. I joined a club to practise.", ticks: ["weakness"], maya: "That's a good way to work on it. Thank you, that covers everything from HR. We'll share the next steps by email soon.", next: null },
+            { you: "My weakness is that I discuss about every small detail. I'm learning to focus on what matters.", better: "My weakness is that I discuss every small detail. I'm learning to focus on what matters.", ticks: ["weakness"], maya: "Thanks for being honest. Thank you, that covers everything from HR. We'll share the next steps by email soon.", next: null },
+            { you: "I don't have any weakness.", maya: "Everyone has something, and that's okay. Thank you, that covers everything from HR. We'll share the next steps by email soon.", next: null },
+          ],
+        },
+      },
+    },
+    "b1-office-english": {
+      title: "Office English for global calls", minutes: 3,
+      goals: [
+        { id: "needful", text: "Say plainly what you need", hint: "Try: Could you please send me the report?" },
+        { id: "reply", text: "Ask for a reply, not revert back", hint: "Try: Please get back to me by Friday." },
+        { id: "earlier", text: "Ask to meet earlier, not prepone", hint: "Try: Can we move the meeting earlier?" },
+        { id: "away", text: "Say you'll be away, not out of station", hint: "Try: I'll be out of town next week." },
+      ],
+      opener: "Quick thing, I'm reading your email and I'm not sure what do the needful means. What do you need from me?",
+      steps: {
+        s1: {
+          hint: ["Could you please take care of this?", "I need ... by ..."],
+          simpler: "What do you want me to do?",
+          skip: { maya: "Sure. You also wrote please revert back. What did you mean?", next: "s2" },
+          options: [
+            { you: "Could you please send me the updated report by Friday?", ticks: ["needful"], maya: "Sure, that's clear. You also wrote please revert back. What did you mean?", next: "s2" },
+            { you: "I need the file today, so please do the needful.", better: "I need the file today, so please take care of it.", ticks: ["needful"], maya: "Ah, you need the file today. Got it. You also wrote please revert back. What did you mean?", next: "s2" },
+            { you: "Sorry, I'm not sure how to say it.", maya: "No problem. Let's try another one: you wrote please revert back. What did you mean?", next: "s2" },
+          ],
+        },
+        s2: {
+          hint: ["Please get back to me by ...", "Let me know by ..."],
+          simpler: "What should I do after I read your email?",
+          skip: { maya: "Okay. And what does prepone the meeting mean?", next: "s3" },
+          options: [
+            { you: "I meant, please get back to me by Friday.", ticks: ["reply"], maya: "That's much clearer. And what does prepone the meeting mean?", next: "s3" },
+            { you: "Please revert back to me with the numbers.", better: "Please get back to me with the numbers.", maya: "Ah, so you want me to reply with the numbers. And what does prepone the meeting mean?", next: "s3" },
+            { you: "Please reply when you can.", ticks: ["reply"], maya: "Got it. And what does prepone the meeting mean?", next: "s3" },
+          ],
+        },
+        s3: {
+          hint: ["Can we move it earlier?", "Could we meet on ... instead?"],
+          simpler: "What do you want to do with the meeting?",
+          skip: { maya: "Got it, that's really clear now. Thanks, this helps a lot!", next: null },
+          options: [
+            { you: "Can we move the meeting earlier, to ten o'clock?", ticks: ["earlier"], maya: "Got it, that's really clear now. Thanks, this helps a lot!", next: null },
+            { you: "I want to prepone the meeting to Monday.", better: "I want to move up the meeting to Monday.", maya: "Oh, you want to move it earlier, to Monday. Got it, that's really clear now. Thanks, this helps a lot!", next: null },
+            { you: "Sorry, I don't know another word for it.", maya: "You could say, move it earlier. Got it, that's really clear now. Thanks, this helps a lot!", next: null },
+          ],
+        },
+      },
+    },
+    "a2-small-talk": {
+      title: "Small talk with someone new", minutes: 4,
+      goals: [
+        { id: "share", text: "Tell Maya something about yourself", hint: "Try: I'm studying ..., and I love ..." },
+        { id: "followup", text: "Ask a follow-up question", hint: "Try: Oh really? How come?" },
+        { id: "common", text: "Find one thing in common", hint: "Try: Me too! I love that." },
+      ],
+      opener: "Hi! I don't think we've met. I'm Maya. Is this seat free?",
+      steps: {
+        s1: {
+          hint: ["Yes, please sit. I'm ...", "I'm studying ..."],
+          simpler: "Can I sit here?",
+          options: [
+            { you: "Yes, please sit. I'm Ravi, I'm studying mechanical engineering.", ticks: ["share"], maya: "Nice to meet you, Ravi! I'm new here. How's your week going?", next: "s2" },
+            { you: "Yes, sure. I am not knowing anyone here yet.", better: "Yes, sure. I don't know anyone here yet.", ticks: ["share"], maya: "Me neither, I'm new here too! How's your week going?", next: "s2" },
+            { you: "Yes, it's free.", maya: "Thanks! I'm new here. How's your week going?", next: "s2" },
+          ],
+        },
+        s2: {
+          hint: ["How's your week going?", "Oh really? How come?"],
+          simpler: "Is your week good, or busy?",
+          skip: { maya: "Sure! I'm still finding my way. I usually play cricket to relax. What about you?", next: "s3" },
+          options: [
+            { you: "Busy, we have exams! Oh really, you're new? How come?", ticks: ["followup"], maya: "My family just moved here. I love cricket, so I'm looking for people to play with.", next: "s3" },
+            { you: "Good. I am playing cricket every evening since college started.", better: "Good. I have been playing cricket every evening since college started.", ticks: ["share"], maya: "Oh nice, I love cricket! I usually play on weekends.", next: "s3" },
+            { you: "It's okay, a bit tiring.", maya: "Same here, it's been a long week. I usually play cricket to relax. What about you?", next: "s3" },
+          ],
+        },
+        s3: {
+          hint: ["Me too!", "What do you do for fun?"],
+          simpler: "Do you like cricket?",
+          skip: { maya: "Oh, that's the bell! It was so nice chatting. Let's have lunch again sometime!", next: null },
+          options: [
+            { you: "Me too! Let's play together sometime.", ticks: ["common"], maya: "Yes, let's! Oh, that's the bell! It was so nice chatting. Let's have lunch again sometime!", next: null },
+            { you: "I like watching movies more. Which ones do you like?", ticks: ["share", "followup"], maya: "Funny ones, mostly! Oh, that's the bell! It was so nice chatting. Let's have lunch again sometime!", next: null },
+            { you: "Not really.", maya: "That's okay! Oh, that's the bell! It was so nice chatting. Let's have lunch again sometime!", next: null },
+          ],
+        },
+      },
+    },
+    "b1-ielts-part1": {
+      title: "IELTS Speaking Part 1", minutes: 5,
+      note: "Not an official IELTS test. We don't predict bands.",
+      goals: [
+        { id: "home", text: "Talk about your home or town", hint: "Try: I live in ..., and what I like most is ..." },
+        { id: "work", text: "Talk about your work or studies", hint: "Try: I'm studying ... at ..." },
+        { id: "reason", text: "Give reasons in your answers", hint: "Try: The main reason is ..." },
+      ],
+      opener: "Good morning. My name is Maya. Can you tell me your full name, please?",
+      steps: {
+        s1: {
+          hint: ["My full name is ...", "Well, actually ..."],
+          options: [
+            { you: "My full name is Ravi Kumar.", maya: "Thank you. Now, let's talk about where you live. Do you live in a house or a flat?", next: "s2" },
+            { you: "Ravi Kumar. Most people call me Ravi.", maya: "Thank you. Now, let's talk about where you live. Do you live in a house or a flat?", next: "s2" },
+            { you: "It's Ravi. Ravi Kumar.", maya: "Thank you. Now, let's talk about where you live. Do you live in a house or a flat?", next: "s2" },
+          ],
+        },
+        s2: {
+          hint: ["I'd say ...", "The main reason is ..."],
+          simpler: "Is your home a house or a flat?",
+          skip: { maya: "All right. Let's talk about work or study. Do you work, or are you a student?", next: "s3" },
+          options: [
+            { you: "I live in a flat with my family. I like it because it's near the market.", ticks: ["home", "reason"], maya: "Thank you. Let's talk about work or study. Do you work, or are you a student?", next: "s3" },
+            { you: "I live in a flat. I am living there since 2019.", better: "I live in a flat. I have been living there since 2019.", ticks: ["home"], maya: "Thank you. Let's talk about work or study. Do you work, or are you a student?", next: "s3" },
+            { you: "A flat.", maya: "Thank you. Let's talk about work or study. Do you work, or are you a student?", next: "s3" },
+          ],
+        },
+        s3: {
+          hint: ["It depends, but usually ...", "The main reason is ..."],
+          simpler: "Do you have a job, or do you study?",
+          skip: { maya: "Thank you. That's the end of Part 1 of the test.", next: null },
+          options: [
+            { you: "I'm a student. I'm studying commerce because I want to work in a bank.", ticks: ["work", "reason"], maya: "Thank you. That's the end of Part 1 of the test.", next: null },
+            { you: "I am working in a call centre since two years.", better: "I have been working in a call centre for two years.", ticks: ["work"], maya: "Thank you. That's the end of Part 1 of the test.", next: null },
+            { you: "I'm a student.", ticks: ["work"], maya: "Thank you. That's the end of Part 1 of the test.", next: null },
+          ],
+        },
+      },
+    },
+  },
+  // Round picker order: interviews first (as in the app), then the others.
+  rounds: ["b1-tell-me-about-yourself", "b2-hr-round", "b1-office-english", "a2-small-talk", "b1-ielts-part1"],
+  // The app's repair line under every hint (Hints.swift).
+  repair: "Could you say that again?",
   // The chat screen shown in "How it works".
   sampleChat: [
     { me: false, text: "Hi, I'm Maya! How's your day going?" },
@@ -104,6 +313,7 @@ function showDone() {
   // Without an endpoint nothing is sent, so the page says so instead of promising an email.
   $$("[data-preview]").forEach((el) => { el.hidden = !!FORM_ENDPOINT; });
   $("#sticky").hidden = true;
+  $("#sticky").classList.remove("is-on");
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -191,17 +401,28 @@ function initForms() {
   }));
 }
 
-// Phones: a bottom "Get my free beta invite" bar while no form is on screen (until they join).
+// Never two "Join the beta" buttons on screen at once. Phones: a bottom bar while no form (or the
+// demo's own Join button) is on screen, hidden over the tables people read slowly and after joining;
+// the header button is hidden on phones. Wider screens: the header button steps aside while a form
+// is on screen. `visibility`, so nothing moves.
 function initSticky() {
   const bar = $("#sticky");
-  if (readJoined()) return;
-  bar.hidden = false;
+  const top = $(".top");
+  const ctas = new Set($$("[data-cta]"));
   const visible = new Map();
+  const update = () => {
+    const ctaOn = [...ctas].some((el) => visible.get(el));
+    const blockOn = [...visible.entries()].some(([el, v]) => v && !ctas.has(el));
+    top.classList.toggle("cta-on", ctaOn);
+    bar.classList.toggle("is-on", !ctaOn && !blockOn && !readJoined());
+  };
+  if (!readJoined()) bar.hidden = false;
   const io = new IntersectionObserver((entries) => {
     entries.forEach((en) => visible.set(en.target, en.isIntersecting));
-    bar.classList.toggle("is-on", ![...visible.values()].some(Boolean) && !readJoined());
+    update();
   });
-  $$(".waitlist").forEach((f) => io.observe(f));
+  ctas.forEach((el) => io.observe(el));
+  $$("[data-no-sticky]").forEach((el) => io.observe(el));
 }
 
 // Header: flat on the page at the top; frosted glass and a soft shadow only once the page scrolls.
@@ -316,7 +537,7 @@ function initMotion() {
 
 }
 
-// ─── Live 3D avatar (TalkingHead + three.js from jsDelivr) ───────────────────────────────────
+// ─── Live 3D avatar (TalkingHead + three.js, self-hosted in assets/lib) ─────────────────────
 // The poster image is the LCP element. The avatar (~1.2 MB GLB + ~1 MB of JS, several seconds of
 // main-thread work on a mid-range phone) loads only after the visitor first scrolls, taps, types or
 // moves the mouse, so it never blocks the first paint or the first tap. Never on Save-Data, and
@@ -466,7 +687,7 @@ function initAvatar() {
 // screen and "Call Maya" starts again. Captions show a line while it's said and fade soon after,
 // like live captions. Sound is off by default; turning it on uses the browser's own speech voice,
 // which differs from the app's voices.
-const app = { lines: [], thinking: false, busy: false, round: 0 };
+const app = { lines: [], thinking: false, busy: false, lesson: SITE.rounds[0], step: "s1", ended: false, met: new Set(), pair: null, simpler: false, gen: 0 };
 let soundOn = false;
 let captionTimer = 0;
 
@@ -496,7 +717,7 @@ const muted = () => $("#hero-phone").dataset.muted === "true";
 // What the pill says between lines: never "Listening", because nothing is listening here.
 function idleStatus() {
   if (muted()) return "Muted (preview)";
-  return app.round < SITE.demo.length ? "Your turn" : "Preview ended";
+  return app.ended ? "Preview ended" : "Your turn";
 }
 
 function setStatus(text) {
@@ -520,63 +741,219 @@ function showAsked(line) { $("#asked").textContent = line; }
 
 function drawChat() { renderChat(heroEls().chat, app.lines, { thinking: app.thinking }); }
 
+// Her lines in the app's own voice (Kokoro af_heart, rendered ahead of time into assets/voice/), used
+// once Sound is on; any line without a file falls back to the browser's voice. Nothing loads before
+// the visitor turns Sound on.
+const VOICE = new Set(window.SAYBOL_VOICE || []);
+function voiceKey(line) {
+  let h = 5381;
+  for (const c of line) h = ((h * 33) ^ c.codePointAt(0)) >>> 0;
+  return h.toString(36);
+}
+let voiceAudio = null;
+function stopVoice() {
+  if (voiceAudio) { voiceAudio.pause(); voiceAudio = null; }
+  if ("speechSynthesis" in window && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel();
+}
+
 async function speak(line) {
   showCaption(line);
   showAsked(line);
   setStatus("Speaking");
-  const ms = 350 + line.length * 62;
-  lipSync(line, ms);
-  const v = soundOn && "speechSynthesis" in window ? pickVoice() : null;
-  if (v) {
-    const u = new SpeechSynthesisUtterance(line);
-    u.voice = v;
-    u.lang = v.lang;
-    u.rate = 0.95;
-    // Safari can drop an utterance queued right after cancel(), so only cancel when something plays.
-    if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
-    const ended = new Promise((r) => { u.onend = r; u.onerror = r; });
-    speechSynthesis.speak(u);
-    await Promise.race([ended, wait(ms + 4000)]);
+  const ms = 300 + line.length * 50;
+  const key = voiceKey(line);
+  if (soundOn && VOICE.has(key)) {
+    stopVoice();
+    const a = new Audio(`assets/voice/${key}.m4a`);
+    voiceAudio = a;
+    const ended = new Promise((r) => { a.onended = r; a.onerror = r; });
+    a.addEventListener("loadedmetadata", () => lipSync(line, a.duration * 1000), { once: true });
+    a.play().catch(() => {});
+    await Promise.race([ended, wait(ms + 6000)]);
   } else {
-    await wait(ms);
+    lipSync(line, ms);
+    const v = soundOn && "speechSynthesis" in window ? pickVoice() : null;
+    if (v) {
+      const u = new SpeechSynthesisUtterance(line);
+      u.voice = v;
+      u.lang = v.lang;
+      u.rate = 0.95;
+      // Safari can drop an utterance queued right after cancel(), so only cancel when something plays.
+      if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
+      const ended = new Promise((r) => { u.onend = r; u.onerror = r; });
+      speechSynthesis.speak(u);
+      await Promise.race([ended, wait(ms + 4000)]);
+    } else {
+      await wait(ms);
+    }
   }
   captionTimer = setTimeout(fadeCaption, 1800);  // like live captions: gone shortly after she stops
   head?.makeEyeContact(2500);
 }
 
-function renderChips() {
-  $("#chips").innerHTML = SITE.demo[app.round]
-    .map((o, i) => `<button class="reply" type="button" data-i="${i}">${esc(o.you)}</button>`).join("");
+// ─── The demo rounds: the picked lesson drives the question, answers, goals, hint and recap ─────
+const demo = () => SITE.demos[app.lesson];
+const stepData = () => demo().steps[app.step];
+
+function goalItems(goals) {
+  return goals.map((g) => {
+    const on = app.met.has(g.id);
+    return `<li class="goal${on ? " is-met" : ""}"><span class="goal__mark" aria-hidden="true"></span><span>${esc(g.text)}<span class="sr-only">${on ? " (done)" : " (not yet)"}</span></span></li>`;
+  }).join("");
+}
+function renderGoals() { $("#goals").innerHTML = goalItems(demo().goals); }
+
+function closeHint() { $("#hint").hidden = true; $("#more-hint").setAttribute("aria-expanded", "false"); }
+
+function renderStep() {
+  const s = stepData();
+  $("#chips").innerHTML = s.options.map((o, i) => `<button class="reply" type="button" data-i="${i}">${esc(o.you)}</button>`).join("");
+  $("#more-simpler").hidden = !s.simpler || app.simpler;
+  $("#more-skip").hidden = !s.skip;
+  $("#hint-ideas").innerHTML = s.hint.map((h) => `<li>${esc(h)}</li>`).join("");
+  closeHint();
+}
+
+function setEnabled(on) { $$("#chips button, #more button").forEach((b) => { b.disabled = !on; }); }
+function focusFirst() { $("#chips .reply")?.focus({ preventScroll: true }); }
+
+// Puts the picked round on screen without starting the call (page load, Start again, a new pick).
+function resetDemo() {
+  app.gen += 1;
+  Object.assign(app, { step: "s1", ended: false, met: new Set(), pair: null, simpler: false, busy: false, thinking: false });
+  const d = demo();
+  app.lines = [{ me: false, text: d.opener }];
+  $("#try-round").textContent = d.title;
+  $("#try-exam").hidden = !d.note;
+  $("#try-exam").textContent = d.note || "";
+  $$("[data-lesson]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lesson === app.lesson)));
+  $("#try-live").hidden = false;
+  $("#recap").hidden = true;
+  $("#try-end").hidden = true;
+  renderGoals();
+  renderStep();
+  drawChat();
+  showAsked(d.opener);
+}
+
+// The recap, in the shape of the app's CallRecapView: a headline from facts only, the goals,
+// "Next time" with at most two open goals and their "Try:" lines, at most one "I heard / Better"
+// pair (or "Nothing to fix this time."), and the app's own footer.
+function renderRecap() {
+  const d = demo();
+  const met = d.goals.filter((g) => app.met.has(g.id));
+  const open = d.goals.filter((g) => !app.met.has(g.id));
+  const next = open.slice(0, 2).map((g) => `<li><span>${esc(g.text)}</span><span class="recap__try">${esc(g.hint)}</span></li>`).join("");
+  const better = app.pair
+    ? `<dl class="pair"><div><dt>I heard</dt><dd class="pair__said">${esc(app.pair.said)}</dd></div><div><dt>Better</dt><dd class="pair__better">${esc(app.pair.better)}</dd></div></dl>`
+    : `<p class="recap__none">Nothing to fix this time.</p>`;
+  $("#recap").innerHTML = `
+    <p class="recap__label">Recap, scripted preview</p>
+    <p class="recap__head" tabindex="-1">${met.length ? "Good practice" : "Practised"}</p>
+    <p class="recap__sub">${esc(d.title)}: ${met.length} of ${d.goals.length} goals</p>
+    <ul class="goals__list">${goalItems(d.goals)}</ul>
+    ${open.length ? `<p class="recap__sec">Next time</p><ul class="recap__next">${next}</ul>` : ""}
+    <p class="recap__sec">Say it better</p>
+    ${better}
+    <p class="recap__info">Suggestions, not the only right way. Indian English forms are fine.</p>
+    <p class="recap__foot">Practice feedback from on-device AI. It can be wrong, and it isn't a score.</p>`;
+}
+
+function endDemo() {
+  app.ended = true;
+  app.busy = false;
+  setStatus(idleStatus());
+  renderRecap();
+  $("#try-live").hidden = true;
+  $("#recap").hidden = false;
+  $("#try-end").hidden = false;
+  const i = SITE.rounds.indexOf(app.lesson);
+  const nextId = SITE.rounds[(i + 1) % SITE.rounds.length];
+  const btn = $("#try-next");
+  btn.dataset.next = nextId;
+  btn.textContent = `Next: ${SITE.demos[nextId].title}`;
+  $(".recap__head").focus({ preventScroll: true });
 }
 
 async function startCall() {
+  stopVoice();
   const { p, switchLabel } = heroEls();
   p.dataset.view = "video";
   switchLabel.textContent = "Chat";
   $('[data-action="switch"]', p).setAttribute("aria-label", "Show chat");
   head?.setView("upper", FRAMES.call);
   syncAvatar();
-  app.lines = [{ me: false, text: SITE.greeting }];
-  app.round = 0;
-  $("#chips").hidden = false;
-  $("#try-end").hidden = true;
-  renderChips();
-  drawChat();
+  resetDemo();
+  const gen = app.gen;
+  app.busy = true;
+  setEnabled(false);
   fadeCaption();
   setStatus("Connecting…");
   await wait(700);
-  await speak(SITE.greeting);
+  if (gen !== app.gen) return;
+  await speak(demo().opener);
+  if (gen !== app.gen) return;
+  app.busy = false;
+  setEnabled(true);
   setStatus(idleStatus());
+}
+
+// One turn: the visitor's line, her thinking pause, her reply. `next` is the following step, null
+// ends the call; `stay` keeps the same answers (after "ask it more simply").
+async function turn({ you, maya, next, stay = false, option = null }) {
+  const gen = app.gen;
+  app.busy = true;
+  setEnabled(false);
+  closeHint();
+  // Like the app: the caption shows your words first, then she thinks and answers.
+  showCaption(you, { you: true });
+  app.lines.push({ me: true, text: you });
+  if (option) {
+    (option.ticks || []).forEach((t) => app.met.add(t));
+    if (option.better && !app.pair) app.pair = { said: option.you, better: option.better };
+    renderGoals();
+  }
+  app.thinking = true;
+  drawChat();
+  setStatus("Thinking…");
+  await wait(1100);
+  if (gen !== app.gen) return;
+  app.thinking = false;
+  app.lines.push({ me: false, text: maya });
+  drawChat();
+  if (!stay && next === null) {
+    // Her goodbye plays on while the recap appears.
+    speak(maya).then(() => { if (gen === app.gen) setStatus(idleStatus()); });
+    await wait(1600);
+    if (gen === app.gen) endDemo();
+    return;
+  }
+  await speak(maya);
+  if (gen !== app.gen) return;
+  if (stay) app.simpler = true;
+  else { app.step = next; app.simpler = false; }
+  app.busy = false;
+  renderStep();
+  setEnabled(true);
+  setStatus(idleStatus());
+  focusFirst();
+}
+
+async function pickRound(id, { scroll = false } = {}) {
+  app.lesson = id;
+  // Below 1100 px the demo sits under the phone: bring it into view.
+  if (scroll && matchMedia("(max-width: 1099px)").matches) {
+    $("#try").scrollIntoView({ behavior: reduceMotion.matches ? "auto" : "smooth", block: "start" });
+  }
+  await startCall();
 }
 
 function initHeroPhone() {
   const { p } = heroEls();
-  app.lines = [{ me: false, text: SITE.greeting }];
   renderFaces($("[data-faces]", p));
-  drawChat();
+  resetDemo();
   // On load it's as if she has just said hello: the caption shows it for a moment, then fades.
-  showCaption(SITE.greeting, { holdMs: 8000 });
-  showAsked(SITE.greeting);
+  showCaption(demo().opener, { holdMs: 8000 });
   setStatus(idleStatus());
 
   p.addEventListener("click", async (e) => {
@@ -609,7 +986,7 @@ function initHeroPhone() {
         break;
       }
       case "end":
-        if (soundOn) speechSynthesis.cancel();
+        stopVoice();
         head?.streamInterrupt();
         p.dataset.view = "start";
         head?.setView("upper", FRAMES.start);
@@ -617,61 +994,73 @@ function initHeroPhone() {
         fadeCaption();
         break;
       case "call":
-        if (!app.busy) { app.busy = true; await startCall(); app.busy = false; }
+        if (!app.busy) await startCall();
         break;
     }
   });
 
-  // Try-it answers.
+  // Answers, and the quieter moves: Hint, ask it more simply, skip.
+  const ready = async () => {
+    if (app.busy || app.ended) return false;
+    if (p.dataset.view === "start") { await startCall(); return false; }
+    if (muted()) { showCaption("You're muted. Tap Unmute to answer.", { holdMs: 3000 }); return false; }
+    return true;
+  };
   $("#chips").addEventListener("click", async (e) => {
     const b = e.target.closest(".reply");
-    if (!b || app.busy) return;
-    if (p.dataset.view === "start") { app.busy = true; await startCall(); app.busy = false; return; }
-    if (muted()) { showCaption("You're muted. Tap Unmute to answer.", { holdMs: 3000 }); return; }
-    app.busy = true;
-    const o = SITE.demo[app.round][Number(b.dataset.i)];
-    $$(".reply").forEach((x) => { x.disabled = true; });
-    // Like the app: the caption shows your words first, then she thinks and answers.
-    showCaption(o.you, { you: true });
-    app.lines.push({ me: true, text: o.you });
-    app.thinking = true;
-    drawChat();
-    setStatus("Thinking…");
-    await wait(1100);
-    app.thinking = false;
-    app.lines.push({ me: false, text: o.maya });
-    drawChat();
-    await speak(o.maya);
-    app.round += 1;
-    app.busy = false;
-    setStatus(idleStatus());
-    if (app.round < SITE.demo.length) { renderChips(); $(".reply").focus({ preventScroll: true }); return; }
-    $("#chips").hidden = true;
-    $("#try-end").hidden = false;
+    if (!b || !(await ready())) return;
+    const option = stepData().options[Number(b.dataset.i)];
+    await turn({ you: option.you, maya: option.maya, next: option.next, option });
   });
-  renderChips();
-  $("#try-again").addEventListener("click", async () => {
-    if (app.busy) return;
-    app.busy = true;
-    const call = startCall();  // renders the first answers at once: focus them before this button hides
-    $(".reply")?.focus({ preventScroll: true });
-    await call;
-    app.busy = false;
+  $("#more-hint").addEventListener("click", () => {
+    const open = $("#hint").hidden;
+    $("#hint").hidden = !open;
+    $("#more-hint").setAttribute("aria-expanded", String(open));
   });
+  $("#more-simpler").addEventListener("click", async () => {
+    if (!(await ready())) return;
+    await turn({ you: "Can you ask it more simply?", maya: stepData().simpler, stay: true });
+  });
+  $("#more-skip").addEventListener("click", async () => {
+    if (!(await ready())) return;
+    const { maya, next } = stepData().skip;
+    await turn({ you: "Can I skip this one?", maya, next });
+  });
+  $("#hint-repair").textContent = SITE.repair;
 
-  if ("speechSynthesis" in window) {
+  $("#try-again").addEventListener("click", async () => {
+    const call = startCall();  // renders the first answers at once: focus them before this button hides
+    focusFirst();
+    await call;
+  });
+  $("#try-next").addEventListener("click", async (e) => {
+    const call = pickRound(e.currentTarget.dataset.next);
+    focusFirst();
+    await call;
+  });
+  $$("[data-lesson]").forEach((b) => b.addEventListener("click", () => pickRound(b.dataset.lesson, { scroll: true })));
+
+  // Phones: "Or try a 30-second preview" jumps to the demo and its first answer.
+  $$("[data-preview-link]").forEach((a) => a.addEventListener("click", (e) => {
+    e.preventDefault();
+    $("#try").scrollIntoView({ behavior: reduceMotion.matches ? "auto" : "smooth", block: "start" });
+    setTimeout(focusFirst, reduceMotion.matches ? 0 : 500);
+  }));
+
+  if ("speechSynthesis" in window || VOICE.size) {
     const btn = $("#sound");
     btn.hidden = false;
     btn.addEventListener("click", () => {
       soundOn = !soundOn;
       btn.setAttribute("aria-pressed", String(soundOn));
       $("span", btn).textContent = soundOn ? "Sound on" : "Sound off";
-      if (!soundOn) { speechSynthesis.cancel(); return; }
+      if (!soundOn) { stopVoice(); return; }
+      if (!("speechSynthesis" in window)) return;
       // iPhone Safari only allows speech that starts from a tap, and her replies come after a
       // "thinking" pause: a silent utterance inside this tap unlocks speech for the rest.
       const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u);
-      // No female English voice in this browser: say so rather than staying silent without a word.
-      setTimeout(() => { if (soundOn && !pickVoice()) $("span", btn).textContent = "No voice in this browser"; }, 400);
+      // No recorded voice and no female English voice in this browser: say so rather than staying silent.
+      setTimeout(() => { if (soundOn && !VOICE.size && !pickVoice()) $("span", btn).textContent = "No voice in this browser"; }, 400);
     });
   }
 }
