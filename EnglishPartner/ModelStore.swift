@@ -19,15 +19,17 @@ final class ModelStore: NSObject {
         let spaceNeeded: Int64  // free disk space needed before starting
     }
 
+    // Both URLs are pinned to a Hugging Face commit, not `main`: a re-upload upstream must not change
+    // what users download (same files as `main` had on 3 Oct 2026, checked by size and SHA-256).
     // Smarter keeps its original session id, file and resume names, so existing downloads carry on.
     static let smarterSpec = Spec(
         sessionID: "saybol.model",
-        url: URL(string: "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf")!,
+        url: URL(string: "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/a06e946bb6b655725eafa393f4a9745d460374c9/Qwen3-4B-Instruct-2507-Q4_K_M.gguf")!,
         fileName: "qwen3-4b-instruct-2507-q4_k_m.gguf", resumeName: "download.resume",
         sizeText: "2.5 GB", spaceNeeded: 3_500_000_000)
     static let basicSpec = Spec(
         sessionID: "saybol.model.basic",
-        url: URL(string: "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf")!,
+        url: URL(string: "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/d7f544eead698dbd1f15126ef60b45a1e1933222/Qwen3-1.7B-Q4_K_M.gguf")!,
         fileName: "qwen3-1.7b-q4_k_m.gguf", resumeName: "download-basic.resume",
         sizeText: "1.1 GB", spaceNeeded: 1_600_000_000)
 
