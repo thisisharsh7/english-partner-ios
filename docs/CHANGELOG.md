@@ -3,6 +3,14 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 3 Oct 2026
+
+- She watches you. While you talk she keeps looking at you, with a short glance away now and then,
+  instead of letting her eyes wander most of the time; she looks at you as she finishes a question,
+  glances down for a moment as if noting your answer, and nods once, small, when you finish a thought
+  (never after "umm"). In interview and exam lessons she has a calmer, more neutral interviewer face
+  and reacts less; free talk keeps her warm.
+
 ## 1 Oct 2026
 
 - She stops repeating herself (uncommitted). When your answers are short ("Yes.", "I don't know") she

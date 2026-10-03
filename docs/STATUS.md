@@ -4,7 +4,24 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 1 Oct 2026 (she stops repeating herself)
+Last updated: 3 Oct 2026 (she watches you)
+
+## She watches you (3 Oct; spec: character_watching_presence.md items 1-4)
+
+Web/avatar.js (committed): a gaze controller holds eye contact while the learner talks (glances
+1.2 s / 4.5 s at level 0, 1.1 s / 7 s at 1, 1 s / 10 s at 2), she looks at the learner for the last ~2.4 s
+of every piece she says, a glance down "noting" the answer when the turn ends (replaces lookAhead),
+calmer eyes template (±0.3 rad, no eye-contact-killing headmoves while held), single small varied nods
+via `avatar.pause(kind)` (only "complete"; never filler/unfinished; 3 / 6 / 12 s apart), and
+`avatar.level(n)`: 0 friendly (happy, today), 1 realistic (neutral, smile 0.04), 2 tough but polite
+(neutral, smile 0), each with the character's own pose mix. `scripts/check_gaze.mjs` (headless Chrome)
+measures it: listening eye contact 64% -> 78% / 86-88% / 92% (levels 0/1/2), end of her question 0% -> 100%,
+no nod after "umm" (before: every pause). AvatarView `level`/`pause` committed. CallEngine (pause kind
+from `TurnPacing.tail`, `avatar.level(highStakes ? 1 : 0)` in applyLevel, a 1.2 / 1.6 s first-word floor
+at level 1/2 logged as `timing: beat`) is in the working tree, NOT committed: CallEngine.swift also holds
+another agent's uncommitted edit; until it lands, the old `nod()` call nods at every pause, rate-limited. Level 2 has no trigger yet (the persona ladder, item 6). Device check
+of the look (does the noting glance read as noting, any frown at level 1-2) still to do.
+
 
 ## Uncommitted, awaiting owner review (1 Oct)
 
