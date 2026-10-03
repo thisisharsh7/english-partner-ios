@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Saybol Bench: Android speed test</title>
+  <link rel="icon" href="../assets/favicon-32.png">
+  <style>
+    :root { color-scheme: light; }
+    body { margin: 0; background: #fff; color: #111317; font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    main { max-width: 640px; margin: 0 auto; padding: 32px 20px 64px; }
+    h1 { font-size: 30px; line-height: 1.2; margin: 24px 0 8px; }
+    h2 { font-size: 20px; margin: 32px 0 8px; }
+    p, li { color: #2b2f36; }
+    .muted { color: #555b66; font-size: 15px; }
+    a { color: #c93a28; }
+    .btn { display: block; text-align: center; background: #e5432f; color: #fff; text-decoration: none;
+           font-weight: 700; padding: 16px 20px; border-radius: 999px; margin: 20px 0 8px; }
+    ol { padding-left: 22px; }
+    code { font-size: 13px; word-break: break-all; }
+  </style>
+</head>
+<body>
+  <main>
+    <a href="../"><img src="../assets/wordmark-dark.svg" alt="Saybol home" width="110" height="38"></a>
+    <h1>Saybol Bench for Android</h1>
+    <p>This is not the Saybol app. It's a small test that measures whether your Android phone can run Saybol's
+      on-device voice, speech recognition and AI brain. It takes 10 to 20 minutes and sends nothing anywhere:
+      you choose whether to share the results.</p>
+
+    <a class="btn" href="saybol-bench.apk" download>Download Saybol Bench (20 MB)</a>
+    <p class="muted">Android 8 or newer, 64-bit phones. The test downloads about 1.6 GB of models, so use Wi-Fi.</p>
+
+    <h2>How to run it</h2>
+    <ol>
+      <li>Tap the download button above, then open the file.</li>
+      <li>If Android asks, allow "Install unknown apps" for your browser, then tap Install.
+        If Play Protect warns you, tap More details, then Install anyway.</li>
+      <li>Open Saybol Bench, connect to Wi-Fi, unplug the charger, and tap <strong>Run all</strong>.</li>
+      <li>Allow the microphone and read the sentence aloud when asked. Then leave the phone on a table in a quiet room until it finishes.</li>
+      <li>Tap <strong>Share results</strong> and send the text to whoever asked you to test.</li>
+      <li>When you're done, tap Delete downloaded models and uninstall the app.</li>
+    </ol>
+
+    <h2>Privacy</h2>
+    <p>Everything runs on your phone. The app downloads the AI models from Hugging Face and nothing else leaves
+      your phone unless you tap Share results yourself. Your voice is not recorded or saved.</p>
+
+    <p class="muted">SHA-256 of the file: <code>6ec979e19b7c7f13ca6bc3d5a1708e9cd4d1314cfb030be70f7570782e07f860</code></p>
+  </main>
+</body>
+</html>

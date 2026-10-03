@@ -7,3 +7,4 @@ vendor/
 EnglishPartner/Web/vendor/
 .wrangler/
 __pycache__/
+site/bench/*.apk
