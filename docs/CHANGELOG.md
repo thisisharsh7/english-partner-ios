@@ -3,6 +3,13 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 4 Oct 2026
+
+- The recap tells you how often you spoke: "You spoke 14 times, 11 in your own words." Lines read word
+  for word from a hint don't count as your own words; lines you adapted do. Free chats get this line too.
+- No more daily streak. The recap now says "spoken on 9 days" (days with at least a minute of speaking),
+  a count that never goes back to zero.
+
 ## 3 Oct 2026
 
 - Better "say it better" tips (uncommitted). The recap now catches many more everyday mistakes on every

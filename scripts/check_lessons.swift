@@ -1,5 +1,5 @@
 // Assert checks for the lesson logic that doesn't need the phone: the catalogue, keyword goals,
-// the completion rule, streaks, progress save/load, the recap's "say it better" filter, and the
+// the completion rule, days spoken, progress save/load, the recap's "say it better" filter, and the
 // in-call practice flow (pick order, offer rules, yes/no, spoken requests vs mentions).
 // Run: scripts/check_lessons.sh
 
@@ -68,26 +68,29 @@ struct CheckLessons {
         expect(abs(Lesson.ringProgress(elapsed: 120, minutes: 4, spoken: 20, speakSeconds: 80) - 0.25) < 0.001, "ring follows the slower of the two")
         expect(Lesson.ringProgress(elapsed: 999, minutes: 4, spoken: 999, speakSeconds: 80) == 1, "ring caps at 1")
 
-        // Streak and progress
+        // Days spoken (never resets) and progress
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(identifier: "Asia/Kolkata")!
         let today = cal.date(from: DateComponents(year: 2026, month: 9, day: 29, hour: 0, minute: 30))!
         let day = { (n: Int) in cal.date(byAdding: .day, value: -n, to: today)! }
         var p = LearnerProgress()
-        expect(p.streak(today: today, calendar: cal) == 0, "no streak at first")
+        expect(p.daysSpoken == 0, "no days at first")
         p.addSpoken(70, on: day(1), calendar: cal)
         p.addSpoken(65, on: day(2), calendar: cal)
-        expect(p.streak(today: today, calendar: cal) == 2, "today still open: counts from yesterday")
+        expect(p.daysSpoken == 2, "two days with a minute")
         p.addSpoken(30, on: today, calendar: cal)
-        expect(p.streak(today: today, calendar: cal) == 2, "30 s today doesn't count yet")
+        expect(p.daysSpoken == 2, "30 s today doesn't count yet")
         p.addSpoken(40, on: today, calendar: cal)
-        expect(p.streak(today: today, calendar: cal) == 3, "a minute today extends it")
+        expect(p.daysSpoken == 3, "a minute today counts")
         p.addSpoken(90, on: day(4), calendar: cal)
-        expect(p.streak(today: today, calendar: cal) == 3, "a gap breaks it")
+        expect(p.daysSpoken == 4, "a gap doesn't reset it")
         let lateNight = cal.date(from: DateComponents(year: 2026, month: 9, day: 28, hour: 23, minute: 59))!
         expect(LearnerProgress.dayKey(lateNight, calendar: cal) == "2026-09-28" && LearnerProgress.dayKey(today, calendar: cal) == "2026-09-29",
                "days split at local midnight")
         expect(abs(p.totalSeconds - 295) < 0.001, "total seconds")
+        let oldFile = #"{"schema":1,"dailyGoalSeconds":300,"days":{"2026-09-27":70,"2026-09-28":20},"lessons":{}}"#
+        let oldLoaded = try? JSONDecoder().decode(LearnerProgress.self, from: Data(oldFile.utf8))
+        expect(oldLoaded?.daysSpoken == 1, "an older progress file still loads")
 
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("progress-check-\(UUID().uuidString).json")
         let store = ProgressStore(url: file)
@@ -505,12 +508,13 @@ struct CheckLessons {
         expect(lessonRecap(completed: false, goals: [], spoken: 75).headline == "Good practice", "a minute spoken: good practice")
         expect(lessonRecap(completed: false, goals: [], spoken: 30).headline == "Practised", "little done: practised")
         var free = CallRecap(voiceId: "af_heart", name: "Maya", seconds: 380, spoken: 160, asks: true)
-        free.streak = 3
+        free.daysSpoken = 3
         expect(free.headline == "Good practice" && free.subtitle == "Chat with Maya", "free talk headline")
-        expect(free.stats == "6:20 · you spoke 2:40 · 🔥 3 days", "free stats: \(free.stats)")
+        expect(free.stats == "6:20 · you spoke 2:40 · spoken on 3 days", "free stats: \(free.stats)")
         expect(free.primary == .done && free.secondary.isEmpty, "free talk: Done only")
-        free.streak = 1
-        expect(!free.stats.contains("🔥"), "a 1-day streak isn't shown")
+        free.daysSpoken = 1
+        expect(free.stats == "6:20 · you spoke 2:40", "one day isn't shown")
+        expect(!free.stats.contains("🔥"), "no streak")
         expect(CallRecap(voiceId: "af_heart", name: "Maya", seconds: 50, spoken: 30).headline == "Quick chat", "short free talk")
         for r in [done, declined, partial, free] {
             expect(!["Great job", "Amazing", "Excellent"].contains { r.headline.contains($0) }, "no praise headline")
@@ -519,9 +523,30 @@ struct CheckLessons {
         expect(pairs.shownPairs.isEmpty && pairs.better == nil, "pairs not written yet")
         pairs.better = [SayBetter(said: "a", better: "A."), SayBetter(said: "b", better: "B."), SayBetter(said: "c", better: "C.")]
         expect(pairs.shownPairs.count == 2 && pairs.fix(for: "c")?.better == "C.", "at most 2 pairs; the third under its line")
-        expect(pairs.hintLine == nil, "no hint line without a verbatim hint")
-        pairs.hintsVerbatim = ["I'd describe myself as hardworking."]
-        expect(pairs.hintLine == "Next time, say the hint in your own words.", "hint line")
+        // Times spoken and own words (TurnTally, turnsLine).
+        let say = SpokenTurn(route: .brain, help: .none), adapted = SpokenTurn(route: .brain, help: .used)
+        let read = SpokenTurn(route: .brain, help: .read)
+        let ctl = SpokenTurn(route: .control, help: .read), more = SpokenTurn(route: .continued, help: .none)
+        expect(TurnTally.count([]) == TurnTally(), "no turns")
+        let t = TurnTally.count(Array(repeating: say, count: 9) + [adapted, adapted, read, read, read, ctl, more])
+        expect(t.spoken == 14 && t.own == 11 && t.read == 3 && t.hinted == 5,
+               "control and continued turns don't count; adapted is own words")
+        var tl = lessonRecap(completed: true, goals: allGoals, spoken: 160)
+        expect(tl.turnsLine == nil, "no turns: no line")
+        func line(_ turns: [SpokenTurn]) -> String? { tl.turns = TurnTally.count(turns); return tl.turnsLine }
+        expect(line([ctl, more]) == nil, "only control lines: no line")
+        expect(line(Array(repeating: say, count: 9) + [adapted, adapted, read, read, read]) == "You spoke 14 times, 11 in your own words.", "mixed")
+        expect(line([say]) == "You spoke once.", "once, no hints")
+        expect(line([say, say]) == "You spoke 2 times.", "no hints: no own-words claim")
+        expect(line([adapted]) == "You spoke once, in your own words.", "once, own words")
+        expect(line([say, adapted, say]) == "You spoke 3 times, all in your own words.", "hints used, none read")
+        expect(line([read]) == "You spoke once, from a hint. Next time, try saying it your own way.", "once, read")
+        expect(line([read, read]) == "You spoke 2 times, all from hints. Next time, try saying it your own way.", "all read")
+        expect(line([say, read]) == "You spoke 2 times, 1 in your own words.", "one of two")
+        for turns in [[say], [adapted], [read], [say, read], [read, read]] {
+            let text = line(turns) ?? ""
+            expect(!text.contains("!") && !["Great", "Amazing", "Excellent", "Well done"].contains { text.contains($0) }, "no praise: \(text)")
+        }
         expect(CallRecap.pairsTimeout == 30, "the pairs give up after 30 s")
 
         print(failures == 0 ? "All lesson checks passed." : "\(failures) check(s) failed.")

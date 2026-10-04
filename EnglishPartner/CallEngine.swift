@@ -129,7 +129,7 @@ final class CallEngine {
     private(set) var lesson: Lesson?
     /// When the current lesson started: its clock, pacing, goals and recap count from here.
     private(set) var lessonStartedAt: Date?
-    /// The learner's own speaking time this call, from voice detection (every call; feeds the streak).
+    /// The learner's own speaking time this call, from voice detection (every call; feeds the day count).
     private(set) var spokenSeconds = 0.0
     /// Learner stopped -> her first word, per reply this call (speed_budget.md): median and p90 at hang-up.
     private var firstWordTimes: [Double] = []
@@ -140,6 +140,10 @@ final class CallEngine {
     var lessonElapsed: Double { lessonStartedAt.map { Date().timeIntervalSince($0) } ?? 0 }
     /// Lines before this index were said before the lesson (free talk or an earlier lesson).
     private var lessonLineStart = 0
+    /// The learner's turns this call, for the recap's "You spoke N times" (Recap.swift TurnTally).
+    private var turnLog: [SpokenTurn] = []
+    /// Turns before this index came before the lesson.
+    private var lessonTurnStart = 0
     private(set) var goalsMet: Set<String> = []
     /// The lesson's conditions were met and she's saying (or has said) its closing line; the call carries on.
     private(set) var lessonDone = false
@@ -314,6 +318,8 @@ final class CallEngine {
             hints.warmUp(level: hintLevel)
             // A new call is a new conversation: nothing carries over from the last one.
             lines = []
+            turnLog = []
+            lessonTurnStart = 0
             schedule = []
             revealTask?.cancel()
             revealTask = nil
@@ -493,7 +499,7 @@ final class CallEngine {
         if wasInCall { finishCall(seconds: callSeconds) }
     }
 
-    /// Saves the call's speaking time for the streak and ends a lesson still running (saving its
+    /// Saves the call's speaking time for the day count and ends a lesson still running (saving its
     /// attempt); then the recap for the call's last lesson, if the learner said enough in it, or
     /// after a call that stayed free talk, the light "say it better" recap (ChatTips).
     private func finishCall(seconds: Double) {
@@ -506,12 +512,12 @@ final class CallEngine {
                          times[times.count / 2], times[min(times.count - 1, Int(Double(times.count) * 0.9))], times.count))
         }
         if lesson != nil { endLesson() }
-        let streak = ProgressStore.shared.progress.streak()
-        guard let ended = endedLesson else { return finishChat(seconds: seconds, spoken: spoken, streak: streak) }
+        let days = ProgressStore.shared.progress.daysSpoken
+        guard let ended = endedLesson else { return finishChat(seconds: seconds, spoken: spoken, days: days) }
         endedLesson = nil
         var result = ended.recap
         let said = ended.said
-        result.streak = streak
+        result.daysSpoken = days
         recap = result
         guard let lesson = result.lesson?.lesson else { return }
         let llama = brain is LlamaBrain ? llamaBrain : nil
@@ -528,13 +534,14 @@ final class CallEngine {
 
     /// The free-talk recap: the same correction pipeline as lessons (rules, model, filters) over the
     /// learner's lines, with no scene. Nothing is saved: the pairs and the transcript live on the screen only.
-    private func finishChat(seconds: Double, spoken: Double, streak: Int) {
+    private func finishChat(seconds: Double, spoken: Double, days: Int) {
         let said = lines.filter(\.fromLearner).map(\.text)
         let pref = ChatTips.current()
         guard ChatTips.shows(pref, hadLesson: hadLesson, learnerTurns: said.count, spoken: spoken) else { return }
         var result = CallRecap(voiceId: voiceId, name: callName, seconds: seconds, spoken: spoken, asks: pref.asks)
         result.transcript = lines.filter { !$0.text.isEmpty }.map { CallRecap.Turn(fromLearner: $0.fromLearner, text: $0.text) }
-        result.streak = streak
+        result.turns = TurnTally.count(turnLog)
+        result.daysSpoken = days
         recap = result
         let llama = brain is LlamaBrain ? llamaBrain : nil
         Task { [weak self] in
@@ -645,6 +652,7 @@ final class CallEngine {
         hadLesson = true
         spokenAtLessonStart = spokenSeconds
         lessonLineStart = lines.count
+        lessonTurnStart = turnLog.count
         goalsMet = []
         lessonDone = false
         lessonFinished = false
@@ -693,7 +701,7 @@ final class CallEngine {
             result.lesson = CallRecap.LessonPart(lesson: lesson, completed: completed, goalsMet: goalsMet, next: next,
                                                  nextDeclined: next != nil && declinedNext == next?.id)
             result.transcript = part.map { CallRecap.Turn(fromLearner: $0.fromLearner, text: $0.text) }
-            result.hintsVerbatim = hints.events.filter { $0.matched == .verbatim }.map(\.said)
+            result.turns = TurnTally.count(Array(turnLog.suffix(from: min(lessonTurnStart, turnLog.count))))
             endedLesson = (result, said)
         }
         if inCall {
@@ -1278,10 +1286,19 @@ final class CallEngine {
         }
     }
 
+    private static func help(_ match: HintMatch?) -> SpokenTurn.Help {
+        switch match {
+        case nil: .none
+        case .verbatim?: .read
+        case .adapted?, .own?: .used
+        }
+    }
+
     private func respond(to text: String, show: Bool, turnEnd: Date? = nil, asrSecs: Double = 0, spoken: Double = 0, pace: Double = 0) {
         guard let brain, let voice, let audio else { return }
-        hints.learnerFinished(text)
+        let help = Self.help(hints.learnerFinished(text))
         spokenSeconds += spoken
+        let continued = show && lines.last?.fromLearner == true  // before the bubble is appended or merged
         // Kept talking while she was thinking (her reply was cancelled before a word): one bubble in
         // the chat, but the brain only gets the new words (it already has the earlier ones).
         if show, let last = lines.last, last.fromLearner {
@@ -1292,6 +1309,7 @@ final class CallEngine {
         // "Slow down" / "speak faster": the speed changes at once and she says a fixed line at it; a
         // question said with it still goes on to the brain, which answers at the new speed.
         if show, speedTurn(text) {
+            turnLog.append(SpokenTurn(route: .control, help: help))
             showPartial = false
             print("learner: \(text) (speed)")
             return
@@ -1299,6 +1317,7 @@ final class CallEngine {
         // "Is my English good?": an honest line from code with one thing they really said; every brain
         // flatters here. The brain hears it as her line.
         if show, let answer = Persona.englishCheck(text, recent: lines.filter(\.fromLearner).dropLast().suffix(8).map(\.text)) {
+            turnLog.append(SpokenTurn(route: .control, help: help))
             showPartial = false
             print("learner: \(text) (english check)")
             brain.said(answer)
@@ -1307,10 +1326,12 @@ final class CallEngine {
         }
         // Yes to her offer, "let's practise an HR round", "stop the practice": handled without the brain.
         if show, practiceTurn(text) {
+            turnLog.append(SpokenTurn(route: .control, help: help))  // after: lands in a new lesson's slice, not counted
             showPartial = false
             print("learner: \(text) (practice)")
             return
         }
+        if show { turnLog.append(SpokenTurn(route: continued ? .continued : .brain, help: help)) }
         let herLine = lines.last { !$0.fromLearner }?.text ?? ""
         let note = steer(for: text) ?? variety?.note(for: text)
         let speed = self.speed

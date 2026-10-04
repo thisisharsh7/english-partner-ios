@@ -117,7 +117,7 @@ struct TurnGate {
         self.pacing = pacing
     }
 
-    /// Seconds of the learner's own speech in this turn (lesson speaking time and the streak): only
+    /// Seconds of the learner's own speech in this turn (lesson speaking time and the day count): only
     /// chunks at their level, so a TV in the background doesn't count.
     var learnerSeconds: Double { Double(learnerChunks) * Self.chunkSecs }
     /// Share of this turn's speech that was at the learner's level.

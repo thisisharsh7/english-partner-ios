@@ -1,5 +1,36 @@
 import Foundation
 
+/// One learner turn as the recap counts it, logged by CallEngine.respond. Dropped turns (background
+/// voices, fillers, backchannels) never reach it. `continued`: more words added to the learner's
+/// last bubble while she was thinking; `control`: a speed command, "Is my English good?" or a
+/// lesson yes/no/stop, answered with a fixed line.
+struct SpokenTurn: Equatable {
+    enum Route: Equatable { case brain, continued, control }
+    /// Hints on that turn: not opened, opened (said in their own words or adapted), read word for word.
+    enum Help: Equatable { case none, used, read }
+    let route: Route
+    let help: Help
+}
+
+/// Times the learner spoke (turns to her, one per bubble) and how many came from a hint read word
+/// for word. Adapted counts as own words. ai_tutor_study_lessons.md 4.1.
+struct TurnTally: Equatable {
+    var spoken = 0
+    var read = 0
+    var hinted = 0  // turns with the hints opened
+    var own: Int { spoken - read }
+
+    static func count(_ turns: [SpokenTurn]) -> TurnTally {
+        var t = TurnTally()
+        for turn in turns where turn.route == .brain {
+            t.spoken += 1
+            if turn.help != .none { t.hinted += 1 }
+            if turn.help == .read { t.read += 1 }
+        }
+        return t
+    }
+}
+
 /// What the one recap screen after a call shows (CallRecapView), for a lesson and for free talk alike:
 /// the parts that don't apply are simply absent. Pure rules (headline, stats, buttons), checked by
 /// scripts/check_lessons.sh. Research notes: lesson_start_end_ux.md 4.2-4.3.
@@ -18,10 +49,10 @@ struct CallRecap: Identifiable {
     /// Her lines and the learner's (the lesson part, or the whole free-talk call). In memory only,
     /// never saved, so the privacy page stays true.
     var transcript: [Turn] = []
-    /// What the learner said word for word from a hint.
-    var hintsVerbatim: [String] = []
-    /// Days in a row with a minute spoken, after this call.
-    var streak = 0
+    /// The lesson part's turns, or the whole free-talk call's.
+    var turns = TurnTally()
+    /// Days with a minute spoken, ever, after this call (never goes down).
+    var daysSpoken = 0
 
     struct LessonPart {
         let lesson: Lesson
@@ -48,16 +79,25 @@ struct CallRecap: Identifiable {
         return lesson.completed ? lesson.lesson.title : "\(lesson.lesson.title) · one more go to finish"
     }
 
-    /// One line: time, own speaking, goals (lessons), and the streak from 2 days.
+    /// One line: time, own speaking, goals (lessons), and the days spoken from 2.
     var stats: String {
         var parts = [Self.clock(seconds), "you spoke \(Self.clock(spoken))"]
         if let lesson { parts.append("\(lesson.goalsMet.count) of \(lesson.lesson.goals.count) goals") }
-        if streak >= 2 { parts.append("🔥 \(streak) days") }
+        if daysSpoken >= 2 { parts.append("spoken on \(daysSpoken) days") }
         return parts.joined(separator: " · ")
     }
 
-    /// Only when true: the learner read a hint out word for word.
-    var hintLine: String? { hintsVerbatim.isEmpty ? nil : "Next time, say the hint in your own words." }
+    /// Under the stats line: how often the learner spoke and how much was their own words (section 3
+    /// of spec_spoken_turns_recap.md). Nil when they didn't speak to her.
+    var turnsLine: String? {
+        let n = turns.spoken, own = turns.own
+        guard n > 0 else { return nil }
+        let times = n == 1 ? "once" : "\(n) times"
+        if turns.hinted == 0 { return "You spoke \(times)." }
+        if own == n { return "You spoke \(times), \(n == 1 ? "in your own words" : "all in your own words")." }
+        if own == 0 { return "You spoke \(times), \(n == 1 ? "from a hint" : "all from hints"). Next time, try saying it your own way." }
+        return "You spoke \(times), \(own) in your own words."
+    }
 
     /// An unfinished lesson only: the unmet goals (at most 2), the one goal list on the screen.
     var nextTime: [Lesson.Goal] {

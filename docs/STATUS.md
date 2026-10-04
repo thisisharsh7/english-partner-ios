@@ -4,7 +4,20 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 3 Oct 2026 (she watches you; brain quality)
+Last updated: 4 Oct 2026 (times spoken in the recap; she watches you; brain quality)
+
+## Times spoken in the recap, streak out (4 Oct; spec: spec_spoken_turns_recap.md)
+
+The recap's line under the stats is now "You spoke 14 times, 11 in your own words." (lesson part only,
+or the whole free-talk call; free talk gets it too now). It replaces the old hint line (details budget).
+CallEngine logs one `SpokenTurn` per learner turn in `respond` (route brain / continued / control, help
+none / used / read from `HintEngine.learnerFinished`); `TurnTally` (Recap.swift) counts brain turns only,
+adapted hints count as own words, and "all in your own words" is only claimed when hints were opened.
+The daily streak is gone: `LearnerProgress.streak` removed, `streakSeconds` -> `daySeconds`, new
+`daysSpoken` (days with a minute, never goes down); the stats line says "spoken on N days" from 2 days.
+progress.json unchanged (old files load; assert). Checks: check_lessons (new turns-line, days-spoken and
+old-file asserts), compile. Not on the phone yet; Mac app port not done (spec section 7). Open point:
+"you spoke 2:40" then "You spoke 14 times" repeats "spoke" (owner: keep as is).
 
 ## She watches you (3 Oct; spec: character_watching_presence.md items 1-4)
 
@@ -240,7 +253,7 @@ Top optimisations (not built; owner to choose):
   tv_background_voices.md. To verify on the phone: TV 2-3 m away, AGC-off recognition, the
   "learner level" / "ignored a turn" logs. Not yet ported to the Mac app.
 - **Lessons** (29 Sep, uncommitted, awaiting the owner's review and a device run): 12 lessons in
-  `Lessons/lessons.json` (Lesson.swift), progress and streak in `progress.json` (Progress.swift),
+  `Lessons/lessons.json` (Lesson.swift), progress (minutes spoken each day) in `progress.json` (Progress.swift),
   lesson prompts in Persona/Brain/LlamaBrain, lesson mode in CallEngine (speaking seconds from
   voice detection, keyword goals plus an Apple-model check, steer line, closing line, partial
   saves), screens in LessonHUD/RecapView (entry: seamless, above). Complete = time (or every goal) + own

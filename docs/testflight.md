@@ -35,7 +35,7 @@ Why "Data Not Collected" is accurate: Apple counts data as collected only when i
 
 - Speech recognition, replies and voices all run on the iPhone (Apple SpeechAnalyzer, Foundation Models or llama.cpp, Kokoro). No server, no account.
 - No analytics, no ads, no tracking SDKs; `PrivacyInfo.xcprivacy` declares no tracking and no collected data types.
-- What the app keeps (progress.json with streak, lesson records and the last "say it better" pairs; UserDefaults with settings and the voice level) stays on the phone and is never uploaded. Audio is never recorded; the call's text lives in memory only and is cleared when the next call starts.
+- What the app keeps (progress.json with minutes spoken each day, lesson records and the last "say it better" pairs; UserDefaults with settings and the voice level) stays on the phone and is never uploaded. Audio is never recorded; the call's text lives in memory only and is cleared when the next call starts.
 - The only network use is model downloads from huggingface.co and Apple, which send no personal data.
 - "Report This Reply" is a mailto link: the learner's own Mail app, and they choose to send it. Apple's guidance treats that as user-initiated, not collection.
 - TestFlight crash reports and feedback are collected by Apple, not by the app.

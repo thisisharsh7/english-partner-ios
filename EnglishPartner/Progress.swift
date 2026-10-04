@@ -3,7 +3,7 @@ import Observation
 
 /// What the learner has done, in one small JSON file (Application Support/progress.json), so
 /// Reset Saybol deletes it with everything else. Seconds are the learner's own speaking time
-/// (voice detection), from lessons and free calls alike: the streak is about speaking, not lessons.
+/// (voice detection), from lessons and free calls alike: the day count is about speaking, not lessons.
 struct LearnerProgress: Codable, Equatable {
     var schema = 1
     var level: Level?
@@ -68,28 +68,16 @@ struct LearnerProgress: Codable, Equatable {
         offers?.pausedUntil = nil
     }
 
-    /// A day counts toward the streak at one minute spoken: a low bar, no freezes, no XP.
-    static let streakSeconds = 60.0
+    /// A day counts as spoken at one minute: a low bar, no freezes, no XP.
+    static let daySeconds = 60.0
 
     static func dayKey(_ date: Date, calendar: Calendar = .current) -> String {
         let c = calendar.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
 
-    /// Days in a row with a minute spoken, counting back from today, or from yesterday while today
-    /// is still short of it (the streak isn't lost until the day is over).
-    func streak(today: Date = Date(), calendar: Calendar = .current) -> Int {
-        var day = calendar.startOfDay(for: today)
-        if (days[Self.dayKey(day, calendar: calendar)] ?? 0) < Self.streakSeconds {
-            day = calendar.date(byAdding: .day, value: -1, to: day)!
-        }
-        var count = 0
-        while (days[Self.dayKey(day, calendar: calendar)] ?? 0) >= Self.streakSeconds {
-            count += 1
-            day = calendar.date(byAdding: .day, value: -1, to: day)!
-        }
-        return count
-    }
+    /// Days with a minute spoken, ever: a count that never goes down (no streak to lose).
+    var daysSpoken: Int { days.values.filter { $0 >= Self.daySeconds }.count }
 
     func seconds(on date: Date = Date(), calendar: Calendar = .current) -> Double {
         days[Self.dayKey(date, calendar: calendar)] ?? 0

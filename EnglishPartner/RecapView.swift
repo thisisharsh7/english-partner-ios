@@ -53,8 +53,8 @@ struct CallRecapView: View {
             Text(recap.headline).font(.title2.bold()).fontDesign(.rounded)
             Text(recap.subtitle).font(.subheadline).foregroundStyle(.white.opacity(0.8))
             Text(recap.stats).font(.footnote).monospacedDigit().foregroundStyle(.white.opacity(0.8)).padding(.top, 2)
-            if let hint = recap.hintLine {
-                Text(hint).font(.footnote).foregroundStyle(.secondary)
+            if let line = recap.turnsLine {
+                Text(line).font(.footnote).foregroundStyle(.secondary)
             }
         }
         .multilineTextAlignment(.center)
