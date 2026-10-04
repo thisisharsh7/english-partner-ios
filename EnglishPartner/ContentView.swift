@@ -33,6 +33,8 @@ struct ContentView: View {
     @AppStorage(SpeakingSpeed.key) private var speakingSpeed = SpeakingSpeed.normal.rawValue
     @AppStorage(VoiceLevel.enrolledKey) private var tunedLevel: Double?
     @State private var tuneBeforeCall = false  // the one-time "Tune to your voice" before the first call
+    @State private var askGoal = false  // that sheet starts with the one-time "What are you practising for?"
+    @State private var tuneAfter = true  // and goes on to tuning (not when that was offered before)
     @State private var pendingCall: (() -> Void)?
     @State private var tuneInSettings = false
     @State private var micMode = MicMode.name
@@ -91,7 +93,7 @@ struct ContentView: View {
             pendingCall = nil
             go?()  // the call starts whether they tuned or skipped
         }) {
-            TuneView(call: call, beforeCall: true) { tuneBeforeCall = false }
+            TuneView(call: call, beforeCall: true, askGoal: askGoal, tuneAfter: tuneAfter) { tuneBeforeCall = false }
                 .presentationDetents([.large])
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
@@ -175,15 +177,19 @@ struct ContentView: View {
     }
 
     /// Every call opens as a video call with the chosen character; `practise` (from the recap) starts
-    /// that lesson right after her greeting. Before the very first call, "Tune to your voice" is
-    /// offered once (skippable).
+    /// that lesson right after her greeting. Before the first call, one sheet asks what the learner is
+    /// practising for and then offers "Tune to your voice", each once and skippable.
     private func startCall(practise: Lesson? = nil) {
         call.recap = nil
         videoMode = true
         let go = { Task { await call.start(practise: practise) } }
         let defaults = UserDefaults.standard
-        guard !defaults.bool(forKey: VoiceLevel.offeredKey), VoiceLevel.enrolled() == nil else { _ = go(); return }
-        defaults.set(true, forKey: VoiceLevel.offeredKey)
+        let needsGoal = ProgressStore.shared.progress.goalAsked != true
+        let needsTune = !defaults.bool(forKey: VoiceLevel.offeredKey) && VoiceLevel.enrolled() == nil
+        guard needsGoal || needsTune else { _ = go(); return }
+        if needsTune { defaults.set(true, forKey: VoiceLevel.offeredKey) }
+        askGoal = needsGoal
+        tuneAfter = needsTune
         pendingCall = { _ = go() }
         tuneBeforeCall = true
     }
@@ -453,6 +459,13 @@ struct ContentView: View {
                 .foregroundStyle(.primary)
             } footer: {
                 Text("\(name) only answers a voice as loud as yours.")
+            }
+            Section {
+                NavigationLink { GoalSettingsView() } label: {
+                    LabeledContent("What I'm Practising For", value: ProgressStore.shared.progress.learnerGoal?.short ?? "Not set")
+                }
+            } footer: {
+                Text("Lessons \(name) offers start with this.")
             }
             Section {
                 Button { MicMode.showPicker(inCall: call.inCall) } label: {
@@ -1054,5 +1067,49 @@ extension PracticeSummary.Env {
                     accent: accent, patience: TurnPacing.Patience.current().title,
                     speed: SpeakingSpeed.current().title, micMode: MicMode.name,
                     holdToTalk: UserDefaults.standard.bool(forKey: "holdToTalk"))
+    }
+}
+
+/// Settings > Listening > What I'm Practising For: the goal, and the date for interviews and exams.
+private struct GoalSettingsView: View {
+    var body: some View {
+        let progress = ProgressStore.shared.progress
+        let today = Calendar.current.startOfDay(for: Date())
+        let soon = Calendar.current.date(byAdding: .day, value: 3, to: today) ?? today
+        let range = today...(Calendar.current.date(byAdding: .day, value: 365, to: today) ?? today)
+        let day = progress.goalDay.flatMap { LearnerProgress.date(fromKey: $0) }
+        Form {
+            Section {
+                Picker("Practising For", selection: Binding(
+                    get: { ProgressStore.shared.progress.learnerGoal },
+                    set: { g in ProgressStore.shared.update { $0.setGoal(g, day: day) } })) {
+                    Text("Not set").tag(LearnerGoal?.none)
+                    ForEach(LearnerGoal.allCases) { Text($0.title).tag(Optional($0)) }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            } footer: {
+                if progress.learnerGoal?.hasDate != true { Text("Stays on this iPhone.") }
+            }
+            if let goal = progress.learnerGoal, goal.hasDate {
+                Section {
+                    Toggle("I know the date", isOn: Binding(
+                        get: { ProgressStore.shared.progress.goalDay != nil },
+                        set: { on in ProgressStore.shared.update { $0.setGoal(goal, day: on ? soon : nil) } }))
+                    if let day {
+                        DatePicker("Date", selection: Binding(
+                            get: { day },
+                            set: { d in ProgressStore.shared.update { $0.setGoal(goal, day: d) } }),
+                                   in: range, displayedComponents: .date)
+                    }
+                } header: {
+                    Text("When is it?")
+                } footer: {
+                    Text("Stays on this iPhone.")
+                }
+            }
+        }
+        .navigationTitle("Practising For")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

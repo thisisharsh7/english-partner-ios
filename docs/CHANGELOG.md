@@ -5,6 +5,12 @@ people would notice (the full list is `git log`).
 
 ## 4 Oct 2026
 
+- "What are you practising for?" Before your first call (or your next one, if you've called before) Saybol
+  asks once: a job interview, a college or visa interview, an exam like IELTS, work calls, everyday English
+  or just for fun, plus the date for interviews and exams. Her lesson offers start with lessons for it, her
+  greeting says "Your interview is in three days.", the day before it she warms you up with Tell me about
+  yourself, and afterwards she asks how it went. Change it in Settings > Listening.
+
 - The recap tells you how often you spoke: "You spoke 14 times, 11 in your own words." Lines read word
   for word from a hint don't count as your own words; lines you adapted do. Free chats get this line too.
 - No more daily streak. The recap now says "spoken on 9 days" (days with at least a minute of speaking),

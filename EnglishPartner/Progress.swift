@@ -11,6 +11,11 @@ struct LearnerProgress: Codable, Equatable {
     var days: [String: Double] = [:]           // "2026-09-29": seconds spoken that day
     var lessons: [String: LessonRecord] = [:]  // by lesson id; unknown ids (removed lessons) are kept
     var offers: Offers?                        // when she last offered a lesson (optional: older files lack it)
+    // "What are you practising for?": optional, because synthesized Decodable ignores defaults and a
+    // missing non-optional key would make every older file load as empty progress.
+    var goal: String?                          // LearnerGoal raw value; nil = none (skipped, or not asked yet)
+    var goalDay: String?                       // the interview or exam day as a day key; nil = no date or "I'm not sure"
+    var goalAsked: Bool?                       // the Welcome goal step was shown (answered or skipped)
 
     struct LessonRecord: Codable, Equatable {
         var attempts = 0
@@ -66,6 +71,34 @@ struct LearnerProgress: Codable, Equatable {
         guard offers?.declines ?? 0 > 0 || offers?.pausedUntil != nil else { return }
         offers?.declines = 0
         offers?.pausedUntil = nil
+    }
+
+    var learnerGoal: LearnerGoal? { goal.flatMap(LearnerGoal.init) }
+
+    /// Sets or clears the goal. A goal without a date (work calls, everyday, fun) drops any day.
+    mutating func setGoal(_ g: LearnerGoal?, day: Date?, calendar: Calendar = .current) {
+        goal = g?.rawValue
+        goalDay = (g?.hasDate == true) ? day.map { Self.dayKey($0, calendar: calendar) } : nil
+        goalAsked = true
+    }
+
+    /// Whole days from today to the goal day: 3 = in three days, 0 = today, -1 = yesterday, nil = no day.
+    func goalDaysLeft(_ today: Date = Date(), calendar: Calendar = .current) -> Int? {
+        guard learnerGoal?.hasDate == true, let key = goalDay, let day = Self.date(fromKey: key, calendar: calendar) else { return nil }
+        return calendar.dateComponents([.day], from: calendar.startOfDay(for: today), to: day).day
+    }
+
+    /// The day has passed: she asks how it went on the next call, once.
+    func goalFollowUpDue(_ today: Date = Date(), calendar: Calendar = .current) -> Bool { (goalDaysLeft(today, calendar: calendar) ?? 0) < 0 }
+
+    /// After she asked: keep the goal, drop the old date (Settings takes a new one).
+    mutating func goalFollowedUp() { goalDay = nil }
+
+    /// "2026-10-09" as the start of that day; nil if it's malformed.
+    static func date(fromKey key: String, calendar: Calendar = .current) -> Date? {
+        let p = key.split(separator: "-").compactMap { Int($0) }
+        guard p.count == 3 else { return nil }
+        return calendar.date(from: DateComponents(year: p[0], month: p[1], day: p[2]))
     }
 
     /// A day counts as spoken at one minute: a low bar, no freezes, no XP.

@@ -9,6 +9,66 @@ enum Level: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+/// "What are you practising for?" (Welcome sheet, Settings > Listening). It picks the lesson order and
+/// her greeting. Stored in progress.json as a raw string, so an unknown value from a newer build can't
+/// break decoding. Here, not in Progress.swift, because the lesson order and lines in this file use it
+/// and check_variety / hints_check compile this file without Progress.swift.
+enum LearnerGoal: String, CaseIterable, Identifiable {
+    case jobInterview, admissionInterview, exam, workCalls, everyday, fun
+    var id: String { rawValue }
+
+    /// Welcome buttons and the Settings picker.
+    var title: String {
+        switch self {
+        case .jobInterview: "A job interview"
+        case .admissionInterview: "A college or visa interview"
+        case .exam: "An exam like IELTS"
+        case .workCalls: "Work calls and meetings"
+        case .everyday: "Everyday English"
+        case .fun: "Just for fun"
+        }
+    }
+
+    /// The value in the Settings row.
+    var short: String {
+        switch self {
+        case .jobInterview: "Job interview"
+        case .admissionInterview: "College or visa"
+        case .exam: "Exam"
+        case .workCalls: "Work calls"
+        case .everyday: "Everyday"
+        case .fun: "For fun"
+        }
+    }
+
+    /// Only these ask "When is it?".
+    var hasDate: Bool { self == .jobInterview || self == .admissionInterview || self == .exam }
+
+    /// The word in the date lines: "Your {event} is in three days."
+    var event: String? {
+        switch self {
+        case .jobInterview, .admissionInterview: "interview"
+        case .exam: "exam"
+        default: nil
+        }
+    }
+
+    var isInterview: Bool { self == .jobInterview || self == .admissionInterview }
+
+    /// Lessons offered first, in this order. Each key is a lesson id or a category. The rest of the
+    /// catalogue follows in its default order.
+    var firsts: [String] {
+        switch self {
+        case .jobInterview: ["Work and career", "Fix common mistakes"]
+        case .admissionInterview: ["b1-tell-me-about-yourself", "b1-ielts-part1", "b2-hr-round", "a2-airport-checkin"]
+        case .exam: ["Exams", "Social"]
+        case .workCalls: ["b1-office-english", "b1-booking-phone", "b1-complaint", "Work and career"]
+        case .everyday: ["Everyday", "Social"]
+        case .fun: ["Social", "Everyday"]
+        }
+    }
+}
+
 struct Lesson: Codable, Identifiable, Hashable {
     let id: String            // never reused or renamed: progress is keyed by it
     let rev: Int              // bumped when the content changes enough that old results don't compare
@@ -558,13 +618,28 @@ struct LessonCatalog: Codable {
 
     /// The lesson she offers: the first one not yet completed, in that order (an unfinished attempt
     /// counts as not completed, so it comes back); everything done: the first again.
-    func pick(completed: Set<String>) -> Lesson? {
-        ordered.first { !completed.contains($0.id) } ?? ordered.first
+    /// With a goal: its order. When an interview is today or tomorrow, the pick is always Tell me about
+    /// yourself, done or not (task repetition, interview_first_plan.md quick mode).
+    func pick(completed: Set<String>, goal: LearnerGoal? = nil, daysLeft: Int? = nil) -> Lesson? {
+        if goal?.isInterview == true, let d = daysLeft, (0...1).contains(d), let intro = lesson("b1-tell-me-about-yourself") { return intro }
+        let list = ordered(for: goal)
+        return list.first { !completed.contains($0.id) } ?? list.first
+    }
+
+    /// The offer order for a goal: its `firsts` (each an id or a category, in file order within a category),
+    /// then everything else in the default order. No goal: `ordered`.
+    func ordered(for goal: LearnerGoal?) -> [Lesson] {
+        guard let goal else { return ordered }
+        var out: [Lesson] = []
+        for key in goal.firsts {
+            for l in lessons where (l.id == key || l.category == key) && !out.contains(l) { out.append(l) }
+        }
+        return out + ordered.filter { !out.contains($0) }
     }
 
     /// The lesson to offer after `id`: the next one not completed; everything done: the one after it.
-    func next(after id: String, completed: Set<String>) -> Lesson? {
-        let list = ordered
+    func next(after id: String, completed: Set<String>, goal: LearnerGoal? = nil) -> Lesson? {
+        let list = ordered(for: goal)
         if let open = list.first(where: { $0.id != id && !completed.contains($0.id) }) { return open }
         guard let i = list.firstIndex(where: { $0.id == id }), list.count > 1 else { return list.first { $0.id != id } }
         return list[(i + 1) % list.count]
@@ -665,10 +740,12 @@ enum Practice {
 
     // MARK: Her lines (fixed, so they are instant and always right)
 
-    private static func minutes(_ n: Int) -> String {
-        let words = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
-        return n < words.count ? words[n] : "\(n)"
-    }
+    private static let numbers = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
+    private static let weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+
+    /// A number as she says it: words to ten, digits after.
+    private static func number(_ n: Int) -> String { n >= 0 && n < numbers.count ? numbers[n] : "\(n)" }
+    private static func minutes(_ n: Int) -> String { number(n) }
 
     /// "Tell me about yourself, about six minutes." (a title that is a question ends its own sentence).
     private static func titled(_ lesson: Lesson) -> String {
@@ -683,9 +760,66 @@ enum Practice {
         return "Hey, good to see you! Want to do a short lesson today? \(titled(lesson)) Or we can just chat."
     }
 
-    /// Start lessons automatically (Settings): the greeting before the lesson starts.
-    static func autoStart(_ lesson: Lesson, name: String, firstEver: Bool) -> String {
+    /// "today", "tomorrow", "in three days", "in 12 days", "in about three weeks"; nil if it's 61+ days away or past.
+    static func when(_ days: Int) -> String? {
+        switch days {
+        case 0: "today"
+        case 1: "tomorrow"
+        case 2...10: "in \(number(days)) days"
+        case 11...13: "in \(days) days"
+        case 14...60: "in about \(number((days + 3) / 7)) weeks"  // 14-17 = two weeks, 18-24 = three
+        default: nil
+        }
+    }
+
+    /// The goal sentence before the offer, or nil (Just for fun, which has no lead).
+    static func lead(_ goal: LearnerGoal, days: Int?) -> String? {
+        if let event = goal.event, let d = days, let w = when(d) { return "Your \(event) is \(w)." }
+        switch goal {
+        case .jobInterview: return "Let's get you ready for your job interview."
+        case .admissionInterview: return "Let's get you ready for your interview."
+        case .exam: return "Let's get you ready for your exam."
+        case .workCalls: return "Let's get you ready for your work calls."
+        case .everyday: return "Here's some everyday English for today."
+        case .fun: return nil
+        }
+    }
+
+    /// "Want to practise Tell me about yourself? It's about six minutes, or we can just chat."
+    /// A title that's a question ends its own sentence.
+    private static func ask(_ l: Lesson) -> String {
+        let len = "about \(minutes(l.minutes)) minutes"
+        return l.title.hasSuffix("?") ? "Want to try \(l.title) It's \(len), or we can just chat."
+                                      : "Want to practise \(l.title)? It's \(len), or we can just chat."
+    }
+
+    /// The first call of the day, with a goal. With no lead (fun), it's `offer` unchanged.
+    static func goalOffer(_ l: Lesson, goal: LearnerGoal, days: Int?, name: String, firstEver: Bool, triedBefore: Bool) -> String {
+        guard let lead = lead(goal, days: days) else { return offer(l, name: name, firstEver: firstEver, triedBefore: triedBefore) }
+        if triedBefore { return "Hi again! \(lead) Last time we started \(l.title). Want another go, or shall we just chat?" }
         let hello = firstEver ? "Hi, I'm \(name)!" : "Hey, good to see you!"
+        if goal.isInterview, let d = days, d <= 1 {  // quick mode, interview_first_plan.md 5
+            return "\(hello) \(lead) Let's warm up with \(titled(l)) Or we can just chat."
+        }
+        return "\(hello) \(lead) \(ask(l))"
+    }
+
+    /// The day after the interview or exam (or later): asked once, then the date is cleared. No offer.
+    static func followUp(_ goal: LearnerGoal, days: Int, today: Date, calendar: Calendar = .current) -> String {
+        let event = goal.event ?? "interview"
+        switch days {
+        case -1: return "Hey, good to see you! Your \(event) was yesterday. How did it go?"
+        case -6 ... -2:
+            let day = calendar.date(byAdding: .day, value: days, to: today)!
+            return "Hey, good to see you! Your \(event) was on \(weekdays[calendar.component(.weekday, from: day) - 1]). How did it go?"
+        default: return "Hey, good to see you! How did your \(event) go?"
+        }
+    }
+
+    /// Start lessons automatically (Settings): the greeting before the lesson starts; with a goal,
+    /// its lead goes between the hello and today's lesson.
+    static func autoStart(_ lesson: Lesson, name: String, firstEver: Bool, lead: String? = nil) -> String {
+        let hello = (firstEver ? "Hi, I'm \(name)!" : "Hey, good to see you!") + (lead.map { " \($0)" } ?? "")
         return lesson.title.hasSuffix("?") ? "\(hello) Today's lesson: \(titled(lesson))" : "\(hello) Today's lesson is \(titled(lesson))"
     }
 
@@ -709,6 +843,13 @@ enum Practice {
     }
     /// After a finished lesson, as herself, 0.8 s after the closer: the next lesson, or none.
     /// ("Nice," marks a real event, the lesson finished, and is said only then.)
-    static func nextOffer(_ next: Lesson) -> String { "Nice, that's the lesson done. Want to try \(next.title) next, or just chat?" }
+    /// With a goal, it's named when the next lesson is one of the goal's firsts.
+    static func nextOffer(_ next: Lesson, goal: LearnerGoal? = nil) -> String {
+        if let goal, goal.event != nil || goal == .workCalls,
+           goal.firsts.contains(where: { $0 == next.id || $0 == next.category }) {
+            return "Nice, that's the lesson done. Want to try \(next.title) next for your \(goal.event ?? "work calls"), or just chat?"
+        }
+        return "Nice, that's the lesson done. Want to try \(next.title) next, or just chat?"
+    }
     static let noNext = "Nice, that's the lesson done. We can keep chatting, or hang up whenever you like."
 }

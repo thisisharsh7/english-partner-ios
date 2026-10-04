@@ -650,6 +650,95 @@ struct CheckLessons {
             expect(fallback.contains("First used: 8 days ago"), "first use from progress days")
         }
 
+        // What are you practising for? (spec_practice_goal.md 6): order, lines, past date, storage.
+        do {
+            var cal = Calendar(identifier: .gregorian)
+            cal.timeZone = TimeZone(identifier: "UTC")!
+            let today = cal.date(from: DateComponents(year: 2026, month: 10, day: 6, hour: 10))!  // a Tuesday
+            expect(catalog.ordered(for: nil).map(\.id) == catalog.ordered.map(\.id), "no goal: default order")
+            for g in LearnerGoal.allCases {
+                let o = catalog.ordered(for: g)
+                expect(o.count == catalog.lessons.count && Set(o.map(\.id)) == Set(catalog.lessons.map(\.id)), "\(g): every lesson once")
+                for k in g.firsts { expect(catalog.lessons.contains { $0.id == k || $0.category == k }, "\(g): key \(k) exists") }
+            }
+            func first(_ g: LearnerGoal, _ n: Int) -> [String] { Array(catalog.ordered(for: g).prefix(n).map(\.id)) }
+            expect(first(.jobInterview, 3) == ["b1-tell-me-about-yourself", "b2-hr-round", "b1-office-english"], "job interview order")
+            expect(first(.admissionInterview, 4) == ["b1-tell-me-about-yourself", "b1-ielts-part1", "b2-hr-round", "a2-airport-checkin"], "college/visa order")
+            expect(first(.exam, 2) == ["b1-ielts-part1", "b2-ielts-part2"], "exam: IELTS first")
+            expect(first(.workCalls, 3) == ["b1-office-english", "b1-booking-phone", "b1-complaint"], "work calls: office and phone")
+            expect(first(.everyday, 2) == ["a1-nice-to-meet-you", "a2-coffee-wifi"], "everyday: cafe first")
+            expect(first(.fun, 2) == ["a2-small-talk", "a2-weekend"], "fun: small talk first")
+            expect(catalog.pick(completed: ["b1-ielts-part1"], goal: .exam)?.id == "b2-ielts-part2", "exam pick skips a done lesson")
+            expect(catalog.next(after: "b1-tell-me-about-yourself", completed: ["b1-tell-me-about-yourself"], goal: .jobInterview)?.id == "b2-hr-round", "next follows the goal")
+            expect(catalog.pick(completed: ["b1-tell-me-about-yourself"], goal: .jobInterview, daysLeft: 1)?.id == "b1-tell-me-about-yourself", "interview tomorrow: intro again")
+            expect(catalog.pick(completed: ["b1-tell-me-about-yourself"], goal: .jobInterview, daysLeft: 3)?.id == "b2-hr-round", "3 days: normal order")
+
+            // Days-until wording
+            var p = LearnerProgress()
+            p.setGoal(.jobInterview, day: cal.date(byAdding: .day, value: 3, to: today), calendar: cal)
+            expect(p.goalDaysLeft(today, calendar: cal) == 3 && p.goalDay == "2026-10-09", "3 days left, stored as a day key")
+            expect(Practice.when(0) == "today" && Practice.when(1) == "tomorrow" && Practice.when(3) == "in three days", "when: near")
+            expect(Practice.when(12) == "in 12 days" && Practice.when(14) == "in about two weeks" && Practice.when(21) == "in about three weeks", "when: weeks")
+            expect(Practice.when(61) == nil && Practice.when(-1) == nil, "when: far or past")
+            let intro = catalog.lesson("b1-tell-me-about-yourself")!
+            expect(Practice.goalOffer(intro, goal: .jobInterview, days: 3, name: "Maya", firstEver: false, triedBefore: false)
+                   == "Hey, good to see you! Your interview is in three days. Want to practise Tell me about yourself? It's about six minutes, or we can just chat.", "3-day line")
+            expect(Practice.goalOffer(intro, goal: .jobInterview, days: 1, name: "Maya", firstEver: false, triedBefore: false)
+                   == "Hey, good to see you! Your interview is tomorrow. Let's warm up with Tell me about yourself, about six minutes. Or we can just chat.", "tomorrow line")
+            let ielts = catalog.lesson("b1-ielts-part1")!, office = catalog.lesson("b1-office-english")!
+            expect(Practice.goalOffer(ielts, goal: .exam, days: 0, name: "Maya", firstEver: false, triedBefore: false)
+                   == "Hey, good to see you! Your exam is today. Want to practise IELTS Speaking Part 1? It's about five minutes, or we can just chat.", "exam today line")
+            expect(Practice.goalOffer(intro, goal: .jobInterview, days: nil, name: "Maya", firstEver: false, triedBefore: false)
+                   .hasPrefix("Hey, good to see you! Let's get you ready for your job interview. Want to practise Tell me about yourself?"), "no date line")
+            expect(Practice.goalOffer(office, goal: .workCalls, days: nil, name: "Maya", firstEver: false, triedBefore: false)
+                   == "Hey, good to see you! Let's get you ready for your work calls. Want to practise Office English for global calls? It's about three minutes, or we can just chat.", "work calls line")
+            expect(Practice.lead(.exam, days: 0) == "Your exam is today.", "exam today")
+            expect(Practice.lead(.jobInterview, days: nil) == "Let's get you ready for your job interview.", "no date")
+            expect(Practice.lead(.fun, days: nil) == nil, "fun: no lead")
+            expect(Practice.goalOffer(intro, goal: .fun, days: nil, name: "Maya", firstEver: true, triedBefore: false)
+                   == Practice.offer(intro, name: "Maya", firstEver: true, triedBefore: false), "fun keeps the plain offer")
+            expect(Practice.autoStart(intro, name: "Maya", firstEver: false, lead: "Your interview is in three days.")
+                   == "Hey, good to see you! Your interview is in three days. Today's lesson is Tell me about yourself, about six minutes.", "auto start with a lead")
+            expect(Practice.autoStart(intro, name: "Maya", firstEver: false) == "Hey, good to see you! Today's lesson is Tell me about yourself, about six minutes.", "auto start unchanged")
+            let hr = catalog.lesson("b2-hr-round")!
+            expect(Practice.nextOffer(hr, goal: .jobInterview) == "Nice, that's the lesson done. Want to try HR round next for your interview, or just chat?", "next offer names the goal")
+            expect(Practice.nextOffer(hr, goal: .everyday) == Practice.nextOffer(hr), "next offer: not one of the goal's lessons")
+            let weekend = catalog.lesson("a2-weekend")!
+            for g in LearnerGoal.allCases {
+                let line = Practice.goalOffer(weekend, goal: g, days: g.hasDate ? 3 : nil, name: "Maya", firstEver: false, triedBefore: false)
+                expect(!line.contains("\"") && !line.contains("??"), "\(g): no quotes, no double question mark")
+            }
+
+            // Past date
+            expect(Practice.followUp(.jobInterview, days: -1, today: today, calendar: cal) == "Hey, good to see you! Your interview was yesterday. How did it go?", "yesterday")
+            expect(Practice.followUp(.jobInterview, days: -3, today: today, calendar: cal).contains("was on Saturday."), "weekday name")
+            expect(Practice.followUp(.exam, days: -10, today: today, calendar: cal) == "Hey, good to see you! How did your exam go?", "long ago")
+            p.setGoal(.jobInterview, day: cal.date(byAdding: .day, value: -1, to: today), calendar: cal)
+            expect(p.goalFollowUpDue(today, calendar: cal), "past date: follow-up due")
+            p.goalFollowedUp()
+            expect(!p.goalFollowUpDue(today, calendar: cal) && p.goalDay == nil && p.learnerGoal == .jobInterview, "asked once: date cleared, goal kept")
+            p.setGoal(.workCalls, day: today, calendar: cal)
+            expect(p.goalDay == nil && p.goalDaysLeft(today, calendar: cal) == nil, "work calls never keep a date")
+            p.setGoal(nil, day: nil, calendar: cal)
+            expect(p.learnerGoal == nil && p.goalAsked == true, "skipped: no goal, not asked again")
+
+            // Storage
+            let old = #"{"schema":1,"level":"A2","dailyGoalSeconds":300,"days":{"2026-10-01":90},"lessons":{}}"#
+            let oldP = try! JSONDecoder().decode(LearnerProgress.self, from: Data(old.utf8))
+            expect(oldP.level == .a2 && oldP.goal == nil && oldP.goalAsked == nil, "an old progress.json still loads")
+            let future = #"{"schema":1,"goal":"bootcamp","days":{"2026-10-01":90},"lessons":{},"dailyGoalSeconds":300}"#
+            let futP = try! JSONDecoder().decode(LearnerProgress.self, from: Data(future.utf8))
+            expect(futP.learnerGoal == nil && futP.days.count == 1, "an unknown goal doesn't wipe the file")
+            let goalFile = FileManager.default.temporaryDirectory.appendingPathComponent("goal-check-\(UUID().uuidString).json")
+            let goalStore = ProgressStore(url: goalFile)
+            goalStore.update { $0.setGoal(.exam, day: Date().addingTimeInterval(5 * 86400)) }
+            let goalReloaded = ProgressStore(url: goalFile)
+            expect(goalReloaded.progress.learnerGoal == .exam && goalReloaded.progress.goalDay != nil && goalReloaded.progress.goalAsked == true,
+                   "goal and day saved")
+            goalReloaded.reset()
+            expect(ProgressStore(url: goalFile).progress == LearnerProgress() && goalReloaded.progress.goal == nil, "reset clears the goal")
+        }
+
         print(failures == 0 ? "All lesson checks passed." : "\(failures) check(s) failed.")
         exit(failures == 0 ? 0 : 1)
     }

@@ -161,10 +161,86 @@ struct TuneView: View {
     let call: CallEngine
     /// Before the first call: "Skip" and "Start the call" instead of "Cancel" and "Done".
     var beforeCall = false
+    /// Before a call: "What are you practising for?" first (once, skippable).
+    var askGoal = false
+    /// After the question, go on to tuning (false when tuning was offered before).
+    var tuneAfter = true
     let finish: () -> Void
     @State private var tune = VoiceTune()
+    @State private var goalAnswered = false
+    @State private var pendingGoal: LearnerGoal?  // tapped, waiting for "When is it?"
+    @State private var goalDate = Calendar.current.date(byAdding: .day, value: 3, to: Date()) ?? Date()
 
     var body: some View {
+        if askGoal && !goalAnswered { goalStep } else { tuneStep }
+    }
+
+    /// Six answers; the interview and exam ones ask for the date next (same view, no push). Skip or a
+    /// swipe stores "asked" with no goal, so it doesn't come back; Settings can set it later.
+    private var goalStep: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    if let goal = pendingGoal {
+                        Text("When is it?").font(.title2.bold())
+                        DatePicker("", selection: $goalDate,
+                                   in: Calendar.current.startOfDay(for: Date())...(Calendar.current.date(byAdding: .day, value: 365, to: Date()) ?? Date()),
+                                   displayedComponents: .date)
+                            .datePickerStyle(.graphical)
+                            .labelsHidden()
+                        VStack(spacing: 12) {
+                            Button { answerGoal(goal, day: goalDate) } label: {
+                                Text("Next").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
+                            }
+                            .buttonStyle(.glassProminent).tint(.accentColor)
+                            Button { answerGoal(goal, day: nil) } label: {
+                                Text("I'm not sure").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
+                            }
+                            .buttonStyle(.glass)
+                        }
+                    } else {
+                        Text("What are you practising for?").font(.title2.bold())
+                        Text("\(name) will pick lessons for it. You can change this in Settings.").foregroundStyle(.secondary)
+                        VStack(spacing: 12) {
+                            ForEach(LearnerGoal.allCases) { g in
+                                Button { g.hasDate ? (pendingGoal = g) : answerGoal(g, day: nil) } label: {
+                                    Text(g.title).font(.headline).frame(maxWidth: .infinity, minHeight: 44)
+                                }
+                                .buttonStyle(.glass)
+                            }
+                        }
+                    }
+                }
+                .padding(20)
+            }
+            .navigationTitle("Welcome")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    // On the date part the learner did answer the main question: keep it, with no day.
+                    Button("Skip") { if let goal = pendingGoal { answerGoal(goal, day: nil) } else { skipGoal() } }
+                }
+            }
+        }
+        // Swiped away: asked, so the question doesn't come back.
+        .onDisappear { if ProgressStore.shared.progress.goalAsked == nil { ProgressStore.shared.update { $0.goalAsked = true } } }
+    }
+
+    private func answerGoal(_ g: LearnerGoal, day: Date?) {
+        ProgressStore.shared.update { $0.setGoal(g, day: day) }
+        goalDone()
+    }
+
+    private func skipGoal() {
+        ProgressStore.shared.update { $0.goalAsked = true }
+        goalDone()
+    }
+
+    private func goalDone() {
+        if tuneAfter { goalAnswered = true } else { finish() }
+    }
+
+    private var tuneStep: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {

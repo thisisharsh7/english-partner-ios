@@ -255,21 +255,30 @@ final class CallEngine {
             // for 3 days), or the lesson straight away with Start Practice Automatically.
             let progress = ProgressStore.shared.progress
             let firstEver = progress.days.isEmpty && progress.lessons.isEmpty
-            let pick = LessonCatalog.shared.pick(completed: progress.completed)
+            let goal = progress.learnerGoal
+            let days = progress.goalDaysLeft()
+            let pick = LessonCatalog.shared.pick(completed: progress.completed, goal: goal, daysLeft: days)
             let lastGreeting = UserDefaults.standard.string(forKey: "lastGreeting")
             var greeting = Persona.greeting(name: name, voice: voiceId, last: lastGreeting)
             var autoLesson = practise
             var offerNow: Offer?
+            var followedUp = false
             if let practise {
                 let retry = (ProgressStore.shared.record(practise.id)?.attempts ?? 0) > 0
                 greeting = Practice.again(practise, retry: retry)
+            } else if let goal, let d = days, d < 0 {
+                // The interview or exam day has passed: "How did it go?", once (the date is cleared).
+                greeting = Practice.followUp(goal, days: d, today: Date())
+                followedUp = true
             } else if progress.firstCallToday(), let pick {
                 if UserDefaults.standard.bool(forKey: Self.autoPracticeKey) {
                     autoLesson = pick
-                    greeting = Practice.autoStart(pick, name: name, firstEver: firstEver)
+                    greeting = Practice.autoStart(pick, name: name, firstEver: firstEver,
+                                                  lead: goal.flatMap { Practice.lead($0, days: days) })
                 } else if progress.offerDue() {
                     let tried = (ProgressStore.shared.record(pick.id)?.attempts ?? 0) > 0
-                    greeting = Practice.offer(pick, name: name, firstEver: firstEver, triedBefore: tried)
+                    greeting = goal.map { Practice.goalOffer(pick, goal: $0, days: days, name: name, firstEver: firstEver, triedBefore: tried) }
+                        ?? Practice.offer(pick, name: name, firstEver: firstEver, triedBefore: tried)
                     offerNow = Offer(lesson: pick, kind: .start)
                 }
             }
@@ -277,7 +286,10 @@ final class CallEngine {
                 UserDefaults.standard.set(greeting, forKey: "lastGreeting")  // never the same opener two calls running
             }
             variety = ChatVariety(voice: voiceId, greeting: greeting)
-            ProgressStore.shared.update { $0.callStarted() }
+            ProgressStore.shared.update {
+                $0.callStarted()
+                if followedUp { $0.goalFollowedUp() }
+            }
             callName = name
             stopClip()
             brain = nil
@@ -614,7 +626,8 @@ final class CallEngine {
         lessonDone = true
         let goals = goalsMet.count, spoken = lessonSpoken
         ProgressStore.shared.update { $0.markCompleted(lesson, goals: goals, spoken: spoken) }
-        nextLesson = LessonCatalog.shared.next(after: lesson.id, completed: ProgressStore.shared.progress.completed)
+        nextLesson = LessonCatalog.shared.next(after: lesson.id, completed: ProgressStore.shared.progress.completed,
+                                               goal: ProgressStore.shared.progress.learnerGoal)
         let closer = Lesson.named(lesson.closer, callName)
         brain?.said(closer)
         speakGreeting([closer], inBrain: true) { [weak self] in self?.lessonCompleted(offer: true) }
@@ -634,7 +647,8 @@ final class CallEngine {
             // The learner started talking in the gap: they're chatting, no offer.
             guard let self, self.inCall, self.lesson?.id == lesson.id, self.phase == .listening,
                   self.replyTask == nil, self.partial.isEmpty, !self.voiceActive else { return }
-            self.speakGreeting([next.map(Practice.nextOffer) ?? Practice.noNext])
+            let goal = ProgressStore.shared.progress.learnerGoal
+            self.speakGreeting([next.map { Practice.nextOffer($0, goal: goal) } ?? Practice.noNext])
             if let next { self.show(Offer(lesson: next, kind: .next)) }
         }
     }
@@ -731,7 +745,8 @@ final class CallEngine {
         let part = lines.suffix(from: min(lessonLineStart, lines.count)).filter { !$0.text.isEmpty }
         let said = part.filter(\.fromLearner).map(\.text)
         if completed || said.count >= 3 {
-            let next = LessonCatalog.shared.next(after: lesson.id, completed: ProgressStore.shared.progress.completed)
+            let next = LessonCatalog.shared.next(after: lesson.id, completed: ProgressStore.shared.progress.completed,
+                                                 goal: ProgressStore.shared.progress.learnerGoal)
             var result = CallRecap(voiceId: voiceId, name: callName, seconds: seconds, spoken: spoken)
             result.lesson = CallRecap.LessonPart(lesson: lesson, completed: completed, goalsMet: goalsMet, next: next,
                                                  nextDeclined: next != nil && declinedNext == next?.id)

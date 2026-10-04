@@ -4,7 +4,25 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 4 Oct 2026 (practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 4 Oct 2026 (practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## "What are you practising for?" (4 Oct; spec: spec_practice_goal.md)
+
+`LearnerGoal` (job interview, college or visa interview, exam, work calls, everyday, fun; in Lesson.swift,
+not Progress.swift as the spec says, because check_variety and hints_check compile Lesson.swift without
+Progress.swift). progress.json gets optional `goal` (raw string; unknown values load as none), `goalDay`
+(day key) and `goalAsked`; old files load; Reset clears them with the file. The one-time sheet before a call
+(TuneView) now asks the goal first (six buttons; interview and exam ask "When is it?" with a graphical date
+picker, Next / I'm not sure; Skip or swipe = asked, no goal), then tuning as before; testers who already
+tuned see the goal step once on its own. Settings > Listening > What I'm Practising For (picker + date
+toggle). Greeting and offers are fixed lines (`Practice.lead`, `goalOffer`, `followUp`, `autoStart(lead:)`,
+`nextOffer(_:goal:)`), no Persona change: "Your interview is in three days. Want to practise Tell me about
+yourself? ...", interview today/tomorrow = Tell me about yourself again (quick mode), a past date gets "How
+did it go?" once and the date is cleared. Offer order by goal (`LessonCatalog.ordered(for:)`, `pick`,
+`next`); the in-call lesson menu is unchanged. When the level question (uncommitted "any learner" work)
+lands, the sheet order is level, goal, tune and the Settings row goes right after My Level. privacy.html
+bullet added. Checks: check_lessons (order, wording, past date, storage), compile. Not on the phone yet; Mac
+port not done.
 
 ## Practice log and "Copy My Practice Stats" (4 Oct; spec: spec_practice_log.md)
 
