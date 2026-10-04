@@ -9,6 +9,10 @@ people would notice (the full list is `git log`).
   for word from a hint don't count as your own words; lines you adapted do. Free chats get this line too.
 - No more daily streak. The recap now says "spoken on 9 days" (days with at least a minute of speaking),
   a count that never goes back to zero.
+- Settings > About > Copy My Practice Stats: a short summary of your practice (days, sessions, turns,
+  own words, lessons, how fast she answered) you can read, copy or share, for TestFlight feedback. It's
+  numbers only, kept on your iPhone for your last 200 calls, never what you or she said, and Saybol never
+  sends it. Reset deletes it.
 
 ## 3 Oct 2026
 

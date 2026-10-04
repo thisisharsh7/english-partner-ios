@@ -96,6 +96,14 @@ final class CallEngine {
     private let holdFlag = LatestText()
     /// Turns dropped this call for being quieter than the learner (a TV or people nearby).
     private var quietDrops = 0
+    /// This call's numbers for practice_log.json (PracticeLog.swift); never any text.
+    private var replyTimes: [Double] = []
+    private var callHintsOpened = 0
+    private var callHintVerbatim = 0
+    private var callBargeIns = 0
+    private var callLessons: [String] = []
+    private var callCompleted: [String] = []
+    private var callStartedAt: Date?
     /// Suggest Voice Isolation in the call (after background voices were ignored twice).
     var micTip = false
     private var micTipShown = false
@@ -345,6 +353,12 @@ final class CallEngine {
             holding = false
             learnerFloor = VoiceLevel.current().map { $0 - TurnGate.marginDb }
             quietDrops = 0
+            replyTimes = []
+            callHintsOpened = 0
+            callHintVerbatim = 0
+            callBargeIns = 0
+            callLessons = []
+            callCompleted = []
             micTip = false
             micTipShown = false
             let audio = AudioIO()
@@ -359,6 +373,7 @@ final class CallEngine {
             try audio.start()
             self.audio = audio
             startedAt = Date()
+            callStartedAt = startedAt
             muted = false
             listener = Task.detached { [weak self] in await self?.listen(frames) }
             if let autoLesson {
@@ -425,6 +440,7 @@ final class CallEngine {
         if let id = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: id) }
         brainChoice = .standard
         ProgressStore.shared.reset()
+        PracticeLogStore.shared.reset()
         lesson = nil
         notice = nil
         phase = .idle
@@ -506,12 +522,15 @@ final class CallEngine {
         let spoken = spokenSeconds
         ProgressStore.shared.update { $0.addSpoken(spoken) }
         let times = firstWordTimes.sorted()
+        let firstWord = CallLog.median(times)
+        let replies = times.count
         firstWordTimes = []
         if !times.isEmpty {
             print(String(format: "timing: call first word median %.2f s, p90 %.2f s over %d replies",
                          times[times.count / 2], times[min(times.count - 1, Int(Double(times.count) * 0.9))], times.count))
         }
         if lesson != nil { endLesson() }
+        logCall(seconds: seconds, spoken: spoken, replies: replies, firstWord: firstWord)
         let days = ProgressStore.shared.progress.daysSpoken
         guard let ended = endedLesson else { return finishChat(seconds: seconds, spoken: spoken, days: days) }
         endedLesson = nil
@@ -530,6 +549,20 @@ final class CallEngine {
             self.recap?.better = pairs
         }
         pairsTimeout(result.id)
+    }
+
+    /// One record in practice_log.json: numbers, lesson ids and the brain word, never what was said.
+    private func logCall(seconds: Double, spoken: Double, replies: Int, firstWord: Double?) {
+        let turns = lines.filter { $0.fromLearner && !$0.text.isEmpty }.count
+        let entry = CallLog(date: callStartedAt ?? Date().addingTimeInterval(-seconds), seconds: seconds,
+                            spoken: spoken, turns: turns, ownTurns: max(0, turns - callHintVerbatim),
+                            hintsOpened: callHintsOpened, hintVerbatim: callHintVerbatim,
+                            lessons: callLessons, completed: callCompleted,
+                            brain: usingSmarter ? "smarter" : (brain is LlamaBrain ? "basic" : "standard"),
+                            replies: replies, firstWord: firstWord,
+                            replyAfter: CallLog.median(replyTimes),
+                            bargeIns: callBargeIns, droppedTurns: quietDrops)
+        PracticeLogStore.shared.append(entry)
     }
 
     /// The free-talk recap: the same correction pipeline as lessons (rules, model, filters) over the
@@ -648,6 +681,7 @@ final class CallEngine {
         marks.append(Mark(index: lines.count, text: "Lesson · \(next.title)"))
         ProgressStore.shared.update { $0.offerAccepted() }
         lesson = next
+        callLessons.append(next.id)
         lessonStartedAt = Date()
         hadLesson = true
         spokenAtLessonStart = spokenSeconds
@@ -692,6 +726,7 @@ final class CallEngine {
         guard let lesson else { return }
         let seconds = lessonElapsed, spoken = lessonSpoken, goals = goalsMet.count
         let completed = lessonDone || lesson.isComplete(elapsed: seconds, spoken: spoken, goalsMet: goals)
+        if completed { callCompleted.append(lesson.id) }
         ProgressStore.shared.update { $0.finishAttempt(lesson, completed: completed, goals: goals, spoken: spoken) }
         let part = lines.suffix(from: min(lessonLineStart, lines.count)).filter { !$0.text.isEmpty }
         let said = part.filter(\.fromLearner).map(\.text)
@@ -1194,6 +1229,7 @@ final class CallEngine {
             if cut, speaking == .closer { lessonCompleted(offer: false) }  // the moment still happens, without her offer
             if cut {
                 cutHer = wasSpeaking
+                if wasSpeaking { callBargeIns += 1 }
                 print("barge-in: she was cut off, heard \"\(heard)\"")
                 if speaking != .other {
                     // Nothing of a reply heard: the brain forgets the learner's words too, and gets
@@ -1296,7 +1332,12 @@ final class CallEngine {
 
     private func respond(to text: String, show: Bool, turnEnd: Date? = nil, asrSecs: Double = 0, spoken: Double = 0, pace: Double = 0) {
         guard let brain, let voice, let audio else { return }
-        let help = Self.help(hints.learnerFinished(text))
+        let match = hints.learnerFinished(text)
+        if match != nil {
+            callHintsOpened += 1
+            if match == .verbatim { callHintVerbatim += 1 }
+        }
+        let help = Self.help(match)
         spokenSeconds += spoken
         let continued = show && lines.last?.fromLearner == true  // before the bubble is appended or merged
         // Kept talking while she was thinking (her reply was cancelled before a word): one bubble in
@@ -1380,6 +1421,7 @@ final class CallEngine {
                         print(String(format: "timing: first word %.2f s after the learner stopped (wait %.2f, words %.2f, first piece %.2f, voice %.2f)",
                                      total, pace, asrSecs, thinkSecs, voiceSecs))
                         self.firstWordTimes.append(total)
+                        self.replyTimes.append(startsAt.timeIntervalSince(turnEnd))
                     }
                     first = false
                     spokenPieces.append(piece)

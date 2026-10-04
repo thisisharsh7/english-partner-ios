@@ -4,7 +4,21 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 4 Oct 2026 (times spoken in the recap; she watches you; brain quality)
+Last updated: 4 Oct 2026 (practice log; times spoken in the recap; she watches you; brain quality)
+
+## Practice log and "Copy My Practice Stats" (4 Oct; spec: spec_practice_log.md)
+
+New PracticeLog.swift: `CallLog` (numbers, dates, lesson ids, brain word; no text; hand-written decoder,
+every key but date/seconds optional), `PracticeLog` (Application Support/practice_log.json, its own file,
+last 200 calls, `firstUse`, lenient per-record decode), `PracticeLogStore` (mirrors ProgressStore; Reset
+clears it), `PracticeSummary.text` (the 13-line plain-text summary, 14/7-day windows, medians).
+CallEngine counts hints opened / read, reply times, barge-ins (only when she was audibly cut), lessons
+started / completed, and appends one record in `finishCall` (`logCall`). Settings > About > Copy My
+Practice Stats opens a preview (header, footer, Copy, Share in the toolbar); Reset footer and dialog name
+the practice log. privacy.html and testflight.md updated (label stays Data Not Collected). Accent in the
+summary comes from the speech locale (en-IN = Indian) until My Accent lands. Checks: check_lessons (exact
+summary, cap, key allowlist, old/bad files, reset, first-use fallback), compile. No in-app day-7 nudge
+(spec section 5, build 2 only). Not on the phone yet; Mac port not done.
 
 ## Times spoken in the recap, streak out (4 Oct; spec: spec_spoken_turns_recap.md)
 

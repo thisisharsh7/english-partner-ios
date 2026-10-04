@@ -496,6 +496,7 @@ struct ContentView: View {
                 Link("Privacy Policy", destination: URL(string: "https://saybol.pages.dev/privacy")!)
                 Link("Website", destination: URL(string: "https://saybol.pages.dev")!)
                 NavigationLink("Acknowledgements") { AcknowledgementsView() }
+                NavigationLink("Copy My Practice Stats") { PracticeStatsView(call: call) }
             }
             Section {
                 LabeledContent("Downloaded Models", value: storageBytes.formatted(.byteCount(style: .file)))
@@ -506,7 +507,7 @@ struct ContentView: View {
                 Text("Storage")
             } footer: {
                 VStack(spacing: 16) {
-                    Text("Reset deletes downloads, settings and lesson progress.")
+                    Text("Reset deletes downloads, settings, lesson progress and your practice log.")
                         .frame(maxWidth: .infinity, alignment: .leading)
                     // Testers can say exactly which build they're on.
                     Text(appVersion).frame(maxWidth: .infinity).textSelection(.enabled)
@@ -520,7 +521,7 @@ struct ContentView: View {
                 refreshStorage()
             }
         } message: {
-            Text("Deletes brains, voices, settings and lesson progress. Saybol downloads what it needs on the next call.")
+            Text("Deletes brains, voices, settings, lesson progress and your practice log. Saybol downloads what it needs on the next call.")
         }
         .navigationTitle("About")
         .navigationBarTitleDisplayMode(.inline)
@@ -999,5 +1000,59 @@ struct ContentView: View {
             }
             .animation(.easeInOut(duration: 0.3), value: transient)
         }
+    }
+}
+
+/// Settings > About > Copy My Practice Stats: the exact text that gets copied or shared, from the
+/// practice log (numbers only). One primary Copy button; Share in the toolbar. Nothing is sent by the app.
+struct PracticeStatsView: View {
+    let call: CallEngine
+    @State private var copied = false
+
+    var body: some View {
+        let text = PracticeSummary.text(log: PracticeLogStore.shared.log,
+                                        progressDays: ProgressStore.shared.progress.days, env: .current(call))
+        Form {
+            Section {
+                Text(text).font(.footnote.monospaced()).textSelection(.enabled)
+            } header: {
+                Text("This is everything that will be shared")
+            } footer: {
+                Text("Numbers only, no transcripts or names. Saybol doesn't send it; you choose where to paste or share it.")
+            }
+            Section {
+                Button(copied ? "Copied" : "Copy") {
+                    UIPasteboard.general.string = text
+                    copied = true
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .onAppear { copied = false }
+        .toolbar { ShareLink(item: text) }
+        .navigationTitle("Practice Stats")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+extension PracticeSummary.Env {
+    /// The app, iPhone model, iOS and the listening settings, as Settings shows them.
+    @MainActor static func current(_ call: CallEngine) -> Self {
+        let info = Bundle.main.infoDictionary
+        var model = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] ?? ""
+        if model.isEmpty {
+            var u = utsname()
+            uname(&u)
+            model = withUnsafeBytes(of: &u.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+        }
+        let brain = call.brainChoice == .smarter ? "Smarter" : (CallEngine.appleBrainAvailable ? "Standard" : "Basic")
+        let level = ProgressStore.shared.progress.level?.rawValue ?? "B1 (not set)"
+        let accent = Transcriber.locale.identifier(.bcp47) == "en-IN" ? "Indian" : Transcriber.locale.identifier(.bcp47)
+        return Self(version: info?["CFBundleShortVersionString"] as? String ?? "?",
+                    build: info?["CFBundleVersion"] as? String ?? "?",
+                    model: model, os: UIDevice.current.systemVersion, brain: brain, level: level,
+                    accent: accent, patience: TurnPacing.Patience.current().title,
+                    speed: SpeakingSpeed.current().title, micMode: MicMode.name,
+                    holdToTalk: UserDefaults.standard.bool(forKey: "holdToTalk"))
     }
 }

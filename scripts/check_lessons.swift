@@ -549,6 +549,107 @@ struct CheckLessons {
         }
         expect(CallRecap.pairsTimeout == 30, "the pairs give up after 30 s")
 
+        // Practice log (spec_practice_log.md 7): numbers only, last 200 calls, old files load, Reset clears it.
+        do {
+            var uc = Calendar(identifier: .gregorian)
+            uc.timeZone = TimeZone(identifier: "UTC")!
+            let now = uc.date(from: DateComponents(year: 2026, month: 10, day: 6, hour: 12))!
+            func ago(_ d: Int, _ h: Int = 9) -> Date {
+                uc.date(byAdding: .day, value: -d, to: uc.date(from: DateComponents(year: 2026, month: 10, day: 6, hour: h))!)!
+            }
+            var log = PracticeLog()
+            log.append(CallLog(date: ago(20), seconds: 300, spoken: 100, turns: 10, ownTurns: 10, replies: 10, firstWord: 2.0, replyAfter: 1.0))
+            log.append(CallLog(date: ago(10), seconds: 400, spoken: 185, turns: 14, ownTurns: 12, hintsOpened: 3, hintVerbatim: 2,
+                               replies: 14, firstWord: 2.1, replyAfter: 1.1, bargeIns: 2))
+            log.append(CallLog(date: ago(5), seconds: 360, spoken: 150, turns: 12, ownTurns: 12, hintsOpened: 1, lessons: ["b2-hr-round"],
+                               replies: 12, firstWord: 2.4, replyAfter: 1.3, droppedTurns: 1))
+            log.append(CallLog(date: ago(3), seconds: 500, spoken: 200, turns: 16, ownTurns: 14, hintsOpened: 2, hintVerbatim: 2,
+                               brain: "smarter", replies: 16, firstWord: 3.0, replyAfter: 1.8, bargeIns: 1))
+            log.append(CallLog(date: ago(2), seconds: 420, spoken: 190, turns: 15, ownTurns: 15, lessons: ["b1-tell-me-about-yourself"],
+                               completed: ["b1-tell-me-about-yourself"], replies: 15, firstWord: 1.9, replyAfter: 1.0))
+            log.append(CallLog(date: ago(1), seconds: 40, spoken: 0, droppedTurns: 2))
+            log.append(CallLog(date: ago(1, 18), seconds: 380, spoken: 160, turns: 13, ownTurns: 13, replies: 13, firstWord: 2.0, replyAfter: 1.2))
+            log.append(CallLog(date: ago(0), seconds: 300, spoken: 120, turns: 10, ownTurns: 7, hintsOpened: 4, hintVerbatim: 3,
+                               replies: 10, firstWord: 2.2, replyAfter: 1.1, bargeIns: 3))
+            let env = PracticeSummary.Env(version: "1.0", build: "12", model: "iPhone17,3", os: "26.0.1", brain: "Standard", level: "B1",
+                                          accent: "Indian", patience: "More", speed: "Normal", micMode: "Standard", holdToTalk: false)
+            let text = PracticeSummary.text(log: log, progressDays: [:], env: env, now: now, calendar: uc)
+            let expected = """
+            Saybol practice stats
+            App 1.0 (12) · iPhone17,3 · iOS 26.0.1
+            Brain: Standard (calls: 5 Standard, 1 Smarter)
+            First used: 20 days ago
+            Days practised: 5 of the last 7, 6 of the last 14
+            Sessions: 5 in the last 7 days, 6 in the last 14 (plus 1 call with no speaking)
+            Per session (median): 14 turns, 6:40 long, you spoke 3:05
+            Own words: 91% of turns (hints opened 10 times, read word for word 7 times)
+            Lessons: 2 started, 1 completed
+            First word after you stop: median 2.2 s (reply 1.2 s) over 80 replies
+            You interrupted her 6 times; 3 background voices ignored
+            Settings: level B1 · accent Indian · more time More · speed Normal · Hold to Talk off · mic Standard
+            Counted on this iPhone. No transcripts or names.
+            """
+            expect(text == expected, "practice summary format:\n\(text)")
+            expect(text.split(separator: "\n").count == 13, "summary: 13 lines")
+            let empty = PracticeSummary.text(log: PracticeLog(), progressDays: [:], env: env, now: now, calendar: uc)
+            expect(empty.split(separator: "\n").count == 7 && empty.contains("No calls in the last 14 days.")
+                   && empty.contains("First used: not yet"), "empty log: the 7-line form")
+            var eight = PracticeLog()
+            eight.append(CallLog(date: ago(8), seconds: 200, spoken: 80, turns: 5, ownTurns: 5))
+            let eightText = PracticeSummary.text(log: eight, progressDays: [:], env: env, now: now, calendar: uc)
+            expect(eightText.contains("Sessions: 0 in the last 7 days, 1 in the last 14"), "8 days ago: last 14, not last 7")
+
+            // Cap: the oldest go first; firstUse stays.
+            var capped = PracticeLog()
+            for i in 0..<205 { capped.append(CallLog(date: ago(0).addingTimeInterval(Double(i)), seconds: Double(i))) }
+            expect(capped.calls.count == 200 && capped.calls.first?.seconds == 5 && capped.calls.last?.seconds == 204,
+                   "cap 200: the oldest five dropped")
+            expect(capped.firstUse == ago(0), "firstUse isn't moved by trimming")
+
+            // No transcript fields: the exact key list (update privacy.html with it).
+            let full = CallLog(date: now, seconds: 60, spoken: 30, turns: 3, ownTurns: 2, hintsOpened: 1, hintVerbatim: 1,
+                               lessons: ["a2-weekend"], completed: ["a2-weekend"], brain: "basic", replies: 3,
+                               firstWord: 2, replyAfter: 1, bargeIns: 1, droppedTurns: 1)
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            let dict = (try? JSONSerialization.jsonObject(with: encoder.encode(full))) as? [String: Any] ?? [:]
+            expect(Set(dict.keys) == ["date", "seconds", "spoken", "turns", "ownTurns", "hintsOpened", "hintVerbatim", "lessons",
+                                      "completed", "brain", "replies", "firstWord", "replyAfter", "bargeIns", "droppedTurns"],
+                   "call log keys: \(dict.keys.sorted())")
+            let strings = Mirror(reflecting: full).children.filter { $0.value is String }
+            expect(strings.count == 1 && strings.first?.label == "brain", "one String field: brain")
+            expect(["standard", "basic", "smarter"].contains(full.brain), "brain is one fixed word")
+            let heard = "My name is Rahul"  // what the learner said in the fixture call; never reaches the log
+            var rahul = PracticeLog()
+            rahul.append(CallLog(date: ago(0), seconds: 120, spoken: 50, turns: heard.isEmpty ? 0 : 4, ownTurns: 4,
+                                 lessons: ["a1-nice-to-meet-you"], completed: ["a1-nice-to-meet-you"]))
+            let rahulText = PracticeSummary.text(log: rahul, progressDays: [:], env: env, now: now, calendar: uc)
+            expect(!rahulText.contains("Rahul") && !rahulText.contains("said"), "the summary holds no words said")
+
+            // Old files load.
+            let oldLog = PracticeLog.decode(Data(#"{"calls":[{"date":"2026-10-01T10:00:00Z","seconds":60}]}"#.utf8))
+            expect(oldLog?.calls.count == 1 && oldLog?.calls.first?.turns == 0 && oldLog?.calls.first?.brain == "standard"
+                   && oldLog?.schema == 1, "an older practice log loads")
+            let oneBad = PracticeLog.decode(Data(#"{"schema":1,"calls":[{"oops":1},{"date":"2026-10-01T10:00:00Z","seconds":60,"turns":3}]}"#.utf8))
+            expect(oneBad?.calls.count == 1 && oneBad?.calls.first?.turns == 3, "one bad record doesn't drop the others")
+            let logFile = FileManager.default.temporaryDirectory.appendingPathComponent("practice-log-check-\(UUID().uuidString).json")
+            try? Data("garbage".utf8).write(to: logFile)
+            expect(PracticeLogStore(url: logFile).log == PracticeLog(), "garbage gives an empty log")
+
+            // Reset.
+            let logStore = PracticeLogStore(url: logFile)
+            logStore.append(full)
+            expect(FileManager.default.fileExists(atPath: logFile.path), "practice log saved")
+            expect(PracticeLogStore(url: logFile).log.calls == [full], "practice log round trip")
+            logStore.reset()
+            expect(!FileManager.default.fileExists(atPath: logFile.path) && logStore.log == PracticeLog(), "reset deletes it")
+            expect(PracticeLogStore(url: logFile).log == PracticeLog(), "a new store after reset is empty")
+
+            // First use falls back to the earliest progress day.
+            let fallback = PracticeSummary.text(log: PracticeLog(), progressDays: ["2026-09-28": 90], env: env, now: now, calendar: uc)
+            expect(fallback.contains("First used: 8 days ago"), "first use from progress days")
+        }
+
         print(failures == 0 ? "All lesson checks passed." : "\(failures) check(s) failed.")
         exit(failures == 0 ? 0 : 1)
     }
