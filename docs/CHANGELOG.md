@@ -3,6 +3,14 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 5 Oct 2026
+
+- She helps when you go quiet. After her question, if you say nothing she gives a small nod, then says
+  "Take your time", then offers "Want me to ask it another way?" (in interview lessons, "Shall I repeat
+  the question?"). Say yes and she asks it more simply and a little slower. Beginners then get the hints
+  opened for them; everyone else sees the hint button bounce. She never talks over you: any sound from you
+  pauses it, and starting to speak stops her line at once.
+
 ## 4 Oct 2026
 
 - "What are you practising for?" Before your first call (or your next one, if you've called before) Saybol

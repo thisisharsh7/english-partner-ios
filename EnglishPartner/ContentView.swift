@@ -109,6 +109,10 @@ struct ContentView: View {
         .onChange(of: call.inCall) { _, inCall in if !inCall { hintWanted = false } }
         // The cue card opens with its lesson and closes itself after the minute of preparation.
         .onChange(of: call.lesson?.id, initial: true) { _, _ in cueShown = call.lesson?.card != nil }
+        .onChange(of: cueShown, initial: true) { _, up in call.cardUp = up }  // the silence ladder waits
+        .onChange(of: call.hints.isOpen) { _, open in
+            if open, call.hints.autoOpened { AccessibilityNotification.Announcement("Hints open").post() }
+        }
         .task(id: cueShown) {
             guard cueShown else { return }
             try? await Task.sleep(for: .seconds(60))
@@ -601,13 +605,19 @@ struct ContentView: View {
                 callHeader
                 Spacer()
                 if showCaption, let text = currentCaption, !text.isEmpty {
-                    Text(text)
-                        .font(.title3)
-                        .lineLimit(3)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 16).padding(.vertical, 10)
-                        .background(.black.opacity(0.55), in: .rect(cornerRadius: 20))
-                        .padding(.horizontal, 16)
+                    VStack(spacing: 4) {
+                        Text(text)
+                            .font(.title3)
+                            .lineLimit(3)
+                        // A silence-ladder line ("Take your time."): under her question, never over it.
+                        if let ladder = call.ladderCaption, call.partial.isEmpty {
+                            Text(ladder).font(.subheadline).foregroundStyle(.white.opacity(0.8)).lineLimit(1)
+                        }
+                    }
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .background(.black.opacity(0.55), in: .rect(cornerRadius: 20))
+                    .padding(.horizontal, 16)
                 }
                 transientSlot(video: true)
                 controls
@@ -870,12 +880,11 @@ struct ContentView: View {
     private var controls: some View {
         HStack(alignment: .bottom, spacing: 32) {
             HintButton(isOpen: call.hints.isOpen || hintWanted, pulse: hintPulse, action: hintTapped)
-            // After 8 s of listening with no voice, a single bounce says help is there.
-            .task(id: call.phase) {
-                guard call.phase == .listening else { return }
-                try? await Task.sleep(for: .seconds(8))
-                if !Task.isCancelled, call.phase == .listening, !call.voiceActive, call.partial.isEmpty,
-                   !call.hints.isOpen, call.hints.hints != nil { hintPulse.toggle() }
+            // The silence ladder's last rung for B1+ (and the only rung in Hold to Talk or after a line
+            // with no question): a single bounce says help is there.
+            .onChange(of: call.hintNudge) { _, _ in
+                hintPulse.toggle()
+                AccessibilityNotification.Announcement("Hint available").post()
             }
             if call.holdMode {
                 holdButton
@@ -929,6 +938,7 @@ struct ContentView: View {
         withAnimation(.easeInOut(duration: 0.3)) {
             if call.hints.isOpen || hintWanted {
                 hintWanted = false
+                if call.hints.isOpen, call.hints.autoOpened { call.autoHintsClosed() }  // the ladder opened it
                 call.hints.close()
             } else if call.phase == .listening, call.hints.hints != nil {
                 call.hints.open()

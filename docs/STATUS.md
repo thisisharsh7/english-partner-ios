@@ -4,7 +4,28 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 4 Oct 2026 (practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 5 Oct 2026 (silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## Silence ladder (5 Oct; spec: spec_silence_ladder.md)
+
+After her question, seconds of eligible quiet (a 250 ms tick; paused while she speaks or thinks, hint
+audio, Hold to Talk held, any loudness at the learner's level and 1 s after, live words, hints open, an
+offer or cue card up, lesson done; reset by mute) climb a pure `SilenceLadder` (SilenceLadder.swift,
+asserts in check_turn_gate): friendly A1/A2 nod 4 s, "Take your time" 8, "Want me to ask it another way?"
+15, hints open by themselves 20; friendly B1+ 5 / 10 / 18 / bulb pulse 25; realistic (interview and exam
+lessons) 10 / "Shall I repeat the question?" 20 / pulse 28, no nod; tough 12 / 22 / 30 (no trigger yet);
+Hold to Talk or a line with no question: pulse at 8 s (replaces ContentView's old 8 s bounce). Each rung
+once per question, 4 s apart; reassure max 3 a call and never two questions running; offer max 2 a call,
+none after a rephrase; an auto-opened panel closed twice turns into a pulse. Ladder lines are spoken
+without a bubble, new hints or the brain (`speakLadder`, `scheduleWords(transcript: false)`), shown as a
+small second caption line (video) or a grey row (chat), and stop at the first learner candidate
+(`cutLadderLine`, not a barge-in, so a "yes" over the offer still counts). Yes to the offer: friendly =
+the brain with `rephraseNote`, one speed step slower for that reply; realistic = her question repeated
+from code. No = "Okay, no rush." and only the last rung. Free talk "something else" = topic switch note.
+Dropped turns: "umm" restarts the count (fired rungs stay), a TV changes nothing. `avatar.nudge()` (soft
+nod, or blink and tilt at level 2). Auto-opened hints aren't counted as hints used until a chip tap or a
+played hint. Logs: `silence: ...`. Checks: check_turn_gate (20 ladder asserts), all others, compile; prompts
+unchanged except the rephrase note. Not on the phone yet: device test list in the spec section 10; Mac port not done.
 
 ## "What are you practising for?" (4 Oct; spec: spec_practice_goal.md)
 

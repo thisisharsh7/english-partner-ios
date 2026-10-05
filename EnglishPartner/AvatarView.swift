@@ -38,6 +38,8 @@ final class Avatar {
     func relax() { run("avatar.relax()") }
     /// She stopped for the learner: a small nod.
     func stopped() { run("avatar.stopped()") }
+    /// A silence-ladder rung (the learner hasn't started): a soft "go on" nod, or at level 2 a slow blink and tilt.
+    func nudge() { run("avatar.nudge()") }
     /// Camera framing: "start" keeps the face in the top third, "call" zooms in a little.
     func frame(_ name: String) { run("avatar.frame('\(name)')") }
     /// Pause the 3D animation while it's hidden (chat mode) to save battery and GPU.

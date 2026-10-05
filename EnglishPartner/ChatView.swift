@@ -48,6 +48,11 @@ struct ChatView<Header: View, Controls: View>: View {
                 if !call.partial.isEmpty {
                     LiveBubble(text: call.partial).padding(.top, 14)
                 }
+                // A silence-ladder line ("Take your time."): a grey row, not a bubble, never saved.
+                if let line = call.ladderCaption, call.partial.isEmpty {
+                    Text(line).font(.footnote).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity).padding(.top, 10)
+                }
                 // One transient at a time: the offer steps aside while the hints (or an error) are up,
                 // and comes back after.
                 if showOffer, let offer = call.offer {

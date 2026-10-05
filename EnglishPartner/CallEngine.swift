@@ -152,6 +152,42 @@ final class CallEngine {
     private var turnLog: [SpokenTurn] = []
     /// Turns before this index came before the lesson.
     private var lessonTurnStart = 0
+
+    // MARK: Silence ladder (spec_silence_ladder.md)
+
+    /// The silence ladder for the current wait: after her question, a nod, "Take your time", an offer
+    /// to ask it another way, then the hints (A1/A2) or a bulb pulse (SilenceLadder.swift).
+    private var ladder = SilenceLadder()
+    private var ladderArmed = false
+    /// A turn started during the wait; if it's dropped (a TV, "umm"), the wait carries on.
+    private var ladderHeld = false
+    private var ladderQuiet = false          // her line had no question: pulse only
+    private var ladderElapsed = 0.0          // seconds of eligible quiet since her line ended
+    private var ladderTickAt: Date?
+    private var ladderTask: Task<Void, Never>?
+    private var ladderSpeaking = false       // a ladder line is being synthesized or played
+    private var ladderAsked: SilenceLadder.Mode?  // she offered to ask again; the next learner turn answers it
+    private var rephrased = false            // the next arm is after a rephrase/repeat
+    private var slowerOnce = false           // the next spoken reply is one speed step slower (not saved)
+    /// Waits in this lesson that reached the last rung (for the persona ladder, item 7).
+    private(set) var ladderTops = 0
+    /// The ladder's last rung: ContentView bounces the bulb when this changes.
+    private(set) var hintNudge = 0
+    /// A ladder line being said, for the caption area (not in `lines`, not in the recap).
+    private(set) var ladderCaption: String?
+    /// ContentView's cue card is up (its minute of preparation is meant to be quiet).
+    var cardUp = false
+    private var ladderMode: SilenceLadder.Mode {
+        if holdMode || ladderQuiet { return .quiet }
+        return [.friendly, .realistic, .tough][min(max(watchLevel, 0), 2)]
+    }
+    private var ladderLevel: SilenceLadder.Level {
+        .init(cefr: (lesson?.level ?? ProgressStore.shared.progress.level)?.rawValue)
+    }
+    /// One speed step slower than the setting, for the reply after a "yes" to the ladder's offer.
+    private var slower: Float {
+        (SpeakingSpeed.current().stepped(.slower) ?? .current()).voiceSpeed(a1: lesson?.level == .a1)
+    }
     private(set) var goalsMet: Set<String> = []
     /// The lesson's conditions were met and she's saying (or has said) its closing line; the call carries on.
     private(set) var lessonDone = false
@@ -388,6 +424,20 @@ final class CallEngine {
             callStartedAt = startedAt
             muted = false
             listener = Task.detached { [weak self] in await self?.listen(frames) }
+            ladder = SilenceLadder()
+            disarmLadder()
+            ladderAsked = nil
+            rephrased = false
+            slowerOnce = false
+            ladderTops = 0
+            ladderCaption = nil
+            ladderTask?.cancel()
+            ladderTask = Task { [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .milliseconds(250))
+                    self?.ladderTick()
+                }
+            }
             if let autoLesson {
                 startLesson(autoLesson, lead: greeting, great: false)
                 if practise == nil { show(Offer(lesson: autoLesson, kind: .auto)) }
@@ -500,6 +550,13 @@ final class CallEngine {
         let wasInCall = inCall
         lessonTimer?.cancel()
         lessonTimer = nil
+        ladderTask?.cancel()
+        ladderTask = nil
+        disarmLadder()
+        ladderSpeaking = false
+        ladderAsked = nil
+        ladderCaption = nil
+        cardUp = false
         offer = nil
         offerExpiry?.cancel()
         listener?.cancel()
@@ -701,6 +758,7 @@ final class CallEngine {
         spokenAtLessonStart = spokenSeconds
         lessonLineStart = lines.count
         lessonTurnStart = turnLog.count
+        ladderTops = 0
         goalsMet = []
         lessonDone = false
         lessonFinished = false
@@ -899,6 +957,10 @@ final class CallEngine {
     /// She stops talking at once (a chip or a switch): her bubble keeps only the words heard, and any
     /// reply being written is dropped. The caller starts the brain again, so its history doesn't matter.
     private func hush() {
+        disarmLadder()
+        ladderSpeaking = false
+        ladderCaption = nil
+        ladderAsked = nil
         replyTask?.cancel()
         replyTask = nil
         revealTask?.cancel()
@@ -1073,8 +1135,13 @@ final class CallEngine {
                     if action == .startCandidate {
                         // Her voice dips and her face shows she heard (brows, eyes, calmer mouth).
                         await MainActor.run {
-                            self.audio?.duck(true)
-                            self.avatar.heard()
+                            if self.ladderSpeaking {
+                                self.cutLadderLine()
+                                self.disarmLadder()
+                            } else {
+                                self.audio?.duck(true)
+                                self.avatar.heard()
+                            }
                         }
                     } else {
                         await MainActor.run { self.learnerStarted() }
@@ -1120,7 +1187,7 @@ final class CallEngine {
                     gate.turnUsed()
                     preRoll = []
                     await transcriber.cancel()
-                    await MainActor.run { self.turnIgnored(quiet: why == .quiet) }
+                    await MainActor.run { self.turnIgnored(quiet: why == .quiet, fillers: why == .fillers) }
                     await transcriber.prewarm()
                 case .endTurn:
                     await transcriber.feed(chunk)
@@ -1145,7 +1212,7 @@ final class CallEngine {
                     // The final words were only "umm" or "haan": nothing to answer.
                     if TurnPacing.isFillerOnly(text) || (cutHer && !hold && TurnGate.isBackchannel(said)) {
                         print("ignored a turn (only fillers or backchannels, heard \"\(text)\")")
-                        await MainActor.run { self.turnIgnored(quiet: false) }
+                        await MainActor.run { self.turnIgnored(quiet: false, fillers: true) }
                     } else if !text.isEmpty {
                         // Only the learner's own speech counts as speaking time, not a TV behind it.
                         let spoken = gate.learnerSeconds
@@ -1177,9 +1244,17 @@ final class CallEngine {
     /// Nothing is answered; if it had cancelled her reply (it began while she was preparing it), she
     /// answers the learner's earlier words after all instead of waiting in silence.
     /// After two quieter voices in a call, the call suggests Voice Isolation once.
-    private func turnIgnored(quiet: Bool) {
+    private func turnIgnored(quiet: Bool, fillers: Bool = false) {
         partial = ""
         showPartial = false
+        // The wait carries on: after "umm" it counts again from the end of it (rungs already fired stay
+        // fired); a quieter voice or no words change nothing.
+        if ladderHeld, phase == .listening, replyTask == nil {
+            ladderHeld = false
+            ladderArmed = true
+            ladderTickAt = nil
+            if fillers { ladderElapsed = 0 }
+        }
         if quiet { quietDrops += 1 }
         if quietDrops >= 2, !micTipShown, !MicMode.isolating {
             micTipShown = true
@@ -1217,10 +1292,19 @@ final class CallEngine {
 
     /// The learner started talking: if Maya is talking, she stops (barge-in).
     private func learnerStarted() {
+        let waiting = ladderArmed
+        disarmLadder()
+        ladderHeld = waiting
         guard let audio else { return }
         showPartial = true
         if !hints.isOpen { hints.cancel() }
         cutHer = false
+        // Over a ladder line (optional, so it just stops): not a barge-in, so cutHer stays false and a
+        // "yes" said over the offer is still heard; the brain never had the line.
+        if ladderSpeaking {
+            cutLadderLine()
+            return
+        }
         if audio.isSpeaking || replyTask != nil {
             let wasSpeaking = audio.isSpeaking
             let hasBubble = revealTask != nil
@@ -1273,7 +1357,8 @@ final class CallEngine {
     /// when she was cut off).
     private func speakGreeting(_ pieces: [String], inBrain: Bool = false, beats: Bool = false, then: (() -> Void)? = nil) {
         guard let voice, let audio else { return }
-        let speed = self.speed
+        let speed = slowerOnce ? slower : self.speed
+        slowerOnce = false
         speaking = inBrain ? .closer : .other
         replyWritten = true
         // A new bubble: the last reply's words are no longer hers to reveal in it.
@@ -1298,6 +1383,7 @@ final class CallEngine {
                 self.speaking = .other
                 self.mayaStoppedAt = Date()
                 self.phase = .listening
+                self.armLadder(after: said.joined(separator: " "))
                 then?()
             }
         }
@@ -1305,11 +1391,12 @@ final class CallEngine {
 
     /// Spread a spoken piece's words over its audio (longer words take longer) and reveal them
     /// in the transcript as they are heard.
-    private func scheduleWords(_ piece: String, start: Date, seconds: Double, visemes: [Voice.Viseme] = []) {
+    /// `transcript: false` (a ladder line): the echo check and her mouth only, no chat line.
+    private func scheduleWords(_ piece: String, start: Date, seconds: Double, visemes: [Voice.Viseme] = [], transcript: Bool = true) {
         let heard = start.addingTimeInterval(audio?.outputLatency ?? 0)  // when the sound reaches the ear
         let words = piece.split(separator: " ").map(String.init)
-        if revealTask == nil { pieceStarts = [] }
-        if beats { pieceStarts.append(schedule.count) }
+        if transcript, revealTask == nil { pieceStarts = [] }
+        if transcript, beats { pieceStarts.append(schedule.count) }
         let weights = words.map { Double($0.count + 1) }
         let total = weights.reduce(0, +)
         var t = 0.0
@@ -1318,7 +1405,7 @@ final class CallEngine {
             t += seconds * weight / total
         }
         avatar.say(visemes, heardAt: heard)
-        if revealTask == nil {
+        if transcript, revealTask == nil {
             captionSkip = 0
             lines.append(Line(fromLearner: false, text: ""))
             let index = lines.count - 1
@@ -1347,6 +1434,7 @@ final class CallEngine {
 
     private func respond(to text: String, show: Bool, turnEnd: Date? = nil, asrSecs: Double = 0, spoken: Double = 0, pace: Double = 0) {
         guard let brain, let voice, let audio else { return }
+        ladderHeld = false  // a real turn: the wait is over
         let match = hints.learnerFinished(text)
         if match != nil {
             callHintsOpened += 1
@@ -1380,6 +1468,35 @@ final class CallEngine {
             speakGreeting([answer])
             return
         }
+        // The answer to the ladder's "Want me to ask it another way?" (only the first turn after it).
+        var ladderNote: String?
+        if show, let asked = ladderAsked {
+            ladderAsked = nil
+            if SilenceLadder.isYes(text) {
+                print("learner: \(text) (silence: yes, ask again)")
+                rephrased = true
+                slowerOnce = true
+                if asked == .friendly {
+                    ladderNote = SilenceLadder.rephraseNote(lesson: lesson != nil)  // falls through to the brain
+                } else if let q = SilenceLadder.lastQuestion(in: lines.last { !$0.fromLearner }?.text ?? "") {
+                    turnLog.append(SpokenTurn(route: .control, help: help))
+                    showPartial = false
+                    speakGreeting([q])  // repeated as heard; no brain
+                    return
+                }
+            } else if SilenceLadder.isNo(text) {
+                print("learner: \(text) (silence: no)")
+                turnLog.append(SpokenTurn(route: .control, help: help))
+                showPartial = false
+                ladder.declined()
+                ladderArmed = true  // only the last rung is left
+                ladderTickAt = nil
+                speakLadder(ladder.line("okay-\(asked)", from: SilenceLadder.okay(asked)), reply: true)
+                return
+            } else if lesson == nil, SilenceLadder.wantsOther(text) {
+                ladderNote = variety?.note(for: text) ?? "For reference, the learner wants a different question. Move to a new topic."
+            }
+        }
         // Yes to her offer, "let's practise an HR round", "stop the practice": handled without the brain.
         if show, practiceTurn(text) {
             turnLog.append(SpokenTurn(route: .control, help: help))  // after: lands in a new lesson's slice, not counted
@@ -1389,8 +1506,9 @@ final class CallEngine {
         }
         if show { turnLog.append(SpokenTurn(route: continued ? .continued : .brain, help: help)) }
         let herLine = lines.last { !$0.fromLearner }?.text ?? ""
-        let note = steer(for: text) ?? variety?.note(for: text)
-        let speed = self.speed
+        let note = ladderNote ?? steer(for: text) ?? variety?.note(for: text)
+        let speed = slowerOnce ? slower : self.speed
+        slowerOnce = false
         phase = .thinking
         schedule = []
         beats = false
@@ -1469,8 +1587,123 @@ final class CallEngine {
                 self.speaking = .other
                 self.mayaStoppedAt = Date()
                 self.phase = .listening
+                self.armLadder(after: spokenPieces.joined(separator: " "))
             }
         }
+    }
+}
+
+extension CallEngine {
+    // MARK: - Silence ladder
+
+    /// Her line has ended: the learner's wait starts (a line with no question: the bulb pulse only).
+    private func armLadder(after line: String) {
+        ladderQuiet = !SilenceLadder.isQuestion(line)
+        ladder.newQuestion(afterRephrase: rephrased)
+        rephrased = false
+        ladderAsked = nil
+        ladderElapsed = 0
+        ladderTickAt = nil
+        ladderHeld = false
+        ladderArmed = true
+    }
+
+    private func disarmLadder() {
+        ladderArmed = false
+        ladderHeld = false
+        ladderTickAt = nil
+    }
+
+    /// The learner closed hints the ladder opened, without speaking: after twice, only the pulse.
+    func autoHintsClosed() { ladder.helpDeclined() }
+
+    /// Every 250 ms in a call: counts eligible quiet and runs the rung that's due.
+    private func ladderTick() {
+        guard ladderArmed, inCall else { return }
+        let now = Date()
+        let dt = min(0.5, ladderTickAt.map { now.timeIntervalSince($0) } ?? 0)
+        ladderTickAt = now
+        if muted { ladderElapsed = 0; return }
+        if hints.isOpen { ladder.finish(); return }
+        guard phase == .listening, replyTask == nil, !ladderSpeaking, !hintPlaying, !holding,
+              !voiceActive, now.timeIntervalSince(lastLoud) > 1.0, partial.isEmpty,
+              offer == nil, !lessonDone, !cardUp else { return }
+        ladderElapsed += dt
+        let mode = ladderMode
+        switch ladder.step(elapsed: ladderElapsed, level: ladderLevel, mode: mode) {
+        case .none:
+            return
+        case .nod:
+            print(String(format: "silence: nod at %.1f s", ladderElapsed))
+            avatar.nudge()
+        case .reassure:
+            speakLadder(ladder.line("reassure-\(mode)", from: SilenceLadder.reassure(mode)))
+        case .offer:
+            speakLadder(ladder.line("offer-\(mode)", from: SilenceLadder.offer(mode)), asks: mode)
+        case .openHints:
+            print(String(format: "silence: hints opened at %.1f s", ladderElapsed))
+            ladderTops += 1
+            hints.open(auto: true)
+        case .pulseHint:
+            print(String(format: "silence: hint pulse at %.1f s", ladderElapsed))
+            ladderTops += 1
+            if hints.hints != nil { hintNudge += 1 }
+        }
+    }
+
+    /// A ladder line: no bubble, no new hints, not in the brain, no re-arm (the wait carries on).
+    /// `reply`: it answers the learner ("Okay, no rush."), so it isn't dropped for their just-ended turn.
+    private func speakLadder(_ text: String, asks: SilenceLadder.Mode? = nil, reply: Bool = false) {
+        guard let voice, let audio else { return }
+        let speed = self.speed
+        ladderSpeaking = true
+        replyTask = Task { [weak self] in
+            guard let (samples, visemes) = try? await voice.synthesize(text, speed: speed), !Task.isCancelled,
+                  let self else {
+                if !Task.isCancelled { self?.replyTask = nil; self?.ladderSpeaking = false }
+                return
+            }
+            // The learner may have started during the ~0.2 s of synthesis: then say nothing.
+            guard reply || (self.ladderArmed && self.phase == .listening && !self.voiceActive
+                            && Date().timeIntervalSince(self.lastLoud) > 1.0) else {
+                print("silence: line dropped, the learner started")
+                self.replyTask = nil
+                self.ladderSpeaking = false
+                return
+            }
+            print(String(format: "silence: \"%@\" at %.1f s", text, self.ladderElapsed))
+            if self.revealTask == nil { self.schedule = [] }
+            let start = audio.play(samples)
+            self.scheduleWords(text, start: start, seconds: Double(samples.count) / Voice.sampleRate,
+                               visemes: visemes, transcript: false)  // echo check + mouth only
+            self.ladderCaption = text
+            self.phase = .speaking
+            if let asks { self.ladderAsked = asks }
+            while !Task.isCancelled, audio.isSpeaking { try? await Task.sleep(for: .milliseconds(100)) }
+            guard !Task.isCancelled else { return }
+            self.replyTask = nil
+            self.ladderSpeaking = false
+            self.mayaStoppedAt = Date()
+            self.phase = .listening  // the ladder stays armed; ladderElapsed carries on
+            try? await Task.sleep(for: .seconds(1.5))
+            if self.ladderCaption == text { self.ladderCaption = nil }
+        }
+    }
+
+    /// The learner made a sound over a ladder line: it stops at once (it's optional; the learner is not).
+    private func cutLadderLine() {
+        guard ladderSpeaking else { return }
+        print("silence: line cut, the learner started")
+        replyTask?.cancel()
+        replyTask = nil
+        ladderSpeaking = false
+        ladderCaption = nil
+        avatar.interrupt()
+        audio?.stopPlayback()
+        avatar.stopped()  // the small "I heard you" nod
+        schedule = []
+        mayaStoppedAt = Date().addingTimeInterval(-1)  // short line, cut: no echo window, so a lone "yes" counts
+        phase = .listening
     }
 }
 
@@ -1499,6 +1732,7 @@ extension CallEngine {
     /// the learner repeating it counts as their own turn. Only while listening.
     func playHint(_ text: String) {
         guard phase == .listening, !hintPlaying, let voice, let audio else { return }
+        hints.used()
         let male = voiceId.dropFirst().hasPrefix("m_")
         let hintVoice = male ? "af_heart" : "am_michael"
         hintPlaying = true

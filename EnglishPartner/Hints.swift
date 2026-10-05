@@ -425,6 +425,8 @@ final class HintEngine {
     var backend: HintBackend
     private var level: HintLevel = .b1
     private var openedThisTurn = false
+    /// The silence ladder opened the panel, not the learner (spec_silence_ladder.md 6.3).
+    private(set) var autoOpened = false
     private var task: Task<Void, Never>?
     private var generation = 0
     private var nextSession: LanguageModelSession?
@@ -460,6 +462,7 @@ final class HintEngine {
         tiers.reset(start: level.startTier)
         openedThisTurn = false
         isOpen = false
+        autoOpened = false
 
         let line = lastTutorLine.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !line.isEmpty else { return }
@@ -526,6 +529,7 @@ final class HintEngine {
         hints = nil
         isOpen = false
         openedThisTurn = false
+        autoOpened = false
         hintsUsed = 0
         events = []
         tiers.reset(start: level.startTier)
@@ -533,17 +537,30 @@ final class HintEngine {
 
     // MARK: Panel
 
-    func open() {
+    /// `auto`: the silence ladder opened it; that isn't the learner asking, so it isn't counted (the
+    /// recap stays honest) until they tap a chip or play a hint (`used`).
+    func open(auto: Bool = false) {
         guard hints != nil else { return }
         isOpen = true
-        if !openedThisTurn {
+        autoOpened = auto
+        if !openedThisTurn, !auto {
             openedThisTurn = true
             hintsUsed += 1
         }
         tiers.opened(hints?.options ?? [])
     }
 
-    func close() { isOpen = false }
+    func close() {
+        isOpen = false
+        autoOpened = false
+    }
+
+    /// The learner used an automatically opened panel (a chip tap, a played hint): now it counts.
+    func used() {
+        guard autoOpened, !openedThisTurn else { return }
+        openedThisTurn = true
+        hintsUsed += 1
+    }
 
     func toggle() { isOpen ? close() : open() }
 
@@ -555,7 +572,8 @@ final class HintEngine {
     /// The learner tapped a chip: one tier more (starter -> frame -> full).
     @discardableResult
     func advance(_ option: HintOption) -> HintTier {
-        option.intent == .repair ? .full : tiers.advance(option)
+        used()
+        return option.intent == .repair ? .full : tiers.advance(option)
     }
 
     func text(for option: HintOption) -> String { option.text(tier(for: option)) }

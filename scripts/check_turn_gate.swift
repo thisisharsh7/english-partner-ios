@@ -158,6 +158,7 @@ struct CheckTurnGate {
 
         checkInterruptWords()
         checkPacing()
+        checkSilenceLadder()
 
         if failures == 0 { print("All turn gate checks passed.") } else { print("\(failures) failed"); exit(1) }
     }
@@ -402,5 +403,130 @@ struct CheckTurnGate {
             }
             print(row)
         }
+    }
+
+    // MARK: Silence ladder (spec_silence_ladder.md 7)
+
+    /// Runs the ladder from 0 to `until` seconds of eligible quiet; returns (second, action) for each rung.
+    static func ladderRun(_ l: inout SilenceLadder, _ level: SilenceLadder.Level, _ mode: SilenceLadder.Mode,
+                          until: Double = 40) -> [(Double, SilenceLadder.Action)] {
+        var out: [(Double, SilenceLadder.Action)] = []
+        var t = 0.0
+        while t <= until {
+            let a = l.step(elapsed: t, level: level, mode: mode)
+            if a != .none { out.append((t, a)) }
+            t += 0.25
+        }
+        return out
+    }
+
+    static func same(_ a: [(Double, SilenceLadder.Action)], _ b: [(Double, SilenceLadder.Action)]) -> Bool {
+        a.count == b.count && zip(a, b).allSatisfy { $0.0 == $1.0 && $0.1 == $1.1 }
+    }
+
+    static func checkSilenceLadder() {
+        typealias L = SilenceLadder
+        func fresh(_ level: L.Level, _ mode: L.Mode) -> [(Double, L.Action)] { var l = L(); return ladderRun(&l, level, mode) }
+        // 1-5: the table.
+        check(same(fresh(.beginner, .friendly), [(4, .nod), (8, .reassure), (15, .offer), (20, .openHints)]), "ladder: friendly A1/A2")
+        check(same(fresh(.other, .friendly), [(5, .nod), (10, .reassure), (18, .offer), (25, .pulseHint)]), "ladder: friendly B1")
+        check(L.Level(cefr: nil) == .other && L.Level(cefr: "B2") == .other && L.Level(cefr: "C1") == .other
+              && L.Level(cefr: "a2") == .beginner && L.Level(cefr: "A1") == .beginner, "ladder: levels")
+        for level in [L.Level.beginner, .other] {
+            check(same(fresh(level, .realistic), [(10, .reassure), (20, .offer), (28, .pulseHint)]), "ladder: realistic \(level)")
+            check(same(fresh(level, .tough), [(12, .nod), (22, .reassure), (30, .offer)]), "ladder: tough \(level)")
+            check(same(fresh(level, .quiet), [(8, .pulseHint)]), "ladder: quiet \(level)")
+        }
+        // 6-7: nothing before 4 s; pressure never reassures sooner; rungs at least minGap apart.
+        let b1 = fresh(.other, .friendly)
+        func at(_ run: [(Double, L.Action)], _ kinds: [L.Action]) -> Double? { run.first { kinds.contains($0.1) }?.0 }
+        for mode in [L.Mode.friendly, .realistic, .tough, .quiet] {
+            for level in [L.Level.beginner, .other] {
+                let run = fresh(level, mode)
+                check(run.allSatisfy { $0.0 >= 4 }, "ladder: nothing before 4 s (\(mode), \(level))")
+                check(zip(run, run.dropFirst()).allSatisfy { $1.0 - $0.0 >= L.minGap }, "ladder: min gap (\(mode), \(level))")
+                if mode == .realistic || mode == .tough {
+                    for kinds in [[L.Action.reassure], [.offer], [.openHints, .pulseHint]] {
+                        if let t = at(run, kinds), let f = at(b1, kinds) { check(t >= f, "ladder: \(mode) \(kinds) not sooner than friendly") }
+                    }
+                }
+            }
+        }
+        // 8: a jump doesn't bunch rungs.
+        var j = L()
+        check(j.step(elapsed: 30, level: .beginner, mode: .friendly) == .nod, "ladder: jump gives the nod only")
+        check(j.step(elapsed: 30, level: .beginner, mode: .friendly) == .none, "ladder: then the gap")
+        check(j.step(elapsed: 34, level: .beginner, mode: .friendly) == .reassure, "ladder: reassure 4 s later")
+        // 9: once per question.
+        var once = L()
+        _ = ladderRun(&once, .beginner, .friendly)
+        check(ladderRun(&once, .beginner, .friendly).isEmpty, "ladder: once per question")
+        // 10: never reassure on two questions in a row.
+        var row = L()
+        _ = ladderRun(&row, .beginner, .friendly)
+        row.newQuestion()
+        let second = ladderRun(&row, .beginner, .friendly).map(\.1)
+        check(second == [.nod, .offer, .openHints], "ladder: no reassure twice in a row, got \(second)")
+        row.newQuestion()
+        check(ladderRun(&row, .beginner, .friendly).map(\.1).contains(.reassure), "ladder: the third question reassures again")
+        // 11: caps per call.
+        var caps = L()
+        var reassures = 0, offers = 0
+        for _ in 0..<5 {
+            caps.newQuestion()
+            let r = ladderRun(&caps, .beginner, .friendly).map(\.1)
+            reassures += r.filter { $0 == .reassure }.count
+            offers += r.filter { $0 == .offer }.count
+        }
+        check(reassures <= L.reassureCap && offers <= L.offerCap && offers == 2, "ladder: caps (\(reassures) reassures, \(offers) offers)")
+        // 12: after a rephrase, nod then the last rung.
+        var re = L()
+        re.newQuestion(afterRephrase: true)
+        check(same(ladderRun(&re, .beginner, .friendly), [(4, .nod), (20, .openHints)]), "ladder: after a rephrase")
+        // 13: no to the offer: only the last rung.
+        var no = L()
+        var t = 0.0
+        while t <= 15 { _ = no.step(elapsed: t, level: .beginner, mode: .friendly); t += 0.25 }
+        no.declined()
+        var rest: [L.Action] = []
+        while t <= 40 { let a = no.step(elapsed: t, level: .beginner, mode: .friendly); if a != .none { rest.append(a) }; t += 0.25 }
+        check(rest == [.openHints], "ladder: declined leaves the last rung, got \(rest)")
+        // 14: finish.
+        var done = L()
+        done.finish()
+        check(ladderRun(&done, .beginner, .friendly).isEmpty, "ladder: finish stops it")
+        // 15: an auto-open closed twice turns into a pulse.
+        var closed = L()
+        closed.helpDeclined()
+        closed.helpDeclined()
+        check(ladderRun(&closed, .beginner, .friendly).last?.1 == .pulseHint, "ladder: declined help pulses")
+        // 16: lines.
+        for mode in [L.Mode.friendly, .realistic, .tough] {
+            for line in L.reassure(mode) + L.offer(mode) + L.okay(mode) {
+                let lower = line.lowercased()
+                check(line.split(separator: " ").count <= 8, "ladder line short: \(line)")
+                check(!["great", "good job", "well done", "perfect", "amazing", "!"].contains { lower.contains($0) }, "ladder line no praise: \(line)")
+            }
+        }
+        var bag = L()
+        var prev = ""
+        for _ in 0..<12 {
+            let line = bag.line("reassure", from: L.reassure(.friendly))
+            check(line != prev, "ladder: no line twice in a row")
+            prev = line
+        }
+        // 17-19: answers to the offer.
+        for yes in ["yes", "Yeah.", "okay please", "haan ji", "yes, another way please", "can you repeat", "say it again"] {
+            check(L.isYes(yes), "isYes: \(yes)")
+        }
+        for not in ["Yes, I work in Pune.", "yes I like cricket a lot", "no", "umm"] { check(!L.isYes(not), "not isYes: \(not)") }
+        for no in ["no", "No, it's okay.", "wait", "ek minute"] { check(L.isNo(no), "isNo: \(no)") }
+        check(!L.isNo("no idea what to say about my job"), "an answer isn't a no")
+        check(L.wantsOther("something else") && L.wantsOther("ask another question"), "wantsOther")
+        check(!L.wantsOther("I want to talk about something else in my job"), "a long answer isn't wantsOther")
+        // 20: the repeat.
+        check(L.lastQuestion(in: "That sounds fun. What do you do on weekends?") == "What do you do on weekends?", "lastQuestion")
+        check(L.lastQuestion(in: "That sounds fun.") == nil, "lastQuestion: none")
+        check(L.rephraseNote(lesson: true).hasSuffix("stay in the scene.") && !L.rephraseNote(lesson: false).contains("\""), "rephrase note")
     }
 }

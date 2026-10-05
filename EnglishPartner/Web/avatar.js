@@ -481,6 +481,26 @@ window.avatar = {
   nod() {
     listenNod();
   },
+  // A silence-ladder rung: the learner hasn't started. Levels 0-1: one clear, soft "go on" nod (a bit
+  // bigger than a listening nod), level 0 with a small smile and soft brows. Level 2: a slow blink and a
+  // slight head tilt, no nod. Never during a glance; keeps eye contact.
+  nudge() {
+    if (!loaded || hidden) return;
+    dropAnims("glance");
+    lookBack();
+    head.makeEyeContact(3000);
+    if (lvl < 2) {
+      head.animQueue.push(head.animFactory({ name: "nudge", dt: [[160, 240], [300, 450]],
+        vs: { headMove: [0], headRotateX: [rand(0.07, 0.1), 0] } }));
+      if (lvl === 0) head.animQueue.push(head.animFactory({ name: "nudgesmile", dt: [300, 900, 400],
+        vs: { mouthSmile: [0.15, 0.15, 0], browInnerUp: [0.15, 0.15, 0] } }));
+    } else {
+      head.animQueue.push(head.animFactory({ name: "nudge", dt: [250, 300, 350],
+        vs: { eyeBlinkLeft: [1, 1, 0], eyeBlinkRight: [1, 1, 0] } }));
+      head.animQueue.push(head.animFactory({ name: "tilt", dt: [400, 1200, 600], vs: { headRotateZ: [0.04, 0.04, 0] } }));
+    }
+    lastNod = Date.now();
+  },
 };
 
 // A still of the room and character for the chat background (blurred in Swift). WebGL keeps no
