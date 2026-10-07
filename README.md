@@ -1,69 +1,131 @@
-# Saybol
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="site/assets/wordmark-dark.svg" />
+    <img src="site/assets/wordmark.svg" alt="Saybol" width="260" />
+  </picture>
+</p>
 
-Saybol is an iPhone app for practising spoken English out loud, mainly for job interviews and HR
-rounds. You video-call a friendly 3D character, she asks you questions and listens, and you can
-interrupt her the way you would a real person. Everything runs on the phone: no account, no
-server, and your voice is never uploaded.
+**Practise spoken English out loud, on a video call that never leaves your iPhone.** You talk to a
+friendly 3D character who asks you questions, listens, and can be interrupted like a real person.
+Speech recognition, her replies and her voice all run on the phone: after a one-time download of
+about 150 MB, calls work in airplane mode.
 
-<p>
+<div align="center">
+
+[![Website](https://img.shields.io/badge/website-saybol.pages.dev-FF5E4A)](https://saybol.pages.dev)
+[![iOS 26](https://img.shields.io/badge/iOS-26-111317?logo=apple)](#requirements)
+[![Mac version](https://img.shields.io/badge/Mac%20version-english--partner-555B66)](https://github.com/thisisharsh7/english-partner)
+
+</div>
+
+<p align="center">
   <img src="site/assets/maya-start.webp" alt="The start screen, with Maya and the character picker" width="260">
   <img src="site/assets/maya-call.webp" alt="A video call with Maya" width="260">
 </p>
 
-Website: https://saybol.pages.dev
+## Get it
 
-## Why I built it
+There is no App Store release yet. A free TestFlight beta is coming soon; leave your email at
+[saybol.pages.dev](https://saybol.pages.dev) to hear once when it opens. Until then you can
+[build it from source](#building-from-source).
 
-Plenty of people can read and write English well and still freeze when they have to say it out
-loud, and a job interview is where that hurts most. Practising with a person helps, but it costs
-money, needs a schedule and can feel embarrassing. I wanted something you could open at night and
-talk to for ten minutes without being judged, and that didn't send recordings of your voice
-anywhere. Phones are now fast enough to do the listening, thinking and speaking on their own, so
-that's how Saybol works.
+You need an iPhone 15 Pro or newer with iOS 26. More in [Requirements](#requirements).
 
-## Status
+## Your first call
 
-Early. A free TestFlight beta is coming soon; there is no App Store release yet.
+1. Open Saybol and pick a character. The first call downloads her voice and the speech tools
+   (about 150 MB), once.
+2. Tell her what you're practising for (a job interview, an exam, work calls, everyday English),
+   and the date if there is one. You can skip this.
+3. Tap call and talk. Interrupt her whenever you like; say "slow down" if she's too fast.
+4. Stuck? Open hints for a starter, then a sentence frame, then a full sentence.
+5. Hang up to see up to two "You said / Better" tips, only for real mistakes.
 
-- Calls, interrupting her and the chat view have been running on my iPhone 16 for a while.
-- Most of the newer work (lessons, hints, the after-call tips, how long she waits when you pause,
-  ignoring a TV in the background) passes its logic checks on the Mac, but hasn't had a full test
-  on a phone yet.
-- The Basic brain, meant for iPhones without Apple Intelligence, has never been run on one of
-  those phones.
-- Long calls (30 minutes or more) may crash on some iOS versions because of a bug in the voice
-  engine.
-- Her replies and tips come from small on-device models and can be wrong.
-
-[docs/STATUS.md](docs/STATUS.md) has the detailed, day-to-day picture.
+To practise something specific, start one of the [12 lessons](#what-it-does), such as Tell me
+about yourself or an HR round. Each takes a few minutes inside a normal call.
 
 ## What it does
 
-- **Video calls with a 3D character.** 13 characters with American, British and Indian accents.
-  She keeps eye contact, nods while you talk and lip-syncs to her own voice.
+- **Video calls with a 3D character.** 13 characters with American (7), British (3) and Indian (3)
+  accents. She keeps eye contact, nods while you talk and lip-syncs to her own voice.
 - **You can interrupt her.** Start talking and her voice drops at once; she stops when she hears
   it's really you, and remembers only the part of her line you actually heard.
 - **Time to think.** She waits longer after "umm", "and" or "I think" than after a finished
-  sentence. Settings > Give Me More Time makes her wait longer still.
-- **12 short lessons** that start inside a normal call: Tell me about yourself, an HR round, IELTS
-  Speaking Parts 1 and 2, small talk, a café, an airport check-in, booking by phone, complaining
-  politely and office English. Each has a few goals and takes a few minutes.
-- **Hints** when you're stuck: a starter, then a sentence frame, then a full sentence you can hear
-  read out.
-- **Tips after the call.** Up to two "You said / Better" lines, only for real mistakes. No scores
-  or grades.
+  sentence, and if you go quiet after her question she offers help step by step instead of moving
+  on. Settings > Give Me More Time makes her wait longer still.
+- **12 short lessons**: Tell me about yourself, an HR round, IELTS Speaking Parts 1 and 2, small
+  talk, a café, an airport check-in, booking by phone, complaining politely and office English.
+- **Hints** when you're stuck, and **tips after the call**. No scores or grades.
 - **A chat view** with the whole conversation as text, during the call.
-- **Ask her to slow down** ("slow down", "too fast", "dheere bolo") and she does, from her next
-  words.
 
 It doesn't correct you mid-sentence, tell you whether you'll get the job, save your calls, or look
 anything up online.
 
-About the tips: I test them on 135 typed learner sentences, 61 correct and 74 with a mistake. Good
-English was wrongly "corrected" in 1 of the 61 on the Standard and Smarter brains, and 0 of 61 on
-Basic. That was measured on a Mac with the app's own code, from typed text, so speech recognition
-errors aren't included. How many mistakes it catches varies a lot by brain and drops on sentences
-the rules weren't tuned on; the full table is on the website.
+## Measured
+
+All numbers below were measured on a Mac (M1 MacBook Air, 8 GB) with the app's own Swift code and
+models. None were measured on an iPhone yet.
+
+**After-call tips.** Quick run of [`scripts/eval_all.sh --quick`](scripts/eval_all.sh), 3 October
+2026, on typed sentences (so speech recognition errors aren't included). "Mistakes caught" is on
+[`tests/corrections/fresh.json`](tests/corrections/fresh.json), lines written before the latest
+rules, which is the honest figure; the sets the rules were tuned on score higher.
+
+| Brain | Good English wrongly "corrected" | Mistakes caught (fresh set) |
+|---|---|---|
+| Standard (Apple Intelligence) | 1 of 92 | 91% |
+| Basic (Qwen3-1.7B) | 0 of 92 | 87% |
+| Smarter (Qwen3-4B) | 0 of 92 | 91% |
+
+The Qwen brains answer with some randomness, so these move by a sentence or two between runs. Which
+sentences count as correct was decided by the test's author, not an English teacher.
+[`scripts/check_corrections.sh`](scripts/check_corrections.sh) runs the tips test on its own.
+
+**Speed.** Best clean runs from [`scripts/bench_latency.sh`](scripts/bench_latency.sh) on the
+same Mac:
+
+| Step | Mac, measured |
+|---|---|
+| Speech recogniser, final text | 0.14-0.25 s |
+| Smart Turn (has the learner finished?) | 3-13 ms |
+| Basic: first token, speed | 0.17-0.32 s, 25-42 tokens/s |
+| Smarter: first token, speed | 0.6-1.2 s, 7-10 tokens/s |
+| Her voice (Kokoro), first 4-6 words, warm | 0.16-0.17 s |
+
+Apple's model isn't usable as a figure on an 8 GB Mac, and the Mac was shared and swapping, so its
+worst runs were 3-10x slower. iPhone targets and estimates are in [docs/STATUS.md](docs/STATUS.md)
+under "Speed".
+
+## Known limits
+
+- **Tested on one iPhone 16.** Not yet on any older iPhone.
+- **The Basic brain has never run on an iPhone without Apple Intelligence**, the phones it's meant
+  for.
+- **Much of the newer work** (lessons, hints, the after-call tips, the silence help, ignoring a TV
+  in the background) passes its logic checks on the Mac but hasn't had a full test on a phone.
+- **Long calls** (30 minutes or more) may crash on some iOS versions because of a bug in the voice
+  engine.
+- **Her replies and tips come from small on-device models** and can be wrong. The lessons were
+  written with AI help and no English teacher has reviewed them yet.
+
+[docs/STATUS.md](docs/STATUS.md) has the day-to-day picture.
+
+## Privacy
+
+No account, no analytics, no ads, no tracking, and no Saybol server for the app to talk to.
+
+| What | Leaves the phone? |
+|---|---|
+| Speech recognition, her replies, her voice | No, all done on the iPhone |
+| Your audio | Never recorded |
+| The call transcript | No. Kept in memory only, gone when the next call starts |
+| Lesson progress, practice log, last tips, settings | No. Saved on the iPhone; Settings > About > Reset Saybol deletes them |
+| Model downloads | A normal download request (so your IP address) to huggingface.co and Apple: about 150 MB on the first call, plus Basic or Smarter if you choose them |
+| Report This Reply | Only if you press Send. It opens your own Mail app |
+| TestFlight crash reports | Only if you allowed them in iOS. They go to Apple, then to me |
+
+The full policy is at [saybol.pages.dev/privacy](https://saybol.pages.dev/privacy) (source in
+[site/privacy.html](site/privacy.html)).
 
 ## How it works
 
@@ -77,41 +139,20 @@ microphone (voice processing, echo cancellation)
   -> speaker, plus mouth shapes for the 3D character (TalkingHead in a WKWebView)
 ```
 
-There are three brains, picked in Settings:
+Three brains, picked in Settings:
 
 | Brain | Model | Download |
 |---|---|---|
 | Standard | Apple Intelligence (Foundation Models) | None, it's part of iOS |
 | Basic | Qwen3-1.7B, 4-bit | 1.1 GB, for iPhones without Apple Intelligence |
-| Smarter | Qwen3-4B-Instruct-2507, 4-bit | 2.5 GB, optional |
+| Smarter | Qwen3-4B-Instruct-2507, 4-bit | 2.5 GB, optional; needs about 3.2 GB of free memory |
 
 [docs/OVERVIEW.md](docs/OVERVIEW.md) explains each step in more detail.
 
-## Privacy
-
-The app has no account, no analytics, no ads and no tracking. There is no Saybol server for it to
-talk to.
-
-| What | Leaves the phone? |
-|---|---|
-| Speech recognition, her replies, her voice | No, all done on the iPhone |
-| Your audio | Never recorded |
-| The call transcript | No. Kept in memory only, gone when the next call starts |
-| Lesson progress, last tips, voice level, settings | No. Saved on the iPhone; Settings > About > Reset Saybol deletes them |
-| Model downloads | A normal download request (so your IP address) to huggingface.co and Apple: about 150 MB of voices and speech tools on the first call, plus Basic or Smarter if you choose them |
-| Report This Reply | Only if you press Send. It opens your own Mail app |
-| TestFlight crash reports | Only if you allowed them in iOS. They go to Apple, then to me |
-
-After the downloads, calls work in airplane mode. The full policy is at
-https://saybol.pages.dev/privacy (source in [site/privacy.html](site/privacy.html)).
-
 ## Requirements
 
-- iPhone 15 Pro or newer, with iOS 26
+- iPhone 15 Pro or newer, with iOS 26 (the Standard brain needs Apple Intelligence)
 - About 150 MB free for the first download, more for the Basic or Smarter brain
-
-The deployment target is iOS 26, so some older iPhones can install it, but I've only tested on an
-iPhone 16.
 
 ## Building from source
 
@@ -132,26 +173,26 @@ xcodebuild -project EnglishPartner.xcodeproj -scheme EnglishPartner \
 ```
 
 To run it, open `EnglishPartner.xcodeproj`, pick your own team under Signing, and run it on an
-iPhone with iOS 26. I test on a device rather than the simulator, since the app depends on the
-microphone, SpeechAnalyzer and Apple Intelligence. Use the Release configuration: the audio code is
-several times faster than in Debug.
-
-Regenerate the project after editing `project.yml` or adding files.
+iPhone with iOS 26. Test on a device rather than the simulator: the app depends on the microphone,
+SpeechAnalyzer and Apple Intelligence. Use the Release configuration, since the audio code is
+several times faster than in Debug. Regenerate the project after editing `project.yml` or adding
+files.
 
 ### Checks
 
 The app's pure logic has small checks that build and run on the Mac in seconds:
 
 ```sh
-scripts/check_turn_gate.sh   # who is talking, when a turn ends
-scripts/check_lessons.sh     # lessons, goals, progress, recap
+scripts/check_turn_gate.sh   # who is talking, when a turn ends, the silence help
+scripts/check_lessons.sh     # lessons, goals, progress, recap, correction rules
 scripts/check_variety.sh     # she doesn't repeat herself
 scripts/check_speed.sh       # "slow down" and "speak faster"
 ```
 
-`scripts/check_corrections.sh` scores the after-call tips and `scripts/bench_latency.sh` times the
-brains; both take minutes and need the model files (see the comments at the top of each).
-`scripts/testflight.sh` archives a build and uploads it to TestFlight.
+`scripts/eval_all.sh [--quick]` runs those plus the tips, coach, repetition and (full mode) latency
+tests for every brain whose model files it finds (`SAYBOL_GGUF_DIR`), and prints one table. It takes
+about 30 minutes in quick mode. `scripts/testflight.sh` archives a build and uploads it to
+TestFlight.
 
 ## Repo layout
 
@@ -161,21 +202,16 @@ EnglishPartner/   the app (SwiftUI), still named after the app's old name
   Lessons/        lessons.json
 project.yml       XcodeGen project definition
 scripts/          dependency fetching, checks, benchmarks, TestFlight upload
-tests/            test data for corrections, hints and latency
+tests/            test data and harnesses for corrections, hints, coach, latency
 site/             the website (see site/README.md)
 docs/             status, overview, changelog, TestFlight texts
 ```
 
-## Docs
-
-- [docs/STATUS.md](docs/STATUS.md): what's done, in progress and next
-- [docs/OVERVIEW.md](docs/OVERVIEW.md): what the app is and how a call works
-- [docs/CHANGELOG.md](docs/CHANGELOG.md): what changed, by day
-- [CLAUDE.md](CLAUDE.md): build notes and rules learned the hard way
+Docs: [STATUS](docs/STATUS.md) (done, in progress, next), [OVERVIEW](docs/OVERVIEW.md) (how a call
+works), [CHANGELOG](docs/CHANGELOG.md) (by day), [CLAUDE.md](CLAUDE.md) (build notes and rules
+learned the hard way).
 
 ## Credits
-
-Saybol is built on a lot of open work:
 
 - [TalkingHead](https://github.com/met4citizen/TalkingHead) by Mika Suominen and
   [three.js](https://threejs.org) for the 3D character (MIT)
@@ -201,15 +237,18 @@ app under Settings > Acknowledgements.
 iPhone, Apple Intelligence and TestFlight are trademarks of Apple Inc. Saybol isn't affiliated with
 or endorsed by Apple.
 
-## How it was made
+---
+
+## Why and how it was made
+
+Plenty of people can read and write English well and still freeze when they have to say it out
+loud, and a job interview is where that hurts most. Practising with a person costs money, needs a
+schedule and can feel embarrassing. I wanted something you could open at night and talk to for ten
+minutes without being judged, and that didn't send recordings of your voice anywhere.
 
 I'm one person, and I built Saybol with a lot of help from
-[Claude Code](https://claude.com/claude-code): the app, the website and much of the text. The
-lessons were written with AI help too, and no English teacher has reviewed them yet.
-
-A Mac version written in Python came first and is kept in step with this one:
+[Claude Code](https://claude.com/claude-code): the app, the website and much of the text. A Mac
+version written in Python came first and is kept in step with this one:
 [english-partner](https://github.com/thisisharsh7/english-partner).
-
-## Contact
 
 Harsh, 9u.harsh@gmail.com. Bug reports and "she said something odd" stories are welcome.
