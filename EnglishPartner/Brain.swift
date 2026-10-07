@@ -95,6 +95,10 @@ final class Brain {
         seeded = lesson == nil ? entries.count - 3 : 0
         session = LanguageModelSession(transcript: Transcript(entries: entries))
         session.prewarm()
+        // The first token count takes ~1.5 s (Mac); pay it now, off the reply path.
+        if #available(iOS 26.4, macOS 26.4, *) {
+            Task.detached(priority: .utility) { _ = try? await SystemLanguageModel.default.tokenCount(for: "Hello") }
+        }
     }
 
     /// Instructions, example turns (free talk only) and her opening line as the answer to `opening`.
@@ -171,7 +175,7 @@ final class Brain {
                 var prompt = prompt
                 // Trim before the window is full rather than after: an overflow mid-reply would mean
                 // saying the start of the reply twice.
-                if self.transcriptChars() > Self.trimAt, let summary = self.trim() { prompt += "\n\n" + summary }
+                if await self.needsTrim(prompt), let summary = self.trim() { prompt += "\n\n" + summary }
                 do {
                     try await self.stream(prompt, into: cont, reply: reply, retry: true)
                 } catch let echo as Echo {
@@ -208,9 +212,32 @@ final class Brain {
         }
     }
 
-    /// Apple's model holds ~4k tokens (about 3.5 characters each in this chat): trim past ~2.6k,
-    /// leaving room for the prompt, a note and a 70-token reply.
+    /// Fallback where tokens can't be counted (iOS 26.0-26.3, or the count throws): Apple's model holds
+    /// ~4k tokens (about 3.5 characters each in this chat), so trim past ~2.6k, leaving room for the
+    /// prompt, a note and a 70-token reply.
     static let trimAt = 9_000
+    /// Tokens kept free beyond the history and the prompt: the 70-token reply plus slack for the
+    /// chat template and a summary.
+    static let spare = 300
+
+    /// The history plus `prompt` and a reply wouldn't fit. iOS 26.4+: Apple's own count against the
+    /// model's context size (it differs by model version); counted only once the history is past
+    /// ~1.5 characters per token of the window, as below that it fits on any version. Else the
+    /// character estimate.
+    private func needsTrim(_ prompt: String) async -> Bool {
+        let chars = transcriptChars()
+        if #available(iOS 26.4, macOS 26.4, *) {
+            let model = SystemLanguageModel.default
+            guard chars > model.contextSize * 3 / 2 else { return false }
+            if let used = try? await model.tokenCount(for: session.transcript),
+               let asked = try? await model.tokenCount(for: prompt) {
+                let full = used + asked + Self.spare > model.contextSize
+                if full { print("brain: \(used) + \(asked) tokens of \(model.contextSize), trimming") }
+                return full
+            }
+        }
+        return chars > Self.trimAt
+    }
 
     private func transcriptChars() -> Int {
         session.transcript.reduce(0) { $0 + Self.text(of: $1).count }

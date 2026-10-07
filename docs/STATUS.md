@@ -4,7 +4,22 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 6 Oct 2026 (call audio recovers after interruptions; safety replies and helpline card; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 6 Oct 2026 (Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## Apple's token count decides when the Standard brain trims (6 Oct; audit switch 3)
+
+`Brain.needsTrim` (iOS 26.4+): once the history passes 1.5 characters per token of the window, it asks
+`SystemLanguageModel.tokenCount(for:)` for the transcript and the prompt and trims when they plus 300 spare
+tokens (the 70-token reply and slack) pass `contextSize`. Below that, and on 26.0-26.3 or if the count throws,
+the old 9,000-character estimate decides. Brain's init warms the counter in the background (the first count
+took ~1.5 s on the Mac; later ones ~40 ms for a 1,600-token history). The Mac reports contextSize 4096 on
+26.6; 3.4 characters per token in a test chat. Effect: the history is kept to ~3.7k tokens instead of ~2.6k,
+so long calls keep more turns before the trim summary. Quick eval (Mac, Apple's model; no quick-run call is
+long enough to trim, so this is a no-regression check): false corrections 1 -> 1/92, recall 100 / 100 / 91%
+both, empty praise 3 -> 3/22, repeated questions 3 -> 1/36, repeated openers 5 -> 8, first token 6.64 -> 6.58 s.
+Basic (unchanged code path): 0 -> 0/92, 87% fresh both, empty praise 2 -> 1 (its repetition run was cut at 20
+of 36 turns). Not on the phone yet: a 15-minute call on an iOS 26.4+ phone, look for `brain: N + M tokens of`
+and no `exceededContextWindowSize` retries; latency of the first reply after a barge-in late in a long call.
 
 ## Call audio survives interruptions and route changes (6 Oct; audit: apple_frameworks_audit.md 5, switch 1)
 

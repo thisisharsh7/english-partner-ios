@@ -8,6 +8,8 @@ people would notice (the full list is `git log`).
 - A phone call, Siri or an alarm no longer leaves the call dead: she stops mid-sentence and picks up
   listening when the phone gives the audio back. Connecting or removing AirPods mid-call keeps the call
   going. If the audio can't come back, the call ends with a short note instead of going silent.
+- On the Standard brain, long calls remember more of what you said before she has to shorten her memory,
+  because Saybol now asks Apple's model how full its memory is instead of guessing from the text length.
 
 ## 5 Oct 2026
 
