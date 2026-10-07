@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The one recap after a call, for a lesson (the lesson part only, from the switch) and for free talk:
-/// a headline from facts, one stats line, at most 2 "You said / Better" pairs to play in her voice,
+/// a headline from facts, one stats line, at most 2 "I heard / Better" pairs to play in her voice,
 /// the unmet goals after an unfinished lesson, the lesson's phrases and the conversation behind
 /// disclosures, an honest footer, and one prominent button. Fits one screen in the common case.
 /// Rules in CallRecap (Recap.swift). Research notes: lesson_start_end_ux.md 4.2,
@@ -117,7 +117,7 @@ struct CallRecapView: View {
                     HStack(alignment: .center, spacing: 12) {
                         Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 10, verticalSpacing: 4) {
                             GridRow {
-                                Text("You said").font(.caption).foregroundStyle(.secondary)
+                                Text("I heard").font(.caption).foregroundStyle(.secondary)
                                 Text(pair.said).font(.subheadline).foregroundStyle(.white.opacity(0.6))
                             }
                             GridRow {

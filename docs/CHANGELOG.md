@@ -17,6 +17,8 @@ people would notice (the full list is `git log`).
 
 ## 5 Oct 2026
 
+- Your words in the call, the chat and the recap are now labelled "I heard", so if Saybol mishears a
+  word it reads as Saybol's hearing, not your mistake.
 - If you say you want to hurt yourself, Maya answers with a calm, fixed line (she's glad you told her,
   she's an AI, please talk to someone you trust or a helpline) and a card shows the helpline for your
   phone's region with a button to call it: Tele-MANAS 14416 in India, 988 in the US, Samaritans 116 123

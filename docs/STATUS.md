@@ -4,7 +4,17 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 6 Oct 2026 ("you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 6 Oct 2026 ("I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## "I heard" labels (5 Oct; hn_synthesis_mapping.md A6)
+
+The learner's words are labelled as what speech recognition heard, so a misheard word reads as the app's
+hearing, not their mistake: the video caption shows a small muted "I heard" before the learner's live words
+(inline, so the caption grows no line and nothing new sits over her face), the chat's live bubble starts
+with "I heard", each group of the learner's chat bubbles has a small "I heard" over it (VoiceOver reads "I
+heard: ..." on each), and the recap's "You said" over "Better" is now "I heard". The recap transcript keeps
+"You". Checks: compile. Not on the phone yet: check the caption at 375 pt with three lines of live words,
+and the chat label over a long first bubble. The site's "You said / Better" copy is the site agent's.
 
 ## "You're muted" cue (6 Oct; audit 4)
 

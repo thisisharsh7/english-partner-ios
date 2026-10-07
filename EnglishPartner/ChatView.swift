@@ -32,7 +32,7 @@ struct ChatView<Header: View, Controls: View>: View {
                     let lastOfGroup = i == call.lines.count - 1 || call.lines[i + 1].fromLearner != line.fromLearner
                     let firstOfGroup = i == 0 || call.lines[i - 1].fromLearner != line.fromLearner
                     ForEach(call.marks.filter { $0.index == i }) { LessonDivider(text: $0.text) }
-                    MessageRow(line: line, voice: call.voiceId, lastOfGroup: lastOfGroup)
+                    MessageRow(line: line, voice: call.voiceId, firstOfGroup: firstOfGroup, lastOfGroup: lastOfGroup)
                         .padding(.top, firstOfGroup ? 14 : 3)
                 }
                 ForEach(call.marks.filter { $0.index >= call.lines.count }) { LessonDivider(text: $0.text) }
@@ -154,15 +154,29 @@ private struct MessageRow: View {
     static let tutorBubble = Color(white: 0.15).opacity(0.78)
     let line: CallEngine.Line
     let voice: String
+    var firstOfGroup = false
     let lastOfGroup: Bool
 
     var body: some View {
+        // The learner's lines are what speech recognition heard, labelled once per group so a misheard
+        // word reads as the app's hearing, not their mistake.
+        VStack(alignment: .trailing, spacing: 3) {
+            if line.fromLearner && firstOfGroup && !line.text.isEmpty {
+                Text("I heard").font(.caption2).foregroundStyle(.secondary).padding(.trailing, 6)
+                    .accessibilityHidden(true)
+            }
+            row
+        }
+    }
+
+    private var row: some View {
         HStack(alignment: .bottom, spacing: 8) {
             if line.fromLearner { Spacer(minLength: 48) } else {
                 // The tutor's photo only beside the last bubble of her group.
                 Portrait(voice: voice, size: 28).opacity(lastOfGroup ? 1 : 0)
             }
             Text(line.text)
+                .accessibilityLabel(line.fromLearner ? "I heard: \(line.text)" : line.text)
                 .font(.body)
                 .padding(.horizontal, 14).padding(.vertical, 9)
                 .background(line.fromLearner ? Self.bubbleCoral : Self.tutorBubble, in: shape)
@@ -204,7 +218,7 @@ private struct LiveBubble: View {
     var body: some View {
         HStack {
             Spacer(minLength: 48)
-            Text(text)
+            Text("\(Text("I heard").font(.caption).foregroundStyle(.white.opacity(0.7)))  \(text)")
             .padding(.horizontal, 14).padding(.vertical, 9)
             .background(MessageRow.bubbleCoral.opacity(0.55), in: .rect(cornerRadius: 18))
             .frame(maxWidth: 300, alignment: .trailing)

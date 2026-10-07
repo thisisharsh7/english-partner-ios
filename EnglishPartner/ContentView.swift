@@ -615,9 +615,17 @@ struct ContentView: View {
                 Spacer()
                 if showCaption, let text = currentCaption, !text.isEmpty {
                     VStack(spacing: 4) {
-                        Text(text)
-                            .font(.title3)
-                            .lineLimit(3)
+                        // The learner's words carry "I heard" so a misheard word reads as the app's
+                        // hearing, not their mistake (inline, so the caption doesn't grow a line).
+                        Group {
+                            if learnerCaption {
+                                Text("\(Text("I heard").font(.subheadline).foregroundStyle(.white.opacity(0.65)))  \(text)")
+                            } else {
+                                Text(text)
+                            }
+                        }
+                        .font(.title3)
+                        .lineLimit(3)
                         // A silence-ladder line ("Take your time."): under her question, never over it.
                         if let ladder = call.ladderCaption, call.partial.isEmpty {
                             Text(ladder).font(.subheadline).foregroundStyle(.white.opacity(0.8)).lineLimit(1)
@@ -640,6 +648,11 @@ struct ContentView: View {
     /// with the learner's live words when they speak).
     private var showCaption: Bool {
         captions && !(transient == .hints && call.partial.isEmpty)
+    }
+
+    /// The caption shows the learner's words (live, or their last line while she thinks), not hers.
+    private var learnerCaption: Bool {
+        !call.partial.isEmpty || (call.lines.last?.fromLearner == true && call.phase == .thinking)
     }
 
     /// What's being said right now: the learner's live words, or Maya's current line (one piece of
