@@ -185,6 +185,13 @@ struct SilenceLadder {
         "again in fewer, simpler words, in one short sentence" + (lesson ? ", and stay in the scene." : ".")
     }
 
+    /// The note with the learner's "I didn't understand" (`SpeakingSpeed.notUnderstood`): her last line
+    /// again, simpler (no quoted phrases, as above).
+    static func simplerNote(lesson: Bool) -> String {
+        "For reference, the learner didn't understand your last line. Say the same thing again in fewer, " +
+        "simpler words, in one short sentence" + (lesson ? ", and stay in the scene." : ".")
+    }
+
     /// The last sentence with a "?" in her line, for the repeat (realistic/tough).
     static func lastQuestion(in line: String) -> String? {
         var sentences: [String] = []

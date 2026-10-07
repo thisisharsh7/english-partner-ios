@@ -1589,6 +1589,15 @@ final class CallEngine {
             print("learner: \(text) (practice)")
             return
         }
+        // "I don't understand" / "Sorry?" / "Can you repeat?": decided by code, not the brain. Her last line
+        // again in simpler words (the ladder's rephrase path, its own note) and one speed step slower for
+        // that reply, without changing the setting.
+        if show, ladderNote == nil, SpeakingSpeed.notUnderstood(text, name: callName) {
+            print("learner: \(text) (didn't understand: simpler, slower)")
+            rephrased = true
+            slowerOnce = true
+            ladderNote = SilenceLadder.simplerNote(lesson: lesson != nil)
+        }
         if show { turnLog.append(SpokenTurn(route: continued ? .continued : .brain, help: help)) }
         let herLine = lines.last { !$0.fromLearner }?.text ?? ""
         let note = ladderNote ?? steer(for: text) ?? variety?.note(for: text)

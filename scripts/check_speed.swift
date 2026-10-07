@@ -46,6 +46,36 @@ struct CheckSpeed {
             check(SpeakingSpeed.request(t, name: "Maya")?.alsoAsks == false, "only a command: \(t)")
         }
 
+        // "I didn't understand": she says it again simpler and a step slower.
+        let lost = ["I don't understand.", "Sorry, I didn't understand.", "I didn't understand that", "Sorry?",
+                    "What?", "Sorry, what?", "Pardon?", "Pardon me?", "I beg your pardon?", "Can you repeat?",
+                    "Could you repeat that please?", "Can you please repeat the question?", "repeat please",
+                    "I didn't get that.", "Sorry, I didn't get you.", "I didn't catch that, Maya.",
+                    "Say that again?", "Can you say it again?", "Come again?", "What do you mean?",
+                    "What do you mean by that?", "Excuse me?", "Excuse me, what?", "Huh?", "Um, I don't get it.",
+                    "samajh nahi aaya", "Sorry ma'am, I didn't understand what you said.", "It's too difficult.",
+                    "Can you say it simply?", "I didn’t understand", "dobara bolo", "Maya, can you repeat that?"]
+        for t in lost {
+            check(SpeakingSpeed.notUnderstood(t, name: "Maya"), "not understood: \(t)")
+        }
+        let understood = ["I don't understand physics.", "I didn't understand the movie's ending",
+                          "What is your name?", "What time is it?", "Sorry I'm late.", "Sorry.", "sorry",
+                          "Sorry, my mistake.", "I didn't get the job.", "I didn't get time to cook",
+                          "Can you repeat after me?", "I repeat the same mistakes", "Say hello to your mother",
+                          "Can you say something about cricket?", "What do you mean by success?",
+                          "Pardon my English.", "I missed you", "I don't get why people do that",
+                          "What a day!", "Come here.", "I said it again and again", "I understand.",
+                          "I don't understand why my boss shouts at me every day", "Excuse me, where is the station?",
+                          "Yes, I understand you.", "I didn't hear the alarm this morning", "What about you?",
+                          "It's too difficult to find a job in Pune", "I didn't catch the bus"]
+        for t in understood {
+            check(!SpeakingSpeed.notUnderstood(t, name: "Maya"), "an ordinary turn: \(t)")
+        }
+        // A speed request is never also read as "didn't understand".
+        for t in slower + faster where SpeakingSpeed.notUnderstood(t, name: "Maya") {
+            check(false, "speed line read as not understood: \(t)")
+        }
+
         // Steps and Kokoro values.
         check(SpeakingSpeed.normal.stepped(.slower) == .slower && SpeakingSpeed.normal.stepped(.faster) == .faster, "steps")
         check(SpeakingSpeed.slower.stepped(.slower) == nil && SpeakingSpeed.faster.stepped(.faster) == nil, "ends")

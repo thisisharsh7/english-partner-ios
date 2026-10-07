@@ -4,7 +4,26 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 6 Oct 2026 ("I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 6 Oct 2026 ("I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## "I don't understand" makes her simpler and slower (5 Oct; hn_synthesis_mapping.md A4)
+
+`SpeakingSpeed.notUnderstood` (pure, asserts in check_speed: 32 trigger lines, 29 look-alikes, no speed line
+matches) is true only when the whole turn is the phrase, give or take "sorry", "please", her name and a short
+object: "I don't understand (that)", "I didn't get / catch that", "Sorry?" / "Excuse me?" (with a "?"),
+"What?", "Pardon?", "Can you repeat (the question)?", "Say that again?", "Come again?", "What do you mean?",
+"It's too difficult", "samajh nahi aaya", "dobara bolo". "I don't understand physics", "Sorry I'm late",
+"I didn't get the job", "Can you repeat after me?" and "What do you mean by success?" stay ordinary turns.
+In `CallEngine.respond`, after the safety, speed, English-check, ladder and practice hooks, it reuses the
+silence ladder's rephrase path: `SilenceLadder.simplerNote` (her last line again in fewer, simpler words,
+one short sentence; "stay in the scene" in lessons) goes to the brain as the note, and that reply is one
+speed step slower (`slowerOnce`, setting unchanged). The ladder keeps priority right after its own offer
+(an interview's "Shall I repeat the question?" still repeats it verbatim from code). Log: `learner: ...
+(didn't understand: simpler, slower)`. Prompts unchanged. Checks: all logic checks, compile. Eval: Basic
+can't run on this Mac (no GGUF under ~/laya_models), so no before/after numbers; the eval harnesses call
+the brains directly and never pass through this hook. Not on the phone yet: say each trigger after a long
+question on both brains and check the reply is shorter and slower; say "Sorry I'm late" and "I didn't get
+the job" and check she answers normally.
 
 ## "I heard" labels (5 Oct; hn_synthesis_mapping.md A6)
 

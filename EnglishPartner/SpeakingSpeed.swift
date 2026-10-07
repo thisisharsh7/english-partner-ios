@@ -159,4 +159,49 @@ enum SpeakingSpeed: String, CaseIterable, Identifiable {
         let asks = rest.count >= 3 && (rest.contains(where: questionWords.contains) || yesNo)
         return Request(change: found.change, alsoAsks: asks)
     }
+
+    /// A turn that is only "I didn't understand" ("Sorry?", "What?", "Can you repeat?", "I didn't get
+    /// that", "Pardon?", "What do you mean?", "samajh nahi aaya"): she says it again simpler and one step
+    /// slower. The whole turn must be the phrase, give or take "sorry", "please", her name and a short
+    /// object ("that", "the question"), so "I don't understand physics", "what is your name", "sorry I'm
+    /// late" and "I didn't get the job" stay ordinary turns. A bare "sorry" or "excuse me" needs a "?".
+    static func notUnderstood(_ text: String, name: String = "") -> Bool {
+        let cleaned = text.lowercased().replacingOccurrences(of: "\u{2019}", with: "'")
+        var words = cleaned.split(whereSeparator: { !($0.isLetter || $0 == "'") })
+            .map { $0.replacingOccurrences(of: "'", with: "") }
+        guard !words.isEmpty, words.count <= 10 else { return false }
+        let names = Set(name.lowercased().split(separator: " ").map(String.init))
+        let lead: Set<String> = ["um", "umm", "uh", "oh", "sorry", "im", "ok", "okay", "so", "actually", "hey", "maam",
+                                 "madam", "sir", "yaar", "ji", "but", "excuse", "me", "really", "very"]
+        let tail: Set<String> = ["please", "sorry", "maam", "madam", "sir", "yaar", "ji", "again", "once", "more"]
+        while let w = words.first, lead.contains(w) || names.contains(w) { words.removeFirst() }
+        while let w = words.last, tail.contains(w) || names.contains(w) { words.removeLast() }
+        if words.isEmpty {  // "Sorry?", "Excuse me?"
+            return cleaned.contains("?") && (cleaned.contains("sorry") || cleaned.contains("excuse"))
+        }
+        let line = words.joined(separator: " ")
+        // The phrase alone or with a word for what she said.
+        let objects = ["", "that", "it", "this", "you", "the question", "your question", "what you said",
+                       "what you mean", "what you asked", "the last part", "the word"]
+        func matches(_ phrases: [String], _ objects: [String]) -> Bool {
+            phrases.contains { p in objects.contains { o in line == (o.isEmpty ? p : p + " " + o) } }
+        }
+        let bare = ["what", "sorry what", "huh", "pardon", "pardon me", "beg your pardon", "i beg your pardon",
+                    "what did you say", "what was that", "what do you mean", "what does that mean",
+                    "what do you mean by that", "what did you ask", "too difficult", "too hard", "its too difficult",
+                    "thats too difficult", "can you say it simply", "say it simply", "in simple words", "simpler",
+                    "say it simpler", "samajh nahi aaya", "samajh nahi aya", "samjha nahi", "nahi samjha", "kya",
+                    "kya bola", "phir se bolo", "dobara bolo"]
+        let understand = ["i dont understand", "i didnt understand", "i do not understand", "i did not understand",
+                          "dont understand", "didnt understand", "i cant understand", "i couldnt understand",
+                          "not understood", "i dont get", "i didnt get", "didnt get", "i didnt catch",
+                          "didnt catch", "i didnt quite get", "i didnt quite catch", "i didnt hear", "i couldnt hear"]
+        let repeatAsk = ["can you repeat", "could you repeat", "can you please repeat", "could you please repeat",
+                         "please repeat", "repeat"]
+        if bare.contains(line) || matches(understand, objects) || matches(repeatAsk, objects) { return true }
+        // "Say that again", "can you say it once more", "come again" (the tail took "again").
+        let again = cleaned.contains("again") || cleaned.contains("once more")
+        return again && matches(["can you say", "could you say", "can you please say", "say", "come"],
+                                ["", "that", "it", "this", "the question"])
+    }
 }

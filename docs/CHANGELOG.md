@@ -17,6 +17,8 @@ people would notice (the full list is `git log`).
 
 ## 5 Oct 2026
 
+- Say "I don't understand", "Sorry?", "What?", "Can you repeat?" or "samajh nahi aaya" and she says it again
+  in simpler words and a little slower. Your speed setting stays as it was.
 - Your words in the call, the chat and the recap are now labelled "I heard", so if Saybol mishears a
   word it reads as Saybol's hearing, not your mistake.
 - If you say you want to hurt yourself, Maya answers with a calm, fixed line (she's glad you told her,
