@@ -1615,12 +1615,15 @@ final class CallEngine {
         replyWritten = false
         print("learner: \(text)")
         showPartial = false
+        // A1/A2: at most two short sentences, whatever the brain writes (ReplyCap); the level comes from
+        // the lesson, else the learner's (the same one applyLevel uses).
+        let cap = Self.capped(brain.reply(to: prompt, note: note), level: lesson?.level ?? ProgressStore.shared.progress.level)
         replyTask = Task { [weak self] in
             let askedAt = Date()
             var first = true
             var spokenPieces: [String] = []  // her whole reply, for the hints
             do {
-                for try await piece in brain.reply(to: prompt, note: note) {
+                for try await piece in cap.stream {
                     if Task.isCancelled { break }
                     guard piece.contains(where: \.isLetter) else { continue }  // nothing to say aloud
                     print("maya: \(piece)")
@@ -1676,6 +1679,12 @@ final class CallEngine {
             // Wait for the audio to finish, then it's the learner's turn.
             while !Task.isCancelled, audio.isSpeaking { try? await Task.sleep(for: .milliseconds(100)) }
             if !Task.isCancelled, let self {
+                // The cap left words out: the brain keeps only what she said (a barge-in did this already
+                // through learnerStarted, and cancelled this task).
+                if cap.cut.on {
+                    print("brain: reply capped for the level (\(spokenPieces.joined(separator: " ").split(separator: " ").count) words said)")
+                    brain.interrupted(heard: spokenPieces.joined(separator: " "))
+                }
                 self.replyTask = nil
                 self.revealTask = nil
                 self.speaking = .other
@@ -1684,6 +1693,32 @@ final class CallEngine {
                 self.armLadder(after: spokenPieces.joined(separator: " "))
             }
         }
+    }
+
+    /// Set once the cap has left something out.
+    final class CapFlag: @unchecked Sendable { var on = false }
+
+    /// The brain's reply through `ReplyCap` for `level` (unchanged above A2).
+    private static func capped(_ reply: AsyncThrowingStream<String, Error>, level: Level?)
+        -> (stream: AsyncThrowingStream<String, Error>, cut: CapFlag) {
+        let flag = CapFlag()
+        guard var cap = ReplyCap(level: level) else { return (reply, flag) }
+        let stream = AsyncThrowingStream<String, Error> { cont in
+            let task = Task {
+                do {
+                    for try await piece in reply {
+                        cap.pass(piece).forEach { cont.yield($0) }
+                    }
+                    cap.finish().forEach { cont.yield($0) }
+                    flag.on = cap.cut
+                    cont.finish()
+                } catch {
+                    cont.finish(throwing: error)
+                }
+            }
+            cont.onTermination = { _ in task.cancel() }
+        }
+        return (stream, flag)
     }
 }
 

@@ -4,7 +4,27 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 6 Oct 2026 ("I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 6 Oct 2026 (A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## A1/A2 replies capped in code (5 Oct; hn_synthesis_mapping.md A5)
+
+New LevelGate.swift: `ReplyCap` (pure, asserts in check_lessons) keeps her spoken reply to at most two
+sentences for A1 (12 words a sentence) and A2 (15): the first sentence streams as before, then her question
+if one comes (a question ends the reply), else the next short statement (held until the reply ends). A later
+sentence over the limit is dropped; a first sentence still running at twice the limit stops at a piece
+boundary; after a long first sentence only a question may follow. A cut, not a rewrite: every word is the
+brain's, in order ("That's nice. I also like cricket. Do you play it?" -> "That's nice. Do you play it?").
+`CallEngine.capped` wraps every brain's `reply` stream, so Apple, Basic, Smarter and any new brain get it;
+when it left words out, the brain's history is rolled back to what she said with `interrupted(heard:)`
+once her audio ends (a barge-in does this already). Log: `brain: reply capped for the level`. Level:
+`lesson?.level ?? progress.level`, as `applyLevel` uses. Partial: `progress.level` is never set on the
+committed tree, so today it fires only in A1/A2 lessons; the uncommitted "How comfortable are you speaking
+English?" sheet stores its answer as `progress.level` (Just starting = A2), so it applies to free talk with
+no further wiring. B1/B2 replies are untouched. Checks: check_lessons (13 cap asserts), all others, compile.
+Eval: Basic can't run on this Mac (no GGUF); the eval is free talk at B1, where the cap never fires. Not on
+the phone yet: an A1 and an A2 lesson on each brain (replies at most two sentences, a question kept, no
+cut-off words), a barge-in mid-reply in an A2 lesson, and "what did you just say?" after a capped reply
+(she should only know the words she said).
 
 ## "I don't understand" makes her simpler and slower (5 Oct; hn_synthesis_mapping.md A4)
 

@@ -17,6 +17,8 @@ people would notice (the full list is `git log`).
 
 ## 5 Oct 2026
 
+- In beginner (A1 and A2) lessons her replies stay short: at most two short sentences, ending on her
+  question when she has one.
 - Say "I don't understand", "Sorry?", "What?", "Can you repeat?" or "samajh nahi aaya" and she says it again
   in simpler words and a little slower. Your speed setting stays as it was.
 - Your words in the call, the chat and the recap are now labelled "I heard", so if Saybol mishears a

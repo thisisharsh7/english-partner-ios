@@ -797,6 +797,41 @@ struct CheckLessons {
             }
         }
 
+        // A1/A2 reply cap (ReplyCap, LevelGate.swift): at most 2 short sentences, her question kept.
+        do {
+            func capped(_ pieces: [String], _ level: Level?) -> (said: String, cut: Bool) {
+                guard var cap = ReplyCap(level: level) else { return (pieces.joined(separator: " "), false) }
+                let out = pieces.flatMap { cap.pass($0) } + cap.finish()
+                return (out.joined(separator: " "), cap.cut)
+            }
+            expect(ReplyCap(level: .b1) == nil && ReplyCap(level: .b2) == nil && ReplyCap(level: nil) == nil, "no cap above A2 or unset")
+            expect(ReplyCap(level: .a1)?.maxWords == 12 && ReplyCap(level: .a2)?.maxWords == 15, "A1 12, A2 15 words a sentence")
+            var r = capped(["That's nice.", "I also like cricket.", "Do you play it?"], .a2)
+            expect(r.said == "That's nice. Do you play it?" && r.cut, "first sentence, then her question: \(r.said)")
+            r = capped(["Nice!", "I went to Goa last year."], .a1)
+            expect(r.said == "Nice! I went to Goa last year." && !r.cut, "two short sentences kept: \(r.said)")
+            r = capped(["Do you like tea?", "I love tea."], .a1)
+            expect(r.said == "Do you like tea?" && r.cut, "a question ends the reply: \(r.said)")
+            r = capped(["Hello there."], .a1)
+            expect(r.said == "Hello there." && !r.cut, "one sentence untouched")
+            r = capped(["Good.", "Cricket is a very popular game in India and people watch it on TV every single weekend.", "Who is your favourite player?"], .a2)
+            expect(r.said == "Good. Who is your favourite player?" && r.cut, "a long later sentence is dropped: \(r.said)")
+            r = capped(["I think that cooking at home is a really good habit,", "because you save money and you can", "eat healthy food every day with your family and friends,", "and it is fun."], .a1)
+            expect(r.cut && ReplyCap.words(r.said) <= 24 + 10, "a run-on first sentence stops: \(r.said)")
+            r = capped(["Oh, that sounds fun. Tell me more. What did you eat?"], .a2)
+            expect(r.said == "Oh, that sounds fun. What did you eat?" && r.cut, "several sentences in one piece: \(r.said)")
+            r = capped(["Yes, my office is near the station,", "so it's easy.", "What about yours?"], .a2)
+            expect(r.said == "Yes, my office is near the station, so it's easy. What about yours?" && !r.cut, "first sentence in pieces streams: \(r.said)")
+            r = capped(["I visited Delhi, Agra and Jaipur last month with my whole family.", "It was hot.", "Have you been?"], .a1)
+            expect(r.said == "I visited Delhi, Agra and Jaipur last month with my whole family. Have you been?" && r.cut,
+                   "after a long first sentence only her question follows: \(r.said)")
+            r = capped(["That's nice.", "I also like cricket.", "Do you play it?"], .b1)
+            expect(r.said == "That's nice. I also like cricket. Do you play it?" && !r.cut, "B1 replies untouched")
+            // Streaming: the first sentence's pieces come out at once, not held back.
+            var cap = ReplyCap(level: .a1)!
+            expect(cap.pass("Yes, I see,") == ["Yes, I see,"], "first piece out at once")
+        }
+
         print(failures == 0 ? "All lesson checks passed." : "\(failures) check(s) failed.")
         exit(failures == 0 ? 0 : 1)
     }
