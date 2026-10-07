@@ -60,6 +60,9 @@ final class CallEngine {
     /// A safety turn happened this call: she stays at the friendly level (avatar.level 0) until it ends.
     private var calmCall = false
     var startedAt: Date?  // for the call timer
+    /// The phone has the audio (a phone call, Siri, an alarm; AudioIO.onPause) until AudioIO brings it
+    /// back: the silence ladder waits.
+    private var audioPaused = false
     /// Mute: the mic keeps running (echo cancellation needs it) but nothing is listened to.
     var muted = false { didSet { muteFlag.set(muted ? "1" : "") } }
     private let muteFlag = LatestText()
@@ -427,8 +430,12 @@ final class CallEngine {
                 let rms = sqrt(samples.reduce(0) { $0 + $1 * $1 } / Float(max(samples.count, 1)))
                 Task { @MainActor in self?.updateLevel(Double(rms)) }
             }
+            audio.onPause = { [weak self] in Task { @MainActor in self?.audioWasPaused() } }
+            audio.onResume = { [weak self] in Task { @MainActor in self?.audioResumed() } }
+            audio.onLost = { [weak self] in Task { @MainActor in self?.audioLost() } }
             try audio.start()
             self.audio = audio
+            audioPaused = false
             startedAt = Date()
             callStartedAt = startedAt
             muted = false
@@ -1301,6 +1308,34 @@ final class CallEngine {
             .map { $0.word.lowercased().filter { $0.isLetter || $0 == "'" } })
     }
 
+    /// A phone call, Siri or an alarm took the audio: what was queued is gone, so she stops where she
+    /// was, as on a barge-in (the brain keeps only the words that were heard), without counting one.
+    private func audioWasPaused() {
+        guard inCall, !audioPaused else { return }
+        audioPaused = true
+        if audio?.isSpeaking == true || replyTask != nil || ladderSpeaking {
+            let bargeIns = callBargeIns
+            learnerStarted()
+            callBargeIns = bargeIns
+            cutHer = false
+            showPartial = false
+        }
+    }
+
+    /// The audio is back on a rebuilt engine: listening again (the silence ladder counts from zero).
+    private func audioResumed() {
+        guard inCall else { return }
+        audioPaused = false
+        print("audio: back in the call")
+    }
+
+    /// The audio couldn't be brought back: the call ends with a short reason on the start screen.
+    private func audioLost() {
+        guard inCall else { return }
+        phase = .failed("The call stopped because the phone needed its audio. Start a new one any time.")
+        end()
+    }
+
     /// The learner started talking: if Maya is talking, she stops (barge-in).
     private func learnerStarted() {
         let waiting = ladderArmed
@@ -1656,7 +1691,7 @@ extension CallEngine {
         let now = Date()
         let dt = min(0.5, ladderTickAt.map { now.timeIntervalSince($0) } ?? 0)
         ladderTickAt = now
-        if muted { ladderElapsed = 0; return }
+        if muted || audioPaused { ladderElapsed = 0; return }
         if hints.isOpen { ladder.finish(); return }
         guard phase == .listening, replyTask == nil, !ladderSpeaking, !hintPlaying, !holding,
               !voiceActive, now.timeIntervalSince(lastLoud) > 1.0, partial.isEmpty,

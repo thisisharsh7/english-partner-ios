@@ -4,7 +4,22 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 5 Oct 2026 (safety replies and helpline card; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 6 Oct 2026 (call audio recovers after interruptions; safety replies and helpline card; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## Call audio survives interruptions and route changes (6 Oct; audit: apple_frameworks_audit.md 5, switch 1)
+
+AudioIO now listens for AVAudioSession interruptions, route changes, media services resets, the engine's
+configuration change and the app becoming active. A route or configuration change (AirPods in or out)
+rebuilds the engine (a fresh AVAudioEngine + player, same order, voice processing on, AGC off via
+`AudioIO.gainControl`) if it stopped or the mic's sample rate moved (debounced 0.3 s). An interruption (phone
+call, Siri, alarm) calls `CallEngine.audioWasPaused`: she stops where she was through `learnerStarted()` (the
+brain keeps only heard words; not counted as a barge-in) and the silence ladder waits. At its end the engine is
+rebuilt whatever `.shouldResume` says; if that isn't allowed yet (app in the background) it's tried again on
+`didBecomeActive`. If a rebuild fails while the app is active, or more than 4 rebuilds happen in 10 s, the call
+ends (`audioLost`) with "The call stopped because the phone needed its audio. Start a new one any time." on
+the start screen. Logs: `audio: ...`. Checks: all logic checks, compile. Not on the phone yet: take a phone call
+mid-call (answer and decline), Siri, an alarm, AirPods in and out mid-reply, Control Center route switch; watch
+the learner level with AirPods (the tuned level is from the phone's mic). Mac port not done.
 
 ## Safety replies and helpline card (5 Oct; spec: safety_policy_offline.md, "before TestFlight" items)
 

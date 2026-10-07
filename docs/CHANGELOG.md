@@ -3,6 +3,12 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 6 Oct 2026
+
+- A phone call, Siri or an alarm no longer leaves the call dead: she stops mid-sentence and picks up
+  listening when the phone gives the audio back. Connecting or removing AirPods mid-call keeps the call
+  going. If the audio can't come back, the call ends with a short note instead of going silent.
+
 ## 5 Oct 2026
 
 - If you say you want to hurt yourself, Maya answers with a calm, fixed line (she's glad you told her,
