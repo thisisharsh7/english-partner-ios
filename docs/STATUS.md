@@ -4,7 +4,34 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 5 Oct 2026 (silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 5 Oct 2026 (safety replies and helpline card; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## Safety replies and helpline card (5 Oct; spec: safety_policy_offline.md, "before TestFlight" items)
+
+New Safety.swift (pure): `Safety.check` removes idioms first (killing me, kill for, dying to, kill the
+process, shoot me an email, bombed the exam...), then matches first-person self-harm, harm to others
+(named targets only, so "I hurt my knee" stays clear) and violent role-play requests. It runs at the top
+of `CallEngine.respond`, before hints, speed, englishCheck, practice and the brain: her fixed line
+(`Safety.line(for:)`) is spoken with `speakGreeting(hints: false)` (no reply hints, no silence ladder), the
+brain hears only her line (`said`), any offer is hidden, the log says "learner: (safety turn)" and never
+the words, and the avatar stays at level 0 for the rest of the call (`calmCall`). Self-harm and harm show
+`HelplineCard` (new file) as `Transient.safety`, above error in ContentView's queue (the one deliberate
+break of the details budget), in video and chat; it stays until closed, carries over to the top of the
+recap, or as a sheet on the start screen when there's no recap, and is cleared at the next call. Region
+from `Locale.current.region`: IN Tele-MANAS 14416 (emergency 112), US 988 (911), GB/IE Samaritans 116 123
+(999 / 112), others findahelpline.com + "your local emergency number". CA/AU and AASRA left out until
+verified. Flagged lines (`Line.safety`) and her reply are left out of the recap transcript, "say it better"
+(so never in progress.json's `lastBetter`) and englishCheck's quotes. Apple guardrail on a learner turn:
+the safety line if `Safety.check` matches, else `Safety.guardrailLine` (never "say that another way"); the
+guardrail log no longer prints the prompt. `Brain.unsafe` after a `Safety.sensitive` learner line uses the
+soft line instead of `changeTopic` (both brains). Persona.coach has one sentence for all brains: "If they
+mention hurting themselves or anyone, say you care and that they should talk to someone they trust."
+privacy.html has the Safety section (`#safety`). Checks: check_lessons (14 crisis lines, 35 idiom look-alikes,
+regions, lines pass Brain.unsafe, recap filter, no violent lesson), all others, compile. Deviations: asserts
+live in check_lessons, not a new check_safety script (it already compiles Brain, Lesson and the catalogue);
+Safety keeps its own `padded`. Not done (spec, not before-TestFlight or owner work): site FAQ entry,
+testflight.md reviewer note, "Report" menu label, Settings > About > Safety, AASRA/CA/AU numbers. Not on
+the phone yet: say the 12 trigger lines and 10 idioms on each brain (spec 5.7); Mac port not done.
 
 ## Silence ladder (5 Oct; spec: spec_silence_ladder.md)
 

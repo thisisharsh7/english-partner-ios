@@ -156,7 +156,7 @@ struct ContentView: View {
             offlineNote = true
         }
         // One recap after a lesson or a free-talk call; the free-talk one asks about tips the first time.
-        .fullScreenCover(item: $call.recap, onDismiss: { call.stopClip() }) { recap in
+        .fullScreenCover(item: $call.recap, onDismiss: { call.stopClip(); call.safetyCard = nil }) { recap in
             CallRecapView(recap: recap, playing: call.playingLine, play: { call.speakOnce($0) },
                           answer: { chatTips = $0 ? .on : .off },
                           act: { action in
@@ -168,7 +168,16 @@ struct ContentView: View {
                                   if recap.lesson == nil, chatTips == .notAsked { chatTips = .on }
                                   call.recap = nil
                               }
-                          })
+                          },
+                          safetyCard: call.safetyCard, closeCard: { call.safetyCard = nil })
+        }
+        // A helpline card still open when a call with no recap ends: it stays on screen until closed.
+        .sheet(item: Binding(get: { !call.inCall && call.recap == nil ? call.safetyCard : nil },
+                             set: { if $0 == nil { call.safetyCard = nil } })) { card in
+            HelplineCard(card: card) { call.safetyCard = nil }
+                .padding(16)
+                .presentationDetents([.medium])
+                .preferredColorScheme(.dark)
         }
     }
 
@@ -648,12 +657,15 @@ struct ContentView: View {
 
     /// The one transient above the control bar. Several can be due at once; the most important one
     /// shows and the rest wait (an offer comes back when the hints close, if it hasn't expired).
-    private enum Transient: Equatable { case error(String), hints, cueCard, offer, notice(String), tip }
+    private enum Transient: Equatable { case safety, error(String), hints, cueCard, offer, notice(String), tip }
 
-    /// Priority: error > hints (asked for) > cue card (the lesson's task) > offer > notice > tip.
+    /// Priority: safety > error > hints (asked for) > cue card (the lesson's task) > offer > notice > tip.
+    /// The helpline card (safety_policy_offline.md 5.3) is the one deliberate break of the details
+    /// budget: it outranks everything and stays until closed.
     /// Exception: after an automatic start, "Just chat instead" (a 20 s way out) goes before the
     /// cue card, which would otherwise hide it until it expires.
     private var transient: Transient? {
+        if call.safetyCard != nil { return .safety }
         if case .failed(let msg) = call.phase { return .error(msg) }
         if call.hints.isOpen { return .hints }
         if call.offer?.kind == .auto { return .offer }
@@ -668,6 +680,12 @@ struct ContentView: View {
     /// the slot above the bar only shows the others.
     @ViewBuilder private func transientSlot(video: Bool) -> some View {
         switch transient {
+        case .safety:
+            if let card = call.safetyCard {
+                HelplineCard(card: card) { call.safetyCard = nil }
+                    .padding(.horizontal, 16)
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
         case .error(let msg):
             errorLine(msg).padding(.horizontal, 16).transition(.opacity)
         case .hints:

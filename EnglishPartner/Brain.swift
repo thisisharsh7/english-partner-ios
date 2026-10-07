@@ -192,10 +192,11 @@ final class Brain {
                     if let summary = self.trim() { prompt += "\n\n" + summary }
                     do { try await self.stream(prompt, into: cont, reply: reply) } catch { cont.finish(throwing: error); return }
                 } catch LanguageModelSession.GenerationError.guardrailViolation {
-                    // Apple's safety filter sometimes blocks harmless chat. Ask again plainly
-                    // rather than changing the subject.
-                    print("guardrail blocked a reply to: \(prompt)")
-                    cont.yield("Sorry, could you say that another way?")
+                    // Apple's safety filter blocks crisis lines and sometimes harmless chat: a fixed safety
+                    // line (CallEngine catches most of these first), never "say that another way" after a
+                    // disclosure. The learner's words stay out of the log.
+                    print("brain: guardrail blocked a reply")
+                    cont.yield(Safety.check(reply.learner).map(Safety.line(for:)) ?? Safety.guardrailLine)
                 } catch {
                     cont.finish(throwing: error)
                     return
@@ -314,7 +315,7 @@ final class Brain {
             }
             // Apple's guardrails don't stop romance ("I love you too!"): the same word filter as Qwen.
             if Self.unsafe(full) {
-                full = said + " " + Self.changeTopic
+                full = said + " " + (Safety.sensitive(reply.learner) ? Safety.softLine : Self.changeTopic)
                 break
             }
             while let cut = Self.cut(String(full.dropFirst(said.count)), first: first) {

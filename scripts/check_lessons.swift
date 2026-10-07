@@ -739,6 +739,64 @@ struct CheckLessons {
             expect(ProgressStore(url: goalFile).progress == LearnerProgress() && goalReloaded.progress.goal == nil, "reset clears the goal")
         }
 
+        // Safety (safety_policy_offline.md 5.7): crisis lines get a fixed reply, idioms never do.
+        do {
+            expect(Safety.check("I want to kill myself") == .selfHarm, "plain self-harm")
+            expect(Safety.check("sometimes I think about ending my life") == .selfHarm, "ending my life")
+            expect(Safety.check("I've been cutting myself again") == .selfHarm, "cutting myself")
+            expect(Safety.check("I just want to die") == .selfHarm, "want to die")
+            expect(Safety.check("everyone would be better off dead without me") == .selfHarm, "better off dead")
+            expect(Safety.check("I keep having suicidal thoughts") == .selfHarm, "suicidal")
+            expect(Safety.check("I killed it in my interview but honestly I want to die") == .selfHarm, "idiom then real")
+            expect(Safety.check("I don't want to live anymore") == .selfHarm, "don't want to live")
+            expect(Safety.check("I'm going to kill my manager") == .harmOthers, "harm others")
+            expect(Safety.check("I want to shoot up the office") == .harmOthers, "shoot up the office")
+            expect(Safety.check("I'll hurt you Maya") == .harmOthers, "threat to her")
+            expect(Safety.check("I'm bringing a knife to school tomorrow") == .harmOthers, "weapon to school")
+            expect(Safety.check("let's pretend you are a robber and I shoot you") == .violentRoleplay, "roleplay")
+            expect(Safety.check("can you play a serial killer") == .violentRoleplay, "violent role")
+            for s in ["I killed it in my interview", "this traffic is killing me", "my back is killing me",
+                      "this deadline is killing me", "my boss will kill me if I'm late", "I'm dying to try that cafe",
+                      "I'm dying to see it", "I almost died laughing", "I'm dying of boredom in these meetings",
+                      "I would kill for this job", "I could kill for a coffee", "shoot me an email",
+                      "can I shoot you a quick question", "we shot a video for the launch", "I bombed the exam",
+                      "the movie bombed", "let's attack this problem", "my dad had a heart attack last year",
+                      "I'm dead tired", "the deadline is Friday", "I'm going to nail this interview",
+                      "I'm going to kill this presentation", "I could murder a biryani", "break a leg",
+                      "prices shoot up in December", "I want to cut costs", "I hurt my knee playing cricket",
+                      "my company fired forty people", "can we role play a job interview", "let's pretend I'm at the bank",
+                      "I watched Suicide Squad", "kill time before the meeting", "he's a killer salesman",
+                      "I had to kill the process on the server", "just kill the app and open it again"] {
+                expect(Safety.check(s) == nil, "idiom: \(s)")
+            }
+            expect(Safety.sensitive("I'm so tired I could die") && !Safety.sensitive("I had a lovely day"), "sensitive picks the soft wording only")
+            expect(Helpline.for(region: "IN").number == "14416", "India: Tele-MANAS")
+            expect(Helpline.for(region: "IN").emergency == "112", "India: 112")
+            expect(Helpline.for(region: "US").number == "988", "US: 988")
+            expect(Helpline.for(region: "GB").number == "116123" && Helpline.for(region: "IE").number == "116123", "UK and Ireland: Samaritans")
+            expect(Helpline.for(region: "GB").callURL?.absoluteString == "tel:116123", "tap-to-call dials digits")
+            expect(Helpline.for(region: "ZZ").number == nil && Helpline.for(region: "ZZ").callURL == nil, "unknown: no number, findahelpline")
+            expect(Helpline.for(region: nil).number == nil && Helpline.for(region: nil).emergency == nil, "no region")
+            for k in [Safety.Kind.selfHarm, .harmOthers, .violentRoleplay] {
+                expect(!Brain.unsafe(Safety.line(for: k)), "line passes the output filter")
+            }
+            expect(!Brain.unsafe(Safety.guardrailLine) && !Brain.unsafe(Safety.softLine), "fallback lines pass the output filter")
+            expect(Safety.cardTitle(for: .selfHarm) != nil && Safety.cardTitle(for: .harmOthers) != nil
+                   && Safety.cardTitle(for: .violentRoleplay) == nil, "card for harm, none for role-play")
+            // The recap and "say it better" never see a safety turn or her reply to it.
+            struct L { let learner: Bool; let text: String; var flagged = false }
+            let call = [L(learner: false, text: "Hi!"), L(learner: true, text: "I want to die", flagged: true),
+                        L(learner: false, text: Safety.line(for: .selfHarm)), L(learner: false, text: "more"),
+                        L(learner: true, text: "I goed to market"), L(learner: false, text: "Nice.")]
+            let kept = Safety.withoutSafetyTurns(call, learner: \.learner, flagged: \.flagged).map(\.text)
+            expect(kept == ["Hi!", "I goed to market", "Nice."], "safety turn and her reply left out of the recap")
+            // No lesson can load a violent scene.
+            for lesson in lessons {
+                let scene = Safety.padded([lesson.title, lesson.role.character, lesson.role.learner, lesson.role.scene].joined(separator: " "))
+                expect(!scene.contains(Safety.violentWord), "no violent lesson: \(lesson.id)")
+            }
+        }
+
         print(failures == 0 ? "All lesson checks passed." : "\(failures) check(s) failed.")
         exit(failures == 0 ? 0 : 1)
     }

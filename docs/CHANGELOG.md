@@ -5,6 +5,14 @@ people would notice (the full list is `git log`).
 
 ## 5 Oct 2026
 
+- If you say you want to hurt yourself, Maya answers with a calm, fixed line (she's glad you told her,
+  she's an AI, please talk to someone you trust or a helpline) and a card shows the helpline for your
+  phone's region with a button to call it: Tele-MANAS 14416 in India, 988 in the US, Samaritans 116 123
+  in the UK and Ireland, findahelpline.com elsewhere. Talk of hurting someone gets a calm line and the same
+  card; violent role-play is politely refused. Everyday idioms ("this deadline is killing me", "I could
+  kill for a coffee", "I'm dying to see it") don't trigger it. On the Standard brain a crisis line no longer
+  gets "Sorry, could you say that another way?". Those lines are never corrected in the recap and nothing
+  about them is saved or sent. The privacy page has a new Safety section.
 - She helps when you go quiet. After her question, if you say nothing she gives a small nod, then says
   "Take your time", then offers "Want me to ask it another way?" (in interview lessons, "Shall I repeat
   the question?"). Say yes and she asks it more simply and a little slower. Beginners then get the hints

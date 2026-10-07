@@ -1,7 +1,7 @@
 // Checks the hint logic that needs no model: tier progression, fuzzy credit, canned fallback, parsing.
 // Run on the Mac from the repo root:
 //   xcrun swiftc -swift-version 5 -enable-bare-slash-regex -parse-as-library -o /tmp/hints_check tests/hints_check/main.swift \
-//     EnglishPartner/Hints.swift EnglishPartner/Brain.swift EnglishPartner/Persona.swift EnglishPartner/Lesson.swift EnglishPartner/Variety.swift && /tmp/hints_check
+//     EnglishPartner/Hints.swift EnglishPartner/Safety.swift EnglishPartner/Brain.swift EnglishPartner/Persona.swift EnglishPartner/Lesson.swift EnglishPartner/Variety.swift && /tmp/hints_check
 import Foundation
 
 @main

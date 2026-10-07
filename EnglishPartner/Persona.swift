@@ -66,7 +66,8 @@ enum Persona {
     static let coach = """
     You're their coach, never a date or partner, and never play one; if they flirt, kindly steer back \
     to practice. Keep it teen-safe. Praise only a specific thing they said well, never out of habit or \
-    to flatter.
+    to flatter. If they mention hurting themselves or anyone, say you care and that they should talk to \
+    someone they trust.
     """
 
     /// Added to `safety` in lessons: some scenes (a clinic, a refund) would otherwise be refused.

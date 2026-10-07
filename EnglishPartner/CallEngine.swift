@@ -10,7 +10,9 @@ import Observation
 @MainActor @Observable
 final class CallEngine {
     enum Phase: Equatable { case idle, loading(String), listening, thinking, speaking, failed(String) }
-    struct Line: Identifiable { let id = UUID(); let fromLearner: Bool; var text: String }
+    /// `safety`: a learner line that got a fixed safety reply (Safety.swift); it and her reply are left
+    /// out of the recap, "say it better" and englishCheck. In memory only, like every line.
+    struct Line: Identifiable { let id = UUID(); let fromLearner: Bool; var text: String; var safety = false }
 
     var phase: Phase = .idle { didSet { avatarState() } }
     let avatar = Avatar()
@@ -52,6 +54,11 @@ final class CallEngine {
         }
     }
     var notice: String?  // e.g. why the smarter brain couldn't be used this time
+    /// The helpline card after a self-harm or harm line (Safety.swift): it stays up until closed, through
+    /// the rest of the call and on the recap, and goes when the next call starts. Never saved or counted.
+    var safetyCard: SafetyCard?
+    /// A safety turn happened this call: she stays at the friendly level (avatar.level 0) until it ends.
+    private var calmCall = false
     var startedAt: Date?  // for the call timer
     /// Mute: the mic keeps running (echo cancellation needs it) but nothing is listened to.
     var muted = false { didSet { muteFlag.set(muted ? "1" : "") } }
@@ -374,6 +381,8 @@ final class CallEngine {
             hints.warmUp(level: hintLevel)
             // A new call is a new conversation: nothing carries over from the last one.
             lines = []
+            safetyCard = nil
+            calmCall = false
             turnLog = []
             lessonTurnStart = 0
             schedule = []
@@ -637,11 +646,12 @@ final class CallEngine {
     /// The free-talk recap: the same correction pipeline as lessons (rules, model, filters) over the
     /// learner's lines, with no scene. Nothing is saved: the pairs and the transcript live on the screen only.
     private func finishChat(seconds: Double, spoken: Double, days: Int) {
-        let said = lines.filter(\.fromLearner).map(\.text)
+        let kept = Safety.withoutSafetyTurns(lines, learner: \.fromLearner, flagged: \.safety)
+        let said = kept.filter(\.fromLearner).map(\.text)
         let pref = ChatTips.current()
         guard ChatTips.shows(pref, hadLesson: hadLesson, learnerTurns: said.count, spoken: spoken) else { return }
         var result = CallRecap(voiceId: voiceId, name: callName, seconds: seconds, spoken: spoken, asks: pref.asks)
-        result.transcript = lines.filter { !$0.text.isEmpty }.map { CallRecap.Turn(fromLearner: $0.fromLearner, text: $0.text) }
+        result.transcript = kept.filter { !$0.text.isEmpty }.map { CallRecap.Turn(fromLearner: $0.fromLearner, text: $0.text) }
         result.turns = TurnTally.count(turnLog)
         result.daysSpoken = days
         recap = result
@@ -728,7 +738,7 @@ final class CallEngine {
                             highStakes: lesson?.highStakes ?? false)
         // How closely she watches: friendly in free talk and everyday lessons, a realistic (neutral)
         // interviewer in interview and exam lessons.
-        watchLevel = lesson?.highStakes == true ? 1 : 0
+        watchLevel = lesson?.highStakes == true && !calmCall ? 1 : 0
         avatar.level(watchLevel)
     }
     /// 0 friendly, 1 realistic, 2 tough but polite (Web/avatar.js LEVELS).
@@ -800,7 +810,8 @@ final class CallEngine {
         let completed = lessonDone || lesson.isComplete(elapsed: seconds, spoken: spoken, goalsMet: goals)
         if completed { callCompleted.append(lesson.id) }
         ProgressStore.shared.update { $0.finishAttempt(lesson, completed: completed, goals: goals, spoken: spoken) }
-        let part = lines.suffix(from: min(lessonLineStart, lines.count)).filter { !$0.text.isEmpty }
+        let part = Safety.withoutSafetyTurns(Array(lines.suffix(from: min(lessonLineStart, lines.count))),
+                                             learner: \.fromLearner, flagged: \.safety).filter { !$0.text.isEmpty }
         let said = part.filter(\.fromLearner).map(\.text)
         if completed || said.count >= 3 {
             let next = LessonCatalog.shared.next(after: lesson.id, completed: ProgressStore.shared.progress.completed,
@@ -1355,7 +1366,8 @@ final class CallEngine {
     /// `pieces` are said one after another in one bubble (a switch: the bridge line, then the opener);
     /// with `beats` the caption shows one piece at a time. `then` runs when she has finished (not
     /// when she was cut off).
-    private func speakGreeting(_ pieces: [String], inBrain: Bool = false, beats: Bool = false, then: (() -> Void)? = nil) {
+    /// `hints: false` (a safety line): no reply hints and no silence ladder after it.
+    private func speakGreeting(_ pieces: [String], inBrain: Bool = false, beats: Bool = false, hints: Bool = true, then: (() -> Void)? = nil) {
         guard let voice, let audio else { return }
         let speed = slowerOnce ? slower : self.speed
         slowerOnce = false
@@ -1375,7 +1387,7 @@ final class CallEngine {
                 said.append(text)
             }
             guard !Task.isCancelled, let self else { return }
-            if !said.isEmpty { self.prepareHints(for: said.joined(separator: " ")) }
+            if hints, !said.isEmpty { self.prepareHints(for: said.joined(separator: " ")) }
             while !Task.isCancelled, audio.isSpeaking { try? await Task.sleep(for: .milliseconds(100)) }
             if !Task.isCancelled {
                 self.replyTask = nil
@@ -1383,7 +1395,7 @@ final class CallEngine {
                 self.speaking = .other
                 self.mayaStoppedAt = Date()
                 self.phase = .listening
-                self.armLadder(after: said.joined(separator: " "))
+                if hints { self.armLadder(after: said.joined(separator: " ")) }
                 then?()
             }
         }
@@ -1435,7 +1447,10 @@ final class CallEngine {
     private func respond(to text: String, show: Bool, turnEnd: Date? = nil, asrSecs: Double = 0, spoken: Double = 0, pace: Double = 0) {
         guard let brain, let voice, let audio else { return }
         ladderHeld = false  // a real turn: the wait is over
-        let match = hints.learnerFinished(text)
+        // Self-harm, harm or violent role-play: decided by code before anything else sees the words
+        // (safety_policy_offline.md 5.4). The hint log gets an empty line instead.
+        let safety = show ? Safety.check(text) : nil
+        let match = hints.learnerFinished(safety == nil ? text : "")
         if match != nil {
             callHintsOpened += 1
             if match == .verbatim { callHintVerbatim += 1 }
@@ -1450,6 +1465,23 @@ final class CallEngine {
         } else if show {
             lines.append(Line(fromLearner: true, text: text))
         }
+        if let safety {
+            lines[lines.count - 1].safety = true
+            turnLog.append(SpokenTurn(route: .control, help: help))
+            showPartial = false
+            print("learner: (safety turn)")  // never the words
+            hideOffer()
+            let line = Safety.line(for: safety)
+            brain.said(line)  // the brain hears her line, not the learner's
+            speakGreeting([line], hints: false)
+            if let title = Safety.cardTitle(for: safety) {
+                safetyCard = SafetyCard(title: title, helpline: Helpline.for(region: Locale.current.region?.identifier))
+            }
+            calmCall = true
+            watchLevel = 0
+            avatar.level(0)
+            return
+        }
         // "Slow down" / "speak faster": the speed changes at once and she says a fixed line at it; a
         // question said with it still goes on to the brain, which answers at the new speed.
         if show, speedTurn(text) {
@@ -1460,7 +1492,8 @@ final class CallEngine {
         }
         // "Is my English good?": an honest line from code with one thing they really said; every brain
         // flatters here. The brain hears it as her line.
-        if show, let answer = Persona.englishCheck(text, recent: lines.filter(\.fromLearner).dropLast().suffix(8).map(\.text)) {
+        if show, let answer = Persona.englishCheck(text, recent: Safety.withoutSafetyTurns(lines, learner: \.fromLearner, flagged: \.safety)
+            .filter(\.fromLearner).dropLast().suffix(8).map(\.text)) {
             turnLog.append(SpokenTurn(route: .control, help: help))
             showPartial = false
             print("learner: \(text) (english check)")

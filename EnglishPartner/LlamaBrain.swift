@@ -193,8 +193,9 @@ final class LlamaBrain: SpeakingBrain, @unchecked Sendable {
                 if let looped = Brain.firstRepeat(in: full) { full = looped; break }
                 // Qwen has no built-in content filter: an unsafe word ends the reply with a change of topic.
                 if Brain.unsafe(full) {
-                    full = String(full.prefix(said.count)) + " " + Brain.changeTopic
-                    cont.yield(Brain.changeTopic)
+                    let away = Safety.sensitive(learner) ? Safety.softLine : Brain.changeTopic
+                    full = String(full.prefix(said.count)) + " " + away
+                    cont.yield(away)
                     said = full
                     break
                 }

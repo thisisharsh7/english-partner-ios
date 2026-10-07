@@ -13,6 +13,10 @@ struct CallRecapView: View {
     /// The learner's answer to "Want tips after chats?" (true = Yes).
     let answer: (Bool) -> Void
     let act: (CallRecap.Action) -> Void
+    /// The helpline card from the call, if it was still open: kept at the top (a person in crisis may
+    /// hang up first).
+    var safetyCard: SafetyCard? = nil
+    var closeCard: () -> Void = {}
     @State private var answered: Bool?
     @State private var showPhrases = false
     @State private var showTranscript = false
@@ -21,6 +25,7 @@ struct CallRecapView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
+                if let safetyCard { HelplineCard(card: safetyCard, close: closeCard) }
                 header
                 if !recap.nextTime.isEmpty { nextTime }
                 sayItBetter

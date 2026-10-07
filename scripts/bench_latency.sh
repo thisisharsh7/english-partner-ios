@@ -10,7 +10,7 @@ out="${TMPDIR:-/tmp}/bench_latency"
 fw=vendor/llama.xcframework/macos-arm64_x86_64
 swiftc -enable-bare-slash-regex -O -F "$fw" -framework llama -Xlinker -rpath -Xlinker "$PWD/$fw" \
   -o "$out" EnglishPartner/LessonJudge.swift EnglishPartner/Lesson.swift EnglishPartner/LlamaBrain.swift \
-  EnglishPartner/Persona.swift EnglishPartner/Brain.swift EnglishPartner/Variety.swift tests/latency/main.swift
+  EnglishPartner/Persona.swift EnglishPartner/Brain.swift EnglishPartner/Variety.swift EnglishPartner/Safety.swift tests/latency/main.swift
 show() { grep -E "RESULT|timing:|SKIP|error"; }
 echo "== apple"; "$out" apple 2>/dev/null | show
 for dir in "$SAYBOL_GGUF_DIR" "$HOME/laya_models"; do

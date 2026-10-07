@@ -13,7 +13,7 @@ out="${TMPDIR:-/tmp}/check_corrections"
 fw=vendor/llama.xcframework/macos-arm64_x86_64
 swiftc -parse-as-library -enable-bare-slash-regex -O -F "$fw" -framework llama -Xlinker -rpath -Xlinker "$PWD/$fw" \
   -o "$out" EnglishPartner/LessonJudge.swift EnglishPartner/Lesson.swift EnglishPartner/LlamaBrain.swift \
-  EnglishPartner/Persona.swift EnglishPartner/Brain.swift EnglishPartner/Variety.swift tests/corrections/main.swift
+  EnglishPartner/Persona.swift EnglishPartner/Brain.swift EnglishPartner/Variety.swift EnglishPartner/Safety.swift tests/corrections/main.swift
 set +e
 status=0
 run() {  # run <brain> [flags]: the scored set, then the held-out set
