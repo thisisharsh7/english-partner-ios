@@ -13,6 +13,7 @@ people would notice (the full list is `git log`).
 - If a character's voice can't download or load, the call still works: she speaks with the iPhone's own
   English voice for her accent, her lips still move, and a short note says so. The next call tries her real
   voice again.
+- Talk while muted and a note says "You're muted. Tap Unmute to talk."
 
 ## 5 Oct 2026
 

@@ -62,6 +62,11 @@ final class AudioIO {
     var onResume: (() -> Void)?
     /// Main queue. The audio couldn't be brought back; the call should end.
     var onLost: (() -> Void)?
+    /// Main queue. Voice processing heard speech while the input is muted (`inputMuted`).
+    var onMutedSpeech: (() -> Void)?
+    /// The call's mute, also set on voice processing (its input mute keeps echo cancellation running), so
+    /// its muted-speech listener can tell the learner they're talking while muted.
+    var inputMuted = false { didSet { engine.inputNode.isVoiceProcessingInputMuted = inputMuted } }
 
     private var observers: [NSObjectProtocol] = []
     private var configObserver: NSObjectProtocol?
@@ -110,6 +115,11 @@ final class AudioIO {
         // cancellation and noise suppression stay on. To verify on the phone: recognition of a quiet
         // learner, and the learner-vs-TV gap in the "learner level" / "ignored a turn" logs.
         engine.inputNode.isVoiceProcessingAGCEnabled = AudioIO.gainControl
+        engine.inputNode.isVoiceProcessingInputMuted = inputMuted
+        _ = engine.inputNode.setMutedSpeechActivityEventListener { [weak self] event in
+            guard event == .started else { return }
+            DispatchQueue.main.async { self?.onMutedSpeech?() }
+        }
 
         let input = engine.inputNode
         let hwFormat = input.outputFormat(forBus: 0)

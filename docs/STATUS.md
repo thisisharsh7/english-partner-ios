@@ -4,7 +4,16 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 6 Oct 2026 (system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 6 Oct 2026 ("you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## "You're muted" cue (6 Oct; audit 4)
+
+Mute now also sets voice processing's own input mute (`AudioIO.inputMuted`, re-applied in `build()`; echo
+cancellation keeps running) and registers its muted-speech listener. Speech while muted shows "You're muted.
+Tap Unmute to talk." in the notice slot (ContentView's queue, so it never stacks on hints, an offer or an
+error), at most every 20 s; CallEngine still ignores the mic while muted. Log: `audio: speech while muted`.
+Not on the phone yet: mute and talk (cue), mute with a TV on (should stay quiet), unmute right after and check
+the first turn is heard and echo cancellation still holds while she talks.
 
 ## System voice when Kokoro fails (6 Oct; audit 3, switch 4)
 

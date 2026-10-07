@@ -64,8 +64,14 @@ final class CallEngine {
     /// back: the silence ladder waits.
     private var audioPaused = false
     /// Mute: the mic keeps running (echo cancellation needs it) but nothing is listened to.
-    var muted = false { didSet { muteFlag.set(muted ? "1" : "") } }
+    var muted = false {
+        didSet {
+            muteFlag.set(muted ? "1" : "")
+            audio?.inputMuted = muted
+        }
+    }
     private let muteFlag = LatestText()
+    private var mutedCueAt = Date.distantPast
     /// In-call hints ("What could I say?"), for free talk and lessons.
     let hints = HintEngine()
     /// A hint is playing (and for 0.5 s after): the mic is ignored, so the learner never hears it
@@ -434,6 +440,7 @@ final class CallEngine {
             audio.onPause = { [weak self] in Task { @MainActor in self?.audioWasPaused() } }
             audio.onResume = { [weak self] in Task { @MainActor in self?.audioResumed() } }
             audio.onLost = { [weak self] in Task { @MainActor in self?.audioLost() } }
+            audio.onMutedSpeech = { [weak self] in Task { @MainActor in self?.mutedSpeech() } }
             try audio.start()
             self.audio = audio
             audioPaused = false
@@ -1335,6 +1342,15 @@ final class CallEngine {
         guard inCall else { return }
         phase = .failed("The call stopped because the phone needed its audio. Start a new one any time.")
         end()
+    }
+
+    /// Speech while muted (voice processing's own detector): a notice in the transient slot, at most
+    /// every 20 s.
+    private func mutedSpeech() {
+        guard inCall, muted, Date().timeIntervalSince(mutedCueAt) > 20 else { return }
+        mutedCueAt = Date()
+        print("audio: speech while muted")
+        notice = "You're muted. Tap Unmute to talk."
     }
 
     /// The learner started talking: if Maya is talking, she stops (barge-in).
