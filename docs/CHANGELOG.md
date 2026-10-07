@@ -10,6 +10,9 @@ people would notice (the full list is `git log`).
   going. If the audio can't come back, the call ends with a short note instead of going silent.
 - On the Standard brain, long calls remember more of what you said before she has to shorten her memory,
   because Saybol now asks Apple's model how full its memory is instead of guessing from the text length.
+- If a character's voice can't download or load, the call still works: she speaks with the iPhone's own
+  English voice for her accent, her lips still move, and a short note says so. The next call tries her real
+  voice again.
 
 ## 5 Oct 2026
 

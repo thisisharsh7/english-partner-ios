@@ -4,7 +4,21 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 6 Oct 2026 (Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 6 Oct 2026 (system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## System voice when Kokoro fails (6 Oct; audit 3, switch 4)
+
+`Voice.load` falls back to `SystemVoice` (new file) when Kokoro's download or load throws: `Voice.isFallback`,
+every `synthesize` / `synthesizeSamples` call renders with `AVSpeechSynthesizer.write` (on the main thread;
+nothing plays by itself, so audio still goes through AudioIO and echo cancellation), resampled to 24 kHz.
+Voice choice: same gender as the character first, then accent (en-US / en-GB / en-IN from Persona's label,
+en-US if none), then quality (premium > enhanced > default); no novelty or Personal Voice. Mouth shapes come
+from word markers, which arrive through the delegate's `willSpeak marker` (write's own marker callback never
+fired on macOS 26.6), offsets in bytes; each word's letters map to the avatar's visemes over at most ~90 ms a
+letter. The call shows "<Name>'s voice didn't load. Using an iPhone voice for now." (notice slot) and the next
+call tries Kokoro again. `-forceSystemVoice YES` skips Kokoro for testing. Mac test (compact voices only):
+Samantha / Daniel / Rishi rendered with word timings, ~0.25 s a line after a ~1 s first one (warmed in
+load). The Mac has no female en-IN voice, so Priya got Samantha. Not on the phone yet. Mac port not done.
 
 ## Apple's token count decides when the Standard brain trims (6 Oct; audit switch 3)
 

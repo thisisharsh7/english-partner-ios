@@ -291,12 +291,13 @@ final class CallEngine {
                 phase = .loading("Step 3 of 4: end-of-sentence detection…")
                 smartTurn = try await SmartTurn.load()
             }
-            if voice == nil || voice?.name != voiceId {
+            if voice == nil || voice?.name != voiceId || voice?.isFallback == true {
                 let who = Persona.voices.first { $0.id == voiceId }?.name ?? "Maya"
                 phase = .loading("Step 4 of 4: \(who)'s voice (first time only)…")
                 voice = try await Voice.load(voice: voiceId)
             }
             let name = Persona.voices.first { $0.id == voiceId }?.name ?? "Maya"
+            if voice?.isFallback == true { notice = "\(name)'s voice didn't load. Using an iPhone voice for now." }
             // Her greeting: an offer on the first call of the day (not after two declines in a row,
             // for 3 days), or the lesson straight away with Start Practice Automatically.
             let progress = ProgressStore.shared.progress
