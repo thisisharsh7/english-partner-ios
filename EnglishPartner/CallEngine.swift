@@ -664,6 +664,11 @@ final class CallEngine {
             guard let self, self.recap?.id == result.id else { return }
             self.recap?.skipped = skipped
             self.recap?.better = pairs
+            // Interview lessons: the longest answer of 30+ words, rewritten now / before / next.
+            guard lesson.isInterview, let answer = said.max(by: { $0.split(separator: " ").count < $1.split(separator: " ").count }),
+                  let upgrade = await LessonJudge.upgrade(answer, facts: said, llama: llama),
+                  self.recap?.id == result.id else { return }
+            self.recap?.upgrade = upgrade
         }
         pairsTimeout(result.id)
     }

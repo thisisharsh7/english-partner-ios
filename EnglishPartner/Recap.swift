@@ -142,6 +142,9 @@ struct CallRecap: Identifiable {
     var clearLine: String?
     /// One note on fillers, restarts or answer length (SpeechHabits.note; filled at hang-up, code only).
     var note: String?
+    /// "Try saying it like this": an interview answer rewritten now / before / next (LessonJudge.upgrade);
+    /// it takes the second card's place.
+    var upgrade: String?
     /// nil = free talk.
     var lesson: LessonPart?
     /// Her lines and the learner's (the lesson part, or the whole free-talk call). In memory only,
@@ -210,8 +213,9 @@ struct CallRecap: Identifiable {
         return out
     }
 
-    /// At most 2 pairs on the screen; the rest show under their line in the transcript.
-    var shownPairs: [SayBetter] { Array((better ?? []).prefix(2)) }
+    /// At most 2 cards on the screen (pairs, or one pair and the upgrade); the rest show under their line
+    /// in the transcript.
+    var shownPairs: [SayBetter] { Array((better ?? []).prefix(upgrade == nil ? 2 : 1)) }
 
     /// The fix for one of the learner's lines, shown under it in the transcript.
     func fix(for line: String) -> SayBetter? { better?.first { $0.line == line } }

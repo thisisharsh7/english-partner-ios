@@ -191,6 +191,35 @@ struct CheckCorrections {
         }
         await MainActor.run { CallEngine.appleBrainAvailable = llama == nil }
 
+        // upgrade.json: the "Try saying it like this" rewrites, before and after the code filters.
+        if items.allSatisfy({ $0.label == "upgrade" }) {
+            var kept = 0, invented = 0, length = 0, failed = 0
+            var sizes: [Int] = []
+            let start = Date()
+            for it in items {
+                guard let raw = await LessonJudge.rewrite(it.text, llama: llama) else { failed += 1; continue }
+                let text = Brain.spokenOnly(raw).trimmingCharacters(in: CharacterSet(charactersIn: " \n\"“”"))
+                let n = text.split(separator: " ").count
+                sizes.append(n)
+                let facts = LessonJudge.keepsFacts(text, from: [it.text])
+                if !facts { invented += 1 }
+                if !(30...60).contains(n) { length += 1 }
+                if facts && (30...60).contains(n) { kept += 1 }
+                if verbose { print("#\(it.id) \(n) words\(facts ? "" : ", NEW FACTS")\n    \(text)") }
+            }
+            sizes.sort()
+            print("\n== \(brainName) (upgrade) — \(items.count) answers, \(String(format: "%.0f", Date().timeIntervalSince(start))) s")
+            print("| metric | result | target |")
+            print("|---|---|---|")
+            print("| rewrites shown (facts kept, 30-60 words) | \(kept)/\(items.count) | - |")
+            print("| dropped for new facts | \(invented) | - |")
+            print("| dropped for length | \(length) | - |")
+            print("| median length (words) | \(sizes.isEmpty ? 0 : sizes[sizes.count / 2]) | 30-60 |")
+            print("| model failures | \(failed) | 0 |")
+            llama = nil
+            exit(0)
+        }
+
         // One "call" per lesson context, its lines mixed (errors and correct ones interleaved).
         var outcomes: [Int: Outcome] = [:]
         let start = Date()

@@ -99,6 +99,8 @@ for brain in apple basic smarter; do
   # shellcheck disable=SC2086
   step $brain corr_spoken.txt "$bin/corrections" tests/corrections/spoken.json "$model" $flags --verbose
   # shellcheck disable=SC2086
+  step $brain corr_upgrade.txt "$bin/corrections" tests/corrections/upgrade.json "$model" $flags --verbose
+  # shellcheck disable=SC2086
   step $brain coach.tsv "$bin/coach" EnglishPartner/Lessons/lessons.json "$model" $flags $coach_samples
   # shellcheck disable=SC2086
   step $brain rep.tsv "$bin/rep" x "$model" $flags conv=A,B,C turns=$turns

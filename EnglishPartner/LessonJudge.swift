@@ -45,6 +45,41 @@ enum LessonJudge {
         return (result.pairs, skipped)
     }
 
+    /// "Try saying it like this" (recap_feedback_quality.md P6): the learner's longest interview answer
+    /// (30+ words) as three short spoken sentences, now / before / next, in their own words. Kept only
+    /// with no invented facts (`keepsFacts` against all their lesson lines) and 30-60 words; else nil.
+    static func upgrade(_ answer: String, facts lines: [String], llama: LlamaBrain?) async -> String? {
+        guard answer.split(separator: " ").count >= 30, let raw = await rewrite(answer, llama: llama) else { return nil }
+        let text = Brain.spokenOnly(raw).trimmingCharacters(in: CharacterSet(charactersIn: " \n\"“”"))
+        let n = text.split(separator: " ").count
+        let kept = (30...60).contains(n) && keepsFacts(text, from: lines)
+        print("recap: upgrade \(kept ? "kept" : "dropped") (\(n) words\(keepsFacts(text, from: lines) ? "" : ", new facts"))")
+        return kept ? text : nil
+    }
+
+    static let upgradeInstructions = """
+        Rewrite the learner's interview answer as three short spoken sentences: what they do now, what they \
+        did before, what they want next. Use only facts from their answer. Keep their words where you can. \
+        No new facts, numbers or names.
+        """
+
+    /// The model's rewrite before the filters (tests/corrections scores this with upgrade.json).
+    static func rewrite(_ answer: String, llama: LlamaBrain?) async -> String? {
+        let apple = llama == nil ? await MainActor.run(body: { CallEngine.appleBrainAvailable }) : false
+        if apple {
+            do {
+                let session = LanguageModelSession(instructions: upgradeInstructions)
+                return try await session.respond(to: answer, options: GenerationOptions(temperature: 0)).content
+            } catch {
+                print("recap: upgrade failed: \(error)")
+                return nil
+            }
+        }
+        return await llama?.answer(system: upgradeInstructions, user: answer, maxTokens: 120)
+    }
+
+    static func keepsFacts(_ rewrite: String, from lines: [String]) -> Bool { SayBetter.keepsFacts(rewrite, from: lines) }
+
     /// English words, from the on-device word embedding (NaturalLanguage, ~57k words); without it,
     /// every word counts as English (nothing is dropped as misheard).
     nonisolated(unsafe) private static let embedding = NLEmbedding.wordEmbedding(for: .english)

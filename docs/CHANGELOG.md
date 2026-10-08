@@ -5,6 +5,8 @@ people would notice (the full list is `git log`).
 
 ## 8 Oct 2026
 
+- After an interview lesson, "Try saying it like this" shows your longest answer as three short sentences
+  (now, before, next), using only what you said. Tap play to hear it.
 - The recap adds one note on how you spoke, counted from your words: starting over ("I've been, I've been"),
   fillers ("like", "um"), or in interview and IELTS lessons, answers that were very short or very long.
 - When there's nothing to fix, the recap says "No grammar fixes this time." and quotes one of your lines

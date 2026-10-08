@@ -1,0 +1,75 @@
+{
+ "about": "Interview answers (30+ words) for the recap's \"Try saying it like this\" rewrite (LessonJudge.upgrade): the harness reports how many rewrites keepsFacts and the 30-60 word rule drop.",
+ "items": [
+  {
+   "id": 1,
+   "context": "b1-tell-me-about-yourself",
+   "text": "Yeah, I'm Harsh, and I'm a software engineer based in India, and I have worked with 5 startups and I have also build open source projects, and have contributed to several other orgs as well.",
+   "label": "upgrade",
+   "type": "interview"
+  },
+  {
+   "id": 2,
+   "context": "b1-tell-me-about-yourself",
+   "text": "So currently I am working in Infosys as a system engineer, it's been two years, before that I did my B.Tech from Pune in computer science, and now I want to move into a product company where I can learn more.",
+   "label": "upgrade",
+   "type": "interview"
+  },
+  {
+   "id": 3,
+   "context": "b1-tell-me-about-yourself",
+   "text": "I am a fresher, I just completed my BCom from Delhi University this year, during college I did an internship in a CA firm for six months, and I want to start my career in accounts or finance.",
+   "label": "upgrade",
+   "type": "interview"
+  },
+  {
+   "id": 4,
+   "context": "b2-hr-round",
+   "text": "My strength is I am a quick learner, like in my last job I had to learn React in two weeks for a client project and I did it, and the client was happy with the work we delivered on time.",
+   "label": "upgrade",
+   "type": "interview"
+  },
+  {
+   "id": 5,
+   "context": "b2-hr-round",
+   "text": "I left my last job because there was not much growth, I was doing the same testing work for three years, and I want a role where I can do automation and also lead a small team in future.",
+   "label": "upgrade",
+   "type": "interview"
+  },
+  {
+   "id": 6,
+   "context": "b1-tell-me-about-yourself",
+   "text": "Hi, I'm Priya, I'm from Chennai, I have five years of experience in customer support, first in an airline call centre and then in a bank, and now I'm looking for a team lead position.",
+   "label": "upgrade",
+   "type": "interview"
+  },
+  {
+   "id": 7,
+   "context": "b2-hr-round",
+   "text": "In my previous company I handled a very angry customer, he was shouting about a late refund, so I listened first, then I checked the system, found the problem and got his refund the same day.",
+   "label": "upgrade",
+   "type": "interview"
+  },
+  {
+   "id": 8,
+   "context": "b1-tell-me-about-yourself",
+   "text": "I am working as a nurse in a hospital in Kochi for four years, mostly in the ICU, and I am preparing for my IELTS because I want to work in the UK or Ireland in the coming years.",
+   "label": "upgrade",
+   "type": "interview"
+  },
+  {
+   "id": 9,
+   "context": "b2-hr-round",
+   "text": "Where I see myself in five years, I think I will be a senior developer, maybe handling a module on my own, and I also want to learn cloud and get one or two certifications by then.",
+   "label": "upgrade",
+   "type": "interview"
+  },
+  {
+   "id": 10,
+   "context": "b1-tell-me-about-yourself",
+   "text": "So basically I did my MBA in marketing from Symbiosis, then I worked with a startup for one year doing social media and campaigns, and now I want to join a bigger brand where I can manage campaigns end to end.",
+   "label": "upgrade",
+   "type": "interview"
+  }
+ ]
+}

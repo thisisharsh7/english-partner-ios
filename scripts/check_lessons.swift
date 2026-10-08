@@ -536,6 +536,19 @@ struct CheckLessons {
         let ramble = (1...95).map { "w\($0)" }.joined(separator: " ")
         expect(SpeechHabits.note(lines: [ramble, "I worked at Infosys for three years on banking apps and then I joined a startup."], interview: true)
                == "Your longest answer ran 95 words. Try three sentences: now, before, next.", "long answer")
+        // "Try saying it like this" never adds facts (P6).
+        expect(!SayBetter.keepsFacts("I'd like to join a product team at Google.", from: ["I enjoy building stuff that people actually use."]), "invented facts")
+        let mine = ["Yeah, I'm Harsh, and I'm a software engineer based in India, and I have worked with 5 startups and I have also build open source projects, and have contributed to several other orgs as well.",
+                    "We, I tell you already, I enjoy building things. I enjoy building stuff that people actually use."]
+        expect(!SayBetter.keepsFacts("I'm Harsh, a software engineer based in India. I've worked with five startups and built open-source projects. I enjoy building things people actually use, and I'd like to keep doing that in a product team.", from: mine),
+               "the note's example fails on the invented product team")
+        expect(SayBetter.keepsFacts("I'm Harsh, a software engineer based in India. I've worked with five startups and built open-source projects. I enjoy building things people actually use.", from: mine),
+               "the same answer in the learner's own facts passes")
+        expect(!SayBetter.keepsFacts("I'm Harsh, a software engineer based in India. I've worked with seven startups.", from: mine), "a new number fails")
+        var up = CallRecap(voiceId: "af_heart", name: "Maya", seconds: 300, spoken: 200)
+        up.better = [SayBetter(said: "a", better: "A."), SayBetter(said: "b", better: "B.")]
+        up.upgrade = "Now I build apps."
+        expect(up.shownPairs.count == 1, "the upgrade takes the second card")
         expect(catalog.lesson("b1-ielts-part1")!.coachesLength && catalog.lesson("b2-hr-round")!.coachesLength && !cafe.coachesLength, "interview and IELTS lessons note length")
         for (learner, reply) in Persona.boundaries + Persona.honest + Persona.examples {
             expect(reply.firstMatch(of: PraiseGate.filler) == nil, "example reply doesn't open with a filler: \(learner)")

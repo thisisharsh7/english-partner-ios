@@ -198,6 +198,13 @@ for key, label in BRAINS:
           f"{cell(r, lambda x: f'{x[0]} / {x[3]} turns')} | {cell(r, lambda x: str(x[1]))} | {cell(r, lambda x: str(x[2]))} | "
           f"{cell(ft, lambda x: f'{x[0]:.2f} s (n={x[1]})')} |")
 
+    up = read(f"{key}.corr_upgrade.txt")
+    if up and "== " in up:
+        shown = re.search(r"rewrites shown \(facts kept, 30-60 words\) \| (\d+)/(\d+)", up)
+        facts = re.search(r"dropped for new facts \| (\d+)", up)
+        if shown and facts:
+            notes.append(f"{label} upgrade: {shown.group(1)}/{shown.group(2)} rewrites shown, {facts.group(1)} dropped for new facts")
+
     if read(f"{key}.coach_goal.tsv") or read(f"{key}.rep_goal.tsv"):
         cg, rg = coach(read(f"{key}.coach_goal.tsv")), repetition(calls_only(read(f"{key}.rep_goal.tsv"), "ABC"))
         print(f"| {label} + job interview goal | - | - | - | - | - | "

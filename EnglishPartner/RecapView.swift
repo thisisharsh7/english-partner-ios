@@ -140,6 +140,20 @@ struct CallRecapView: View {
                     .accessibilityElement(children: .contain)
                 }
             }
+            if recap.better != nil, let upgrade = recap.upgrade {
+                HStack(alignment: .center, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Try saying it like this").font(.caption).foregroundStyle(.secondary)
+                        Text(upgrade).font(.body)
+                    }
+                    .accessibilityElement(children: .combine)
+                    Spacer(minLength: 0)
+                    playButton(upgrade)
+                }
+                .padding(12)
+                .background(Color.white.opacity(0.06), in: .rect(cornerRadius: 14))
+                .accessibilityElement(children: .contain)
+            }
             // One note on how they spoke, under the pairs (or the empty state), once the pairs are in.
             if recap.better != nil, let note = recap.note {
                 Text(note).font(.subheadline).foregroundStyle(.white.opacity(0.8))
@@ -147,6 +161,7 @@ struct CallRecapView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .animation(.easeInOut(duration: 0.25), value: recap.better)
+        .animation(.easeInOut(duration: 0.25), value: recap.upgrade)
     }
 
     /// A pair's line with the changed words marked: new words in Better bold in the accent colour,

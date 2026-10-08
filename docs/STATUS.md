@@ -33,6 +33,11 @@ Owner: "'Better' and what I hear are the same: no correction, nothing in the fee
   3+ restarts, else 5+ fillers at 3+ per 100 words ("like" only by a comma or opening a clause before
   what/how/I/the/a/some), else (`Lesson.coachesLength`: interview and IELTS) median answer under 8 words or
   one of 90+. Pace is left out until speaking seconds are trusted.
+- P6: interview lessons (`isInterview`) with an answer of 30+ words: after the pairs, `LessonJudge.upgrade`
+  (the same brain as the pairs, temperature 0) rewrites the longest answer now / before / next; kept only if
+  `SayBetter.keepsFacts` (every 4+ letter word from the learner's lines or a frame word, no new number or name)
+  and 30-60 words. The card "Try saying it like this" takes the second card slot. tests/corrections/upgrade.json
+  (10 answers) reports rewrites shown / dropped for new facts in eval_all. Not measured on a model yet.
 
 ## Short answers are heard and shown sooner (8 Oct; missed_first_words_2.md)
 

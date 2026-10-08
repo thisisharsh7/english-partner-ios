@@ -583,6 +583,37 @@ struct SayBetter: Hashable {
         return false
     }
 
+    /// Words a "Try saying it like this" rewrite may add: the three-part frame and its connectors.
+    static let factConnectors: Set<String> = ["now", "currently", "before", "previously", "next", "want", "would", "like",
+                                              "enjoy", "worked", "built", "also"]
+    static let numberWords = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+                              "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen",
+                              "nineteen", "twenty"]
+
+    /// A rewrite of the learner's answer that adds no facts (recap_feedback_quality.md P6): every word
+    /// of 4+ letters is in their lines (or another form of one), the frame words aside, and it brings
+    /// in no new number or capitalised name.
+    static func keepsFacts(_ rewrite: String, from lines: [String]) -> Bool {
+        let source = lines.flatMap { plain($0) }
+        let sourceText = lines.joined(separator: " ")
+        var numbers = Set(sourceText.matches(of: /\d+/).map { String($0.output) })
+        for (n, word) in numberWords.enumerated() where source.contains(word) || numbers.contains(String(n)) {
+            numbers.formUnion([String(n), word])
+        }
+        for word in plain(rewrite) where word.count >= 4 && !factConnectors.contains(word) && !grammarWords.contains(word) {
+            if numberWords.contains(word) { if !numbers.contains(word) { return false }; continue }
+            if !source.contains(word) && !source.contains(where: { related(word, $0) }) { return false }
+        }
+        for m in rewrite.matches(of: /\d+/) where !numbers.contains(String(m.output)) { return false }
+        let names = Set(tokens(sourceText).map(\.key))
+        let words = tokens(rewrite)
+        for (i, t) in words.enumerated() where rewrite[t.range].first?.isUppercase == true && t.key != "i" && !t.key.hasPrefix("i'") {
+            let opensSentence = i == 0 || rewrite[words[i - 1].range.upperBound..<words[i - 1].end].contains(where: { ".?!".contains($0) })
+            if !opensSentence && !names.contains(t.key) { return false }
+        }
+        return true
+    }
+
     /// One of the learner's lines that came across clearly, to quote back (her "Is my English good?"
     /// answer, and the recap when there's nothing to fix): the newest line of 4-14 words, 6+ if there
     /// is one, fillers and end punctuation taken out, that isn't a question, a line a rule corrects, a
