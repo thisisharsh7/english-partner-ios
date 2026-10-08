@@ -5,6 +5,8 @@ people would notice (the full list is `git log`).
 
 ## 8 Oct 2026
 
+- The recap adds one note on how you spoke, counted from your words: starting over ("I've been, I've been"),
+  fillers ("like", "um"), or in interview and IELTS lessons, answers that were very short or very long.
 - When there's nothing to fix, the recap says "No grammar fixes this time." and quotes one of your lines
   that came across clearly, or says some lines weren't heard clearly and were left out.
 - Tips after a chat now show once you've said about 25 words over 3 turns; before, most short chats got none.

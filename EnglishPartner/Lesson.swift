@@ -101,6 +101,8 @@ struct Lesson: Codable, Identifiable, Hashable {
     var highStakes: Bool { category == "Work and career" || category == "Exams" }
     /// Job interview practice, offered before everything else (interview_first_plan.md).
     var isInterview: Bool { category == "Work and career" }
+    /// Interview and IELTS lessons: the recap notes answer length (SpeechHabits.note).
+    var coachesLength: Bool { isInterview || id.contains("ielts") }
 
     /// Her line when a call turns into this lesson: who plays whom, from the role ("Great, I'll be the
     /// barista at a small cafe, and you're the customer."), unless the lesson has its own.

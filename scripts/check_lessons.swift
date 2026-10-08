@@ -521,6 +521,22 @@ struct CheckLessons {
         empty.skipped = 2
         empty.clearLine = nil
         expect(empty.emptyLines == ["Some lines weren't heard clearly, so I left them out."], "lines left out")
+        // One speaking note, measured in code (P5).
+        expect(SpeechHabits.restarts(["I've been, I've been working, uh, 3 years"]) == 1, "restart")
+        expect(SpeechHabits.fillers(["Could you tell me like, what is grammar?", "I actually basically agree"]).like == 1, "like before comma; actually/basically not counted")
+        expect(SpeechHabits.note(lines: ["No, all good.", "Yes.", "Pleasure of my mind also."], interview: true) == "Most answers were short. In an interview, add one example.", "short answers")
+        expect(SpeechHabits.note(lines: ["No, all good.", "Yes."], interview: false) == nil, "no length note outside interviews")
+        expect(SpeechHabits.note(lines: ["I've been, I've been working here.", "Could you tell me like, could you tell me like what is grammar?", "We went, we went to the the market."], interview: false)
+               == "You started over 4 times, like “I've been, I've been”. A short pause is fine instead.", "restarts note")
+        expect(SpeechHabits.note(lines: ["So like, I want to see like, what things are made of", "Like what this app is, like, for everyone", "I enjoy it, like, a lot, like, really"], interview: false)
+               == "You said “like” 6 times. A short pause works better.", "like note: \(SpeechHabits.note(lines: ["So like, I want to see like, what things are made of", "Like what this app is, like, for everyone", "I enjoy it, like, a lot, like, really"], interview: false) ?? "nil")")
+        expect(SpeechHabits.note(lines: ["Um I went to the, uh, market and um bought, uh, some rice and, um, dal for home"], interview: false)
+               == "You said “um” or “uh” 5 times. A short pause works better.", "um note")
+        expect(SpeechHabits.fillers(["I like cricket.", "I only eat it myself", "She looks like her mother"]).total == 0, "the verb like and only/itself aren't fillers")
+        let ramble = (1...95).map { "w\($0)" }.joined(separator: " ")
+        expect(SpeechHabits.note(lines: [ramble, "I worked at Infosys for three years on banking apps and then I joined a startup."], interview: true)
+               == "Your longest answer ran 95 words. Try three sentences: now, before, next.", "long answer")
+        expect(catalog.lesson("b1-ielts-part1")!.coachesLength && catalog.lesson("b2-hr-round")!.coachesLength && !cafe.coachesLength, "interview and IELTS lessons note length")
         for (learner, reply) in Persona.boundaries + Persona.honest + Persona.examples {
             expect(reply.firstMatch(of: PraiseGate.filler) == nil, "example reply doesn't open with a filler: \(learner)")
             expect(!Brain.unsafe(reply), "example reply passes the filter: \(learner)")

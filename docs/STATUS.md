@@ -29,6 +29,10 @@ Owner: "'Better' and what I hear are the same: no correction, nothing in the fee
 - P7: nothing to fix shows `CallRecap.emptyLines`: "No grammar fixes this time." (or "Some lines weren't heard
   clearly, so I left them out." when `skipped` > 0) and "This came across clearly: “...”" from
   `SayBetter.clearLine` (englishCheck's picker, moved, now also skipping misheard lines), filled at hang-up.
+- P5: `SpeechHabits.note` (Recap.swift, pure) fills `CallRecap.note` at hang-up, one line under the pairs:
+  3+ restarts, else 5+ fillers at 3+ per 100 words ("like" only by a comma or opening a clause before
+  what/how/I/the/a/some), else (`Lesson.coachesLength`: interview and IELTS) median answer under 8 words or
+  one of 90+. Pace is left out until speaking seconds are trusted.
 
 ## Short answers are heard and shown sooner (8 Oct; missed_first_words_2.md)
 

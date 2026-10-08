@@ -140,6 +140,10 @@ struct CallRecapView: View {
                     .accessibilityElement(children: .contain)
                 }
             }
+            // One note on how they spoke, under the pairs (or the empty state), once the pairs are in.
+            if recap.better != nil, let note = recap.note {
+                Text(note).font(.subheadline).foregroundStyle(.white.opacity(0.8))
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .animation(.easeInOut(duration: 0.25), value: recap.better)

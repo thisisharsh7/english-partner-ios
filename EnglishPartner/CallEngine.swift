@@ -652,6 +652,7 @@ final class CallEngine {
         let said = ended.said
         result.daysSpoken = days
         result.clearLine = SayBetter.clearLine(said, isWord: LessonJudge.isWord)
+        result.note = SpeechHabits.note(lines: said, interview: result.lesson?.lesson.coachesLength ?? false)
         recap = result
         guard let lesson = result.lesson?.lesson else { return }
         let llama = brain is LlamaBrain ? llamaBrain : nil
@@ -694,6 +695,7 @@ final class CallEngine {
         result.turns = TurnTally.count(turnLog)
         result.daysSpoken = days
         result.clearLine = SayBetter.clearLine(said, isWord: LessonJudge.isWord)
+        result.note = SpeechHabits.note(lines: said, interview: false)
         recap = result
         let llama = brain is LlamaBrain ? llamaBrain : nil
         Task { [weak self] in

@@ -31,6 +31,97 @@ struct TurnTally: Equatable {
     }
 }
 
+/// One note on how the learner spoke, measured from their lines in code (recap_feedback_quality.md
+/// P5): restarts, then fillers, then (interview and exam lessons) answer length. Never a score or a
+/// judgement word; at most one line. Pace is left out until speaking seconds are trusted.
+enum SpeechHabits {
+    struct Fillers: Equatable {
+        var like = 0, um = 0, other = 0
+        var total: Int { like + um + other }
+    }
+
+    static let umWords: Set<String> = ["um", "umm", "uh", "uhh", "uhm", "erm", "er", "hmm", "hm"]
+    /// Words a learner repeats alone when starting over ("I I went"); other single words may be emphasis.
+    static let restartWords: Set<String> = ["i", "the", "a", "an", "to", "we", "he", "she", "they", "it", "my", "is", "was",
+                                            "and", "in", "of", "i'm", "i've"]
+
+    static func restarts(_ lines: [String]) -> Int { restartList(lines).count }
+
+    /// Each restart's repeated words as said ("I've been, I've been" gives "I've been"); fillers between
+    /// them don't count.
+    static func restartList(_ lines: [String]) -> [String] {
+        var out: [String] = []
+        for line in lines {
+            let words: [(key: String, text: String)] = line.split(separator: " ").compactMap { raw in
+                let text = raw.trimmingCharacters(in: CharacterSet(charactersIn: ",.?!;:\"“”"))
+                let key = text.lowercased().replacingOccurrences(of: "’", with: "'")
+                return key.isEmpty || umWords.contains(key) ? nil : (key, text)
+            }
+            var i = 0
+            while i < words.count {
+                var found = 0
+                for n in stride(from: 5, through: 1, by: -1) where i + 2 * n <= words.count {
+                    if (0..<n).allSatisfy({ words[i + $0].key == words[i + n + $0].key }) && (n > 1 || restartWords.contains(words[i].key)) {
+                        found = n
+                        break
+                    }
+                }
+                if found > 0 {
+                    out.append(words[i..<i + found].map(\.text).joined(separator: " "))
+                    i += 2 * found
+                } else {
+                    i += 1
+                }
+            }
+        }
+        return out
+    }
+
+    /// um, uh, erm, hmm; "you know" and "I mean,"; and "like" right before or after a comma, or at a
+    /// clause start before what/how/I/the/a/some. Not actually, basically, only or itself (Indian
+    /// English and normal speech).
+    static func fillers(_ lines: [String]) -> Fillers {
+        var f = Fillers()
+        for line in lines {
+            let lower = line.lowercased().replacingOccurrences(of: "’", with: "'")
+            f.other += lower.matches(of: /\byou know\b/).count + lower.matches(of: /\bi mean,/).count
+            let raw = lower.split(separator: " ").map(String.init)
+            let keys = raw.map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ",.?!;:\"“”")) }
+            for (i, key) in keys.enumerated() {
+                if umWords.contains(key) { f.um += 1; continue }
+                guard key == "like" else { continue }
+                let start = i == 0 || ",.?!;".contains(raw[i - 1].last ?? " ")
+                let commaAfter = raw[i].hasSuffix(",")
+                let commaBefore = i > 0 && raw[i - 1].hasSuffix(",")
+                let next = i + 1 < keys.count ? keys[i + 1] : ""
+                if commaAfter || commaBefore || (start && ["what", "how", "i", "the", "a", "some"].contains(next)) { f.like += 1 }
+            }
+        }
+        return f
+    }
+
+    /// The one note, or nil. `interview`: a job interview or exam lesson (Lesson.coachesLength).
+    static func note(lines: [String], interview: Bool) -> String? {
+        let restarted = restartList(lines)
+        if restarted.count >= 3 {
+            return "You started over \(restarted.count) times, like “\(restarted[0]), \(restarted[0])”. A short pause is fine instead."
+        }
+        let words = lines.reduce(0) { $0 + $1.split(separator: " ").count }
+        let f = fillers(lines)
+        if f.total >= 5 && f.total * 100 >= 3 * words {
+            if f.like >= f.um && f.like >= 3 { return "You said “like” \(f.like) times. A short pause works better." }
+            if f.um > f.like && f.um >= 3 { return "You said “um” or “uh” \(f.um) times. A short pause works better." }
+        }
+        guard interview, !lines.isEmpty else { return nil }
+        let counts = lines.map { $0.split(separator: " ").count }.sorted()
+        let mid = counts.count / 2
+        let median = counts.count % 2 == 1 ? Double(counts[mid]) : Double(counts[mid - 1] + counts[mid]) / 2
+        if median < 8 { return "Most answers were short. In an interview, add one example." }
+        if let longest = counts.last, longest >= 90 { return "Your longest answer ran \(longest) words. Try three sentences: now, before, next." }
+        return nil
+    }
+}
+
 /// What the one recap screen after a call shows (CallRecapView), for a lesson and for free talk alike:
 /// the parts that don't apply are simply absent. Pure rules (headline, stats, buttons), checked by
 /// scripts/check_lessons.sh. Research notes: lesson_start_end_ux.md 4.2-4.3.
@@ -49,6 +140,8 @@ struct CallRecap: Identifiable {
     /// A line of the learner's that came across clearly, quoted when there's nothing to fix
     /// (SayBetter.clearLine; filled at hang-up, code only).
     var clearLine: String?
+    /// One note on fillers, restarts or answer length (SpeechHabits.note; filled at hang-up, code only).
+    var note: String?
     /// nil = free talk.
     var lesson: LessonPart?
     /// Her lines and the learner's (the lesson part, or the whole free-talk call). In memory only,
