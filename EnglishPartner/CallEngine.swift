@@ -1193,7 +1193,7 @@ final class CallEngine {
                     }
                 case .bargeIn:
                     await transcriber.feed(chunk)
-                    print("barge-in: stop (heard \"\(words.joined(separator: " "))\")")
+                    print("barge-in: stop (heard \"\(words.joined(separator: " "))\"; \(gate.why))")
                     await MainActor.run {
                         self.learnerStarted()
                         self.audio?.duck(false)

@@ -93,10 +93,11 @@ struct TurnGate {
     private(set) var silentChunks = 0
     private var quietChunks = 0
     private var loudChunks = 0
+    private var afterChunks = 0  // candidate speech at the learner's level after her echo window
     private var echoLevel: Float = 0  // mic loudness while only she talks (her echo), smoothed
     private var since = 0.0
     private(set) var startedDuringMaya = false
-    /// Why the last candidate was dropped (for the log).
+    /// Why the last candidate became a turn or was dropped (for the log).
     private(set) var why = ""
     /// Speech chunks in this turn, and those at the learner's level.
     private(set) var speechChunks = 0
@@ -169,6 +170,7 @@ struct TurnGate {
                 mode = .candidate
                 quietChunks = 0
                 loudChunks = 0
+                afterChunks = 0
                 return .startCandidate
             }
             mode = .turn
@@ -196,6 +198,17 @@ struct TurnGate {
             if !ownEcho && learnerChunks >= 1 && (stop || fresh.count >= 2 || (loudChunks >= 2 && !onlyBackchannel)) {
                 mode = .turn
                 silentChunks = quietChunks
+                why = "interruption"
+                return .bargeIn
+            }
+            // She has finished and the learner is still talking past her echo window: an answer said
+            // as she stopped ("I like cricket" to "Do you like cricket?"), not an interruption. The word
+            // tests above are for while she is audible; her echo can't carry on after it.
+            if !c.mayaTalking && learner { afterChunks += 1 }
+            if afterChunks >= 1 && learnerChunks >= Self.listenRun {
+                mode = .turn
+                silentChunks = quietChunks
+                why = "answer after her line"
                 return .bargeIn
             }
             // A one-word answer ("Yes") after she finished is a real turn (only "umm" isn't).
@@ -203,6 +216,7 @@ struct TurnGate {
             if !c.mayaTalking && c.words.count == 1 && answer.count == 1 && !ownEcho && learnerChunks >= 1 {
                 mode = .turn
                 silentChunks = quietChunks
+                why = "one-word answer"
                 return .bargeIn
             }
             if quietChunks >= Self.candidateQuiet || c.now - since > Self.candidateSecs {

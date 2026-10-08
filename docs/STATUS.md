@@ -14,6 +14,12 @@ that copy her question ("I like cricket", "Yes, I do") were dropped with no capt
 - Logs: `listen: candidate N s after she stopped` (negative = still playing), `barge-in: ignored (heard
   "..."; quiet|timeout, fresh=N, ownEcho, mayaTalking)`, `ignored a turn (her own words, heard "...")`,
   `hint: mic off until +N s`.
+- A candidate that is still at the learner's level after her echo window ends becomes the learner's turn
+  (TurnGate `afterChunks`; log `barge-in: stop (...; answer after her line)`), whatever its words. While she
+  is audible the old rules stand (2 fresh words, a stop phrase, loud speech; echo and backchannels never stop
+  her). check_turn_gate: "Yes, I do", "I like cricket", "Yes, I like it", "Yes, I like cricket", "My favourite
+  food is biryani" 0-1 s after her, tuned and untuned, words two at a time; her own words while playing, her
+  echo tail inside the window, a TV after her line and backchannels while she plays are still rejected.
 
 ## A1/A2 replies capped in code (5 Oct; hn_synthesis_mapping.md A5)
 

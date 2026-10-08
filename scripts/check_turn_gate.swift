@@ -157,6 +157,7 @@ struct CheckTurnGate {
         d.removePersistentDomain(forName: "check_turn_gate")
 
         checkInterruptWords()
+        checkAnswersAfterHer()
         checkPacing()
         checkSilenceLadder()
 
@@ -246,6 +247,74 @@ struct CheckTurnGate {
             if a != .none && a != .feed { afterHer.append(a) }
         }
         check(afterHer == [.startCandidate, .bargeIn], "a 'yes' right after her question is an answer (got \(afterHer))")
+    }
+
+    // MARK: Answers right after her line (missed_first_words.md)
+
+    /// The learner answers `a` as she finishes: `mayaTalking` (playing or in her echo window) for the
+    /// first `talking` chunks, speech for a.count + 2 chunks at `db`, the recogniser's words 2 chunks
+    /// behind (or two at a time), then quiet while it catches up. Returns the actions.
+    static func answerAfter(_ a: [String], her: Set<String>, talking: Int = 4, level: Float? = learnerDb,
+                            db: Float = learnerDb, twoAtATime: Bool = false) -> [TurnGate.Action] {
+        var g = TurnGate(level: level)
+        var acts: [TurnGate.Action] = []
+        let n = a.count + 2
+        let lag = (0..<n).map { i -> [String] in
+            let k = max(0, i - 2)
+            return Array(a.prefix(twoAtATime ? k / 2 * 2 : k))
+        }
+        let words = lag + Array(repeating: a, count: 8)
+        for (i, w) in words.enumerated() {
+            let act = g.step(TurnGate.Chunk(prob: i < n ? 0.9 : 0.05, rms: rms(i < n ? db : -70),
+                                            mayaTalking: i < talking, words: w, text: w.joined(separator: " "),
+                                            mayaWords: her, now: Double(i) * 0.256))
+            if act != .none && act != .feed { acts.append(act) }
+            if act == .endTurn { break }
+        }
+        return acts
+    }
+
+    static func checkAnswersAfterHer() {
+        // Prompt answers that reuse her question's words, said 0-0.3 s after she stopped (her echo
+        // window covers their first 0-4 chunks): each is a turn, never dropped as a candidate. Before
+        // this fix the 3-4 chunk cases were dropped ("barge-in: ignored").
+        let cricket: Set<String> = ["do", "you", "like", "cricket"]
+        let food: Set<String> = ["what", "is", "your", "favourite", "food"]
+        let answers: [([String], Set<String>)] = [
+            (["yes", "i", "do"], cricket), (["i", "like", "cricket"], cricket), (["yes", "i", "like", "it"], cricket),
+            (["my", "favourite", "food", "is", "biryani"], food), (["yes", "i", "like", "cricket"], cricket),
+        ]
+        for (a, her) in answers {
+            for talking in [0, 2, 3, 4] {
+                for level in [learnerDb, nil] as [Float?] {
+                    let acts = answerAfter(a, her: her, talking: talking, level: level)
+                    check(!acts.contains(.dropCandidate) && acts.last == .endTurn,
+                          "\(a) \(talking) chunks after her (level \(String(describing: level))) is a turn (got \(acts))")
+                }
+            }
+            let two = answerAfter(a, her: her, twoAtATime: true)
+            check(two.last == .endTurn, "\(a) with words two at a time is a turn (got \(two))")
+        }
+
+        // Still guarded: her own words while she is still playing never stop her.
+        var g = TurnGate(level: learnerDb)
+        let echo = (0..<10).map { i in speech(learnerDb, Array(["do", "you", "like", "cricket"].prefix(max(0, i - 2)))) }
+            + (0..<5).map { _ in quiet(["do", "you", "like", "cricket"]) }
+        let e = run(&g, echo, mayaTalking: true, mayaWords: cricket)
+        check(!e.contains(.bargeIn) && e.last == .dropCandidate, "her own words while playing are dropped (got \(e))")
+        // Her echo tail inside the window, then nothing: dropped, not a turn ("cricket?" is hers).
+        let tail = answerAfter(["cricket"], her: cricket, talking: 5)
+        check(tail == [.startCandidate, .dropCandidate], "her echo tail alone is dropped (got \(tail))")
+        check(answerAfter(["you", "like", "cricket"], her: cricket, talking: 6) == [.startCandidate, .dropCandidate],
+              "her last words inside the window are dropped")
+        // A TV 18 dB below the learner right after she stopped: nothing.
+        check(answerAfter(["the", "weather", "today"], her: cricket, db: tv).isEmpty, "TV after her line starts nothing")
+        check(answerAfter(["i", "like", "cricket"], her: cricket, db: tv).isEmpty, "TV saying her words starts nothing")
+        // A backchannel while she is still playing still doesn't stop her.
+        for b in [["yeah"], ["mm", "hmm"], ["okay"]] {
+            let a = answerAfter(b, her: cricket, talking: 20)
+            check(!a.contains(.bargeIn), "\(b) while she plays doesn't stop her (got \(a))")
+        }
     }
 
     // MARK: Learner pacing
