@@ -21,6 +21,12 @@ whose chunks wobbled around 0.5 never started a turn, with no log line.
 - Pre-roll 8 chunks (2.05 s, `TurnGate.preRollChunks`, was 5 / 1.28 s). Her last word can't reach a
   turn's text through it in a quiet room (her tail is -120 dB); watch for her last word at the start of
   `learner:` lines.
+- The mic button's bars follow the turn logic (`TurnGate.hearing` -> `CallEngine.hearing`), not loudness:
+  on from the learner's first voiced chunk at their level (~0.26 s) through the turn and its pause, and for
+  an answer after her line once its words show; never for her echo, a TV, weak sound or a candidate while
+  she plays. Height still follows the mic level every 66 ms. `voiceActive` (loudness) still guards the
+  ladder, the lesson closer and the hint ghost. Hold-to-talk bars unchanged. On the phone: does it feel
+  late?
 
 ## The goal carries over to every call (8 Oct; goal_carryover.md)
 

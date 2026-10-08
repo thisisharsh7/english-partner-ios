@@ -1011,7 +1011,7 @@ struct ContentView: View {
                         call.muted.toggle()
                     } label: {
                         ZStack {
-                            if !call.muted && call.voiceActive {
+                            if !call.muted && call.hearing {
                                 LevelBars(level: call.micLevel).foregroundStyle(.white)
                             } else {
                                 Image(systemName: call.muted ? "mic.slash.fill" : "mic.fill").font(.title2)

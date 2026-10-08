@@ -170,6 +170,7 @@ struct CheckTurnGate {
         checkAnswersAfterHer()
         checkUnheard()
         checkWobble()
+        checkHearing()
         checkPacing()
         checkSilenceLadder()
 
@@ -431,6 +432,42 @@ struct CheckTurnGate {
         check(run(&g, tvWobble).isEmpty, "a wobbling TV starts no turn")
         g = TurnGate(level: learnerDb)
         check(run(&g, tvWobble, thinking: true).isEmpty, "a wobbling TV never cancels her reply")
+    }
+
+    // MARK: The mic bars follow the turn logic (missed_first_words_2.md)
+
+    /// Feeds chunks and returns, per chunk, whether the bars would show.
+    static func bars(_ g: inout TurnGate, _ chunks: [C], mayaTalking: Bool = false, mayaWords: Set<String> = [],
+                     shown: Bool = false) -> [Bool] {
+        chunks.enumerated().map { i, c in
+            let a = g.step(TurnGate.Chunk(prob: c.prob, rms: rms(c.db), mayaTalking: mayaTalking, words: c.words,
+                                          text: c.words.joined(separator: " "), mayaWords: mayaWords, now: Double(i) * 0.256))
+            if a == .endTurn { g.turnUsed() }
+            return g.hearing(mayaTalking: mayaTalking, candidateShown: shown)
+        }
+    }
+
+    static func checkHearing() {
+        // The learner: bars from their first voiced chunk, through the turn, off once it ends.
+        var g = TurnGate(level: learnerDb)
+        let b = bars(&g, [quiet(), speech(learnerDb), speech(learnerDb, ["i"]), speech(learnerDb, ["i", "like"])]
+                     + Array(repeating: quiet(["i", "like", "it"]), count: 10))
+        check(b[0] == false && b[1] && b[2] && b[3] && b.last == false, "bars: on with the learner, off after (got \(b))")
+        // A cough: one chunk of bars, then off.
+        g = TurnGate(level: learnerDb)
+        check(bars(&g, [speech(learnerDb), quiet(), quiet()]) == [true, false, false], "bars: a cough is one chunk")
+        // Never for the TV, her echo, or weak sound on its own.
+        g = TurnGate(level: learnerDb)
+        check(!bars(&g, (0..<40).map { i in i % 9 == 8 ? quiet() : speech(tv) }).contains(true), "bars: never for the TV")
+        g = TurnGate(level: learnerDb)
+        check(!bars(&g, Array(repeating: speech(learnerDb - 6, ["how", "was"]), count: 12), mayaTalking: true,
+                    mayaWords: ["how", "was", "your", "day"]).contains(true), "bars: never for her echo")
+        g = TurnGate(level: learnerDb)
+        check(!bars(&g, Array(repeating: C(prob: 0.45, db: learnerDb), count: 12)).contains(true), "bars: never for weak sound alone")
+        // An answer begun in her echo window shows once its words show.
+        g = TurnGate(level: learnerDb)
+        check(bars(&g, [speech(learnerDb), speech(learnerDb), speech(learnerDb, ["yes"])], mayaTalking: true, shown: true).last == true,
+              "bars: an answer after her line whose words show")
     }
 
     // MARK: Learner pacing

@@ -149,6 +149,20 @@ struct TurnGate {
         return s[s.count / 2]
     }
 
+    /// Idle, but counting the learner's speech towards a turn (at least one chunk of it so far).
+    var counting: Bool { mode == .idle && run > 0 }
+
+    /// The learner's speech is being taken (the mic button's bars): a turn, an answer after her line
+    /// whose words show (`candidateShown`), or the learner's voice counting towards a turn while she
+    /// isn't talking. Her echo and a quieter voice never light it. (missed_first_words_2.md)
+    func hearing(mayaTalking: Bool, candidateShown: Bool) -> Bool {
+        switch mode {
+        case .turn: true
+        case .candidate: candidateShown
+        case .idle: counting && !mayaTalking
+        }
+    }
+
     func atLevel(_ db: Float) -> Bool { level.map { db >= $0 - Self.marginDb } ?? true }
 
     /// One 256 ms chunk. `turnFinished` asks Smart Turn (only called at the first quiet chunk).

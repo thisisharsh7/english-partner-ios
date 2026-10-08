@@ -92,6 +92,9 @@ final class CallEngine {
     private var hintLevel: HintLevel = .b1
     var micLevel: Double = 0  // 0-1, for the level meter while the learner talks
     var voiceActive = false  // the mic hears a voice right now (from loudness, not the recognizer, so no lag)
+    /// The turn logic is taking the learner's speech (TurnGate.hearing): the mic button's bars follow
+    /// this, not loudness, so they never move for sound that won't become words.
+    var hearing = false
     private var lastLevelUpdate = Date.distantPast
     /// Quietest level (dB) that counts as the learner (their level minus the gate's margin), so a TV
     /// doesn't light the meter or block the lesson's closing line; nil until their level is known.
@@ -601,6 +604,7 @@ final class CallEngine {
         offer = nil
         offerExpiry?.cancel()
         listener?.cancel()
+        hearing = false
         replyTask?.cancel()
         replyTask = nil
         revealTask?.cancel()  // stop revealing the last reply's words
@@ -1139,6 +1143,8 @@ final class CallEngine {
         var startedWhilePlaying = false  // her audio was still coming out when this turn began
         var turnStartedAt = Date()
         var tailPeak: Float?
+        var candidateShown = false  // this candidate's words show (she had finished when it began)
+        var hearingNow = false
         var gate = TurnGate(level: level, pacing: pacing)
         if let level {
             let samples = VoiceLevel.enrolled() != nil ? "tuned"
@@ -1185,6 +1191,12 @@ final class CallEngine {
                     let p = (try? smartTurn.probability(turnAudio)) ?? 1
                     print(String(format: "pause: smart turn %.2f after \"%@\"", p, text))
                     return p >= 0.5
+                }
+                if action == .startCandidate { candidateShown = await MainActor.run { !self.mayaPlaying } }
+                let hear = gate.hearing(mayaTalking: mayaTalking, candidateShown: candidateShown)
+                if hear != hearingNow {
+                    hearingNow = hear
+                    await MainActor.run { self.hearing = hear }
                 }
                 // Sound at the learner's level that never became a turn: the only drop with no other line.
                 if !gate.unheard.isEmpty {
