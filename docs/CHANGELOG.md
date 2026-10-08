@@ -5,6 +5,7 @@ people would notice (the full list is `git log`).
 
 ## 8 Oct 2026
 
+- Tell me about yourself and HR round end with one tip on shaping an answer when there's nothing else to add.
 - After an interview lesson, "Try saying it like this" shows your longest answer as three short sentences
   (now, before, next), using only what you said. Tap play to hear it.
 - The recap adds one note on how you spoke, counted from your words: starting over ("I've been, I've been"),

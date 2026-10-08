@@ -38,6 +38,10 @@ Owner: "'Better' and what I hear are the same: no correction, nothing in the fee
   `SayBetter.keepsFacts` (every 4+ letter word from the learner's lines or a frame word, no new number or name)
   and 30-60 words. The card "Try saying it like this" takes the second card slot. tests/corrections/upgrade.json
   (10 answers) reports rewrites shown / dropped for new facts in eval_all. Not measured on a model yet.
+- P8: optional `tip` in lessons.json (Tell me about yourself, HR round; schema stays 1), shown as
+  `CallRecap.noteLine` when there's no speaking note, no upgrade card and no "Next time" goals.
+- Not done: ASR confidence (`.transcriptionConfidence`), pace. On the phone: one Tell me about yourself call
+  and one 6-turn free-talk call; check the recaps and the `turn: ... words` lines.
 
 ## Short answers are heard and shown sooner (8 Oct; missed_first_words_2.md)
 

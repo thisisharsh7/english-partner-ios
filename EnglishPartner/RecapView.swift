@@ -155,7 +155,7 @@ struct CallRecapView: View {
                 .accessibilityElement(children: .contain)
             }
             // One note on how they spoke, under the pairs (or the empty state), once the pairs are in.
-            if recap.better != nil, let note = recap.note {
+            if recap.better != nil, let note = recap.noteLine {
                 Text(note).font(.subheadline).foregroundStyle(.white.opacity(0.8))
             }
         }

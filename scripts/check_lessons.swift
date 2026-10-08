@@ -549,6 +549,21 @@ struct CheckLessons {
         up.better = [SayBetter(said: "a", better: "A."), SayBetter(said: "b", better: "B.")]
         up.upgrade = "Now I build apps."
         expect(up.shownPairs.count == 1, "the upgrade takes the second card")
+        // Lesson tip (P8): only with no upgrade card, no Next time goals and no speaking note.
+        expect(tmay.tip == "Try the order now, before, next: your role, your experience, what you want.", "tell me about yourself tip")
+        expect(catalog.lesson("b2-hr-round")?.tip == "For a 'tell me about a time' question: the situation, what you did, what happened.", "HR round tip")
+        expect(cafe.tip == nil, "the tip is optional")
+        var tipped = CallRecap(voiceId: "af_heart", name: "Maya", seconds: 300, spoken: 200)
+        tipped.lesson = CallRecap.LessonPart(lesson: tmay, completed: true, goalsMet: [], next: nil, nextDeclined: false)
+        expect(tipped.noteLine == tmay.tip, "tip shows")
+        tipped.upgrade = "Now I build apps."
+        expect(tipped.noteLine == nil, "no tip with the upgrade card")
+        tipped.upgrade = nil
+        tipped.note = "Most answers were short. In an interview, add one example."
+        expect(tipped.noteLine == tipped.note, "the speaking note comes first")
+        tipped.note = nil
+        tipped.lesson = CallRecap.LessonPart(lesson: tmay, completed: false, goalsMet: [], next: nil, nextDeclined: false)
+        expect(tipped.noteLine == nil, "no tip with Next time goals")
         expect(catalog.lesson("b1-ielts-part1")!.coachesLength && catalog.lesson("b2-hr-round")!.coachesLength && !cafe.coachesLength, "interview and IELTS lessons note length")
         for (learner, reply) in Persona.boundaries + Persona.honest + Persona.examples {
             expect(reply.firstMatch(of: PraiseGate.filler) == nil, "example reply doesn't open with a filler: \(learner)")

@@ -395,6 +395,7 @@
       ],
       "opener": "Thanks for joining. To start, could you tell me a bit about yourself?",
       "closer": "That's all from my side. Thank you, it was good to talk to you, and we'll be in touch soon.",
+      "tip": "Try the order now, before, next: your role, your experience, what you want.",
       "completion": { "speakSeconds": 150, "goals": 2 }
     },
     {
@@ -444,6 +445,7 @@
       ],
       "opener": "Hello, I'm {name} from HR. This round is just to get to know you. Shall we begin?",
       "closer": "Thank you, that covers everything from HR. We'll share the next steps by email soon.",
+      "tip": "For a 'tell me about a time' question: the situation, what you did, what happened.",
       "completion": { "speakSeconds": 200, "goals": 2 }
     },
     {

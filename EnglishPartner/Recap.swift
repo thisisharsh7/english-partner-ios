@@ -213,6 +213,14 @@ struct CallRecap: Identifiable {
         return out
     }
 
+    /// The one line under the cards: the speaking note, else the lesson's tip when there's no upgrade
+    /// card and no "Next time" goals (details budget: 2 cards and 1 line).
+    var noteLine: String? {
+        if let note { return note }
+        guard upgrade == nil, nextTime.isEmpty else { return nil }
+        return lesson?.lesson.tip
+    }
+
     /// At most 2 cards on the screen (pairs, or one pair and the upgrade); the rest show under their line
     /// in the transcript.
     var shownPairs: [SayBetter] { Array((better ?? []).prefix(upgrade == nil ? 2 : 1)) }

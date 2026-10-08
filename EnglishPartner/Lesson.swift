@@ -95,6 +95,7 @@ struct Lesson: Codable, Identifiable, Hashable {
     let goals: [Goal]
     let opener: String        // her first line; {name} becomes the character's name
     let closer: String        // her line once the lesson is complete
+    let tip: String?          // one line for the recap (how to shape an answer), optional
     let completion: Completion
 
     /// Interview and exam practice: she gives the learner more time to think (TurnPacing).
