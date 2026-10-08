@@ -33,6 +33,11 @@ that copy her question ("I like cricket", "Yes, I do") were dropped with no capt
   for the 0.6 s echo window after, and its words (spread over the clip) join her echo words for a candidate,
   so its own echo can't become a turn; they're left out of the end-of-turn blank, so a repeat isn't thrown
   away as her words. Talking over the clip stops it. Log: `hint: playing N s, mic on`.
+- Speech that starts in her echo window after her sound ended shows its live words ("I heard ...") at once,
+  in the existing caption (no new element), and they're cleared if it's dropped. While she still plays,
+  nothing shows until it's a real interruption, as before.
+- Not on the phone yet: the 5-minute script in missed_first_words.md (step 2 should give `learner:` lines and
+  no `barge-in: ignored` after she finished; hints repeated at once heard; collect `echo: tail peak`).
 
 ## A1/A2 replies capped in code (5 Oct; hn_synthesis_mapping.md A5)
 

@@ -10,6 +10,7 @@ people would notice (the full list is `git log`).
   or thrown away as her own voice.
 - She treats sound as her own echo for a shorter time after she stops (0.6 s from when her voice really
   ends, was about 1 s), so a quick answer is treated like any other.
+- When you start talking just as she finishes, your words show up under "I heard" straight away.
 - Repeat a hint straight after "Hear it" and your first words are heard; before, the mic was off until
   half a second after the hint ended.
 - The call log now says why an answer said right after her line was ignored.

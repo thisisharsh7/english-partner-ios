@@ -1187,6 +1187,9 @@ final class CallEngine {
                                 self.audio?.duck(true)
                                 self.avatar.heard()
                             }
+                            // She has finished (her echo window): the learner's words show at once
+                            // ("I heard ..."), so even a dropped one doesn't look like a dead mic.
+                            if !self.mayaPlaying { self.showPartial = true }
                         }
                     } else {
                         await MainActor.run { self.learnerStarted() }
@@ -1224,6 +1227,10 @@ final class CallEngine {
                     await MainActor.run {
                         self.audio?.duck(false)
                         self.avatar.relax()
+                        if self.showPartial {
+                            self.partial = ""
+                            self.showPartial = false
+                        }
                     }
                 case .dropTurn(let why):
                     let reason = switch why { case .quiet: "quieter voice"; case .noWords: "no words"; case .fillers: "only fillers" }
