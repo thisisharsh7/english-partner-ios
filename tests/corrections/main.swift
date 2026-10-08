@@ -5,6 +5,9 @@
 //   main <sentences.json> <model.gguf>     a Qwen brain through llama.cpp (--thinking for Qwen3-1.7B)
 //   --baseline   the recap code as it was before this check (kept below for before/after numbers)
 //   --verbose    print every line the brain flagged
+// A set labelled skip / fix / fine (spoken.json: run-on, misheard phone lines) is scored as the recap
+// shows it, through SayBetter.sift with the app's word list: garbled pairs shown, pairs whose changed
+// words are under 10% of the text, recall on fix lines and false corrections on fine lines.
 import Foundation
 import FoundationModels
 
@@ -44,6 +47,7 @@ let stop: Set<String> = ["a", "an", "the", "to", "of", "in", "on", "at", "for", 
 struct Outcome {
     var raw: String?      // what the model proposed for this line (before the code filters)
     var final: String?    // what the recap would show
+    var shownSaid: String?  // spoken sets: the trimmed clause the card shows under I heard
 }
 
 struct Score {
@@ -168,6 +172,7 @@ struct CheckCorrections {
         guard args.count >= 3 else { print("usage: main <sentences.json> apple|<model.gguf> [--baseline] [--thinking]"); exit(2) }
         let items = try! JSONDecoder().decode(SentenceFile.self, from: Data(contentsOf: URL(fileURLWithPath: args[1]))).items
         let baseline = args.contains("--baseline"), verbose = args.contains("--verbose")
+        let spoken = items.contains { ["skip", "fix", "fine"].contains($0.label) }
         let catalog = LessonCatalog.load(try! Data(contentsOf: URL(fileURLWithPath: "EnglishPartner/Lessons/lessons.json")))!
 
         var llama: LlamaBrain?
@@ -215,12 +220,62 @@ struct CheckCorrections {
                     for p in raw {
                         guard let it = chunk.first(where: { $0.text == p.said }) else { continue }
                         outcomes[it.id, default: Outcome()].raw = p.better
-                        if SayBetter.isFix(said: p.said, better: p.better) { outcomes[it.id, default: Outcome()].final = p.better }
+                        if !spoken, SayBetter.isFix(said: p.said, better: p.better) { outcomes[it.id, default: Outcome()].final = p.better }
+                    }
+                    if spoken {
+                        for p in SayBetter.sift(raw, isWord: LessonJudge.isWord).pairs {
+                            guard let it = chunk.first(where: { $0.text == p.line }) else { continue }
+                            outcomes[it.id, default: Outcome()].final = p.better
+                            outcomes[it.id, default: Outcome()].shownSaid = p.said
+                        }
                     }
                 }
             }
         }
         let seconds = Date().timeIntervalSince(start)
+
+        if spoken {
+            var garbled = 0, skips = 0, tiny = 0, shown = 0, valid = 0, fixes = 0, falseFine = 0, fines = 0
+            var failures: [String] = []
+            for it in items {
+                let o = outcomes[it.id] ?? Outcome()
+                if verbose, let r = o.raw { print("#\(it.id) [\(it.label)] \(it.text)\n    -> \(r)\(o.final.map { "\n    shown: \(o.shownSaid ?? "") -> \($0)" } ?? "   (not shown)")") }
+                if let b = o.final, let said = o.shownSaid {
+                    shown += 1
+                    let c = SayBetter.changes(said: said, better: b)
+                    if Double(c.removed.count + c.added.count) < 0.1 * Double(max(1, SayBetter.tokens(b).count)) {
+                        tiny += 1; failures.append("TINY #\(it.id) \(said) -> \(b)")
+                    }
+                }
+                switch it.label {
+                case "skip":
+                    skips += 1
+                    if let b = o.final { garbled += 1; failures.append("GARBLED #\(it.id) \(o.shownSaid ?? "") -> \(b)") }
+                case "fix":
+                    fixes += 1
+                    if let b = o.final, isValid(it, b) { valid += 1 } else {
+                        failures.append("\(o.final == nil ? "MISSED" : "MISFIX") #\(it.id) \(it.text.prefix(80))\(o.final.map { " -> \($0)" } ?? "")")
+                    }
+                default:
+                    fines += 1
+                    if let b = o.final { falseFine += 1; failures.append("FALSE #\(it.id) \(o.shownSaid ?? "") -> \(b)") }
+                }
+            }
+            let pct = { (a: Int, b: Int) in b == 0 ? "-" : String(format: "%.0f%%", 100 * Double(a) / Double(b)) }
+            print("\n== \(brainName) (spoken) — \(items.count) lines, \(String(format: "%.0f", seconds)) s")
+            print("| metric | result | target |")
+            print("|---|---|---|")
+            print("| garbled pairs shown | \(garbled)/\(skips) | 0 |")
+            print("| shown pairs with changes under 10% of the text | \(tiny)/\(shown) | 0 |")
+            print("| recall on fix lines | \(valid)/\(fixes) = \(pct(valid, fixes)) | - |")
+            print("| false corrections on fine lines (shown) | \(falseFine)/\(fines) | <= 1 |")
+            print("\nfailures:")
+            for f in failures { print("  " + f) }
+            let pass = garbled == 0 && tiny == 0 && falseFine <= 1
+            print(pass ? "\nPASS" : "\nFAIL")
+            llama = nil
+            exit(pass ? 0 : 1)
+        }
 
         var s = Score()
         var byType: [String: (Int, Int)] = [:]

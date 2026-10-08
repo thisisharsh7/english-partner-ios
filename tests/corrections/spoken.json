@@ -1,0 +1,437 @@
+{
+ "about": "Spoken run-on lines (owner's phone lines + new ones), labelled skip / fix / fine. Rebuilt by make_spoken.py.",
+ "items": [
+  {
+   "context": "a2-small-talk",
+   "text": "Yeah, if the, this is selfiest way. Would you like to be sit with me?",
+   "label": "fix",
+   "type": "spoken",
+   "fix": [
+    "like to sit"
+   ],
+   "bad": [
+    "selfiest"
+   ],
+   "accept": [],
+   "id": 1
+  },
+  {
+   "context": "a2-small-talk",
+   "text": "Wait, what have you been studying lately? And what is the excited thing about the college?",
+   "label": "fix",
+   "type": "spoken",
+   "fix": [
+    "exciting"
+   ],
+   "bad": [],
+   "accept": [],
+   "id": 2
+  },
+  {
+   "context": "a2-weekend",
+   "text": "Yeah, generate, I already tell you, genres are like, to the rhyme. FaceTime, I will, capital.",
+   "label": "skip",
+   "type": "spoken",
+   "id": 3
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "Yeah, I'm Harsh, and I'm a software engineer based in India, and I have worked with 5 startups and I have also build open source projects, and have contributed to several other orgs as well.",
+   "label": "fix",
+   "type": "spoken",
+   "fix": [
+    "built"
+   ],
+   "bad": [],
+   "accept": [],
+   "id": 4
+  },
+  {
+   "context": "free",
+   "text": "Nothing, what about you? What are you doing?",
+   "label": "fine",
+   "type": "spoken",
+   "id": 5
+  },
+  {
+   "context": "free",
+   "text": "So where should I start and what should I work with?",
+   "label": "fine",
+   "type": "spoken",
+   "id": 6
+  },
+  {
+   "context": "free",
+   "text": "Could you tell me like, could you tell me like what is grammar?",
+   "label": "fine",
+   "type": "spoken",
+   "id": 7
+  },
+  {
+   "context": "free",
+   "text": "Great. And what about the pronunciation and vocabulary?",
+   "label": "fine",
+   "type": "spoken",
+   "id": 8
+  },
+  {
+   "context": "free",
+   "text": "Okay, so what should I start with? Could you give me some guide, like? How should I learn English?",
+   "label": "fix",
+   "type": "spoken",
+   "fix": [
+    "guidance",
+    "a guide",
+    "some guides",
+    "some tips"
+   ],
+   "bad": [],
+   "accept": [],
+   "id": 9
+  },
+  {
+   "context": "free",
+   "text": "Aren't you here for the job interview? Why are you not asking the question about them?",
+   "label": "fine",
+   "type": "spoken",
+   "id": 10
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "Little about me. I'm Hersh. I am a software engineer and I work and create apps and websites.",
+   "label": "fine",
+   "type": "spoken",
+   "id": 11
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "I've been, I've been working, uh, of non, uh, 3 to 2 years. I have done several start, uh, several strata work, and then I have also worked with client, And then I am an open source contributor.",
+   "label": "skip",
+   "type": "spoken",
+   "id": 12
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "And actually, I like to build things from the, From the starting, I am used to like, I have a curious mind, like I want to see like what things are made of. I broke phones and sometimes camera to check what are these inside. Then I watch some YouTube videos, like of Mark Zuckerberg and other to and then get the inspiration of building something of my own.",
+   "label": "fix",
+   "type": "spoken",
+   "fix": [
+    "watched",
+    "what is inside",
+    "what was inside",
+    "what's inside",
+    "cameras"
+   ],
+   "bad": [],
+   "accept": [],
+   "id": 13
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "Mm, actually, I typically project a new project or channel. I 1st I like drew some mind map or something on my notebook like what this app is like, what this app for. Then I see what I can use, either react next year or anything. Then I see like back in the next cetera, then I put more research on like UI and disturb. Then to like how to make it better and use it for like, for everyone, like masks. Mass use kiss.",
+   "label": "skip",
+   "type": "spoken",
+   "id": 14
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "We, I tell you already, I enjoy building things. I enjoy building stuff that people actually use. I enjoy solving books.",
+   "label": "fix",
+   "type": "spoken",
+   "fix": [
+    "told you"
+   ],
+   "bad": [
+    "bugs",
+    "problems",
+    "puzzles"
+   ],
+   "accept": [],
+   "id": 15
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "No, all good.",
+   "label": "fine",
+   "type": "spoken",
+   "id": 16
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "Pleasure of my mind also.",
+   "label": "skip",
+   "type": "spoken",
+   "id": 17
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "No, I don't have any question for you.",
+   "label": "fine",
+   "type": "spoken",
+   "id": 18
+  },
+  {
+   "context": "free",
+   "text": "So yesterday, okay, the, market, I went, flimsy, the bus, nine.",
+   "label": "skip",
+   "type": "spoken",
+   "id": 19
+  },
+  {
+   "context": "a2-weekend",
+   "text": "On Sunday we went to the mall and saw the trangler movie with my cousins.",
+   "label": "skip",
+   "type": "spoken",
+   "id": 20
+  },
+  {
+   "context": "a2-small-talk",
+   "text": "Hi, I am, college, second, year, the, computer, Pune.",
+   "label": "skip",
+   "type": "spoken",
+   "id": 21
+  },
+  {
+   "context": "b2-hr-round",
+   "text": "My biggest strength is that I am very consistorial with my work and deadlines.",
+   "label": "skip",
+   "type": "spoken",
+   "id": 22
+  },
+  {
+   "context": "free",
+   "text": "I was, uh, telling, my mother, the, cooking, and, the rice, okay.",
+   "label": "skip",
+   "type": "spoken",
+   "id": 23
+  },
+  {
+   "context": "a2-weekend",
+   "text": "We played cricket in the evening and then we had some bhelpuri goringly near the beach.",
+   "label": "skip",
+   "type": "spoken",
+   "id": 24
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "Currently I am working as a frontend dev at a company called, uh, the, in, Bangalore, two, years.",
+   "label": "skip",
+   "type": "spoken",
+   "id": 25
+  },
+  {
+   "context": "b2-hr-round",
+   "text": "In my last job I handled the clients and the vendolation for the whole team.",
+   "label": "skip",
+   "type": "spoken",
+   "id": 26
+  },
+  {
+   "context": "a2-small-talk",
+   "text": "What do you study, the, I mean, which, college, sorry, the name.",
+   "label": "skip",
+   "type": "spoken",
+   "id": 27
+  },
+  {
+   "context": "free",
+   "text": "I think the weather today is very humidating and I don't like it at all.",
+   "label": "skip",
+   "type": "spoken",
+   "id": 28
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "So basically I am working in Infosys for three years and before that I was doing my B.Tech from Pune, and I have learn a lot of things there.",
+   "label": "fix",
+   "type": "spoken",
+   "fix": [
+    "learned",
+    "learnt"
+   ],
+   "bad": [],
+   "accept": [],
+   "id": 29
+  },
+  {
+   "context": "a2-weekend",
+   "text": "Last weekend I go to my cousin's wedding in Jaipur and we danced the whole night, it was really fun.",
+   "label": "fix",
+   "type": "spoken",
+   "fix": [
+    "went"
+   ],
+   "bad": [],
+   "accept": [],
+   "id": 30
+  },
+  {
+   "context": "b2-hr-round",
+   "text": "I think my weakness is that sometimes I takes too much time on small details, but I am working on it.",
+   "label": "fix",
+   "type": "spoken",
+   "fix": [
+    "take too much"
+   ],
+   "bad": [],
+   "accept": [],
+   "id": 31
+  },
+  {
+   "context": "a2-small-talk",
+   "text": "I am studying computer science and my college is near the station, and he have a very big library.",
+   "label": "fix",
+   "type": "spoken",
+   "fix": [
+    "it has",
+    "it's got"
+   ],
+   "bad": [],
+   "accept": [],
+   "id": 32
+  },
+  {
+   "context": "free",
+   "text": "Yesterday my friend and me went to the market, and we buyed some vegetables for the week.",
+   "label": "fix",
+   "type": "spoken",
+   "fix": [
+    "bought"
+   ],
+   "bad": [],
+   "accept": [],
+   "id": 33
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "I have done my graduation in 2019 and after that I am working with a startup that make payment apps.",
+   "label": "fix",
+   "type": "spoken",
+   "fix": [
+    "makes"
+   ],
+   "bad": [],
+   "accept": [],
+   "id": 34
+  },
+  {
+   "context": "b2-hr-round",
+   "text": "In my last company I was handling a team of five peoples and we delivered every project on time.",
+   "label": "fix",
+   "type": "spoken",
+   "fix": [
+    "five people"
+   ],
+   "bad": [],
+   "accept": [],
+   "id": 35
+  },
+  {
+   "context": "a2-weekend",
+   "text": "On Saturday I was very tired, so I sleeped the whole afternoon and then watched a movie at night.",
+   "label": "fix",
+   "type": "spoken",
+   "fix": [
+    "slept"
+   ],
+   "bad": [],
+   "accept": [],
+   "id": 36
+  },
+  {
+   "context": "a2-small-talk",
+   "text": "Do you know where is the canteen, because I am new here and I am feeling very hungry.",
+   "label": "fix",
+   "type": "spoken",
+   "fix": [
+    "where the canteen is"
+   ],
+   "bad": [],
+   "accept": [],
+   "id": 37
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "My hobbies are reading and coding, and in my free time I am also teaching to kids in my society.",
+   "label": "fix",
+   "type": "spoken",
+   "fix": [
+    "teaching kids",
+    "teach kids"
+   ],
+   "bad": [],
+   "accept": [],
+   "id": 38
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "I did my B.Tech from Pune and then I joined Infosys, where I worked on banking projects for two years.",
+   "label": "fine",
+   "type": "spoken",
+   "id": 39
+  },
+  {
+   "context": "a2-weekend",
+   "text": "On Sunday we went to my native place, had lunch with my grandparents and came back by the evening train.",
+   "label": "fine",
+   "type": "spoken",
+   "id": 40
+  },
+  {
+   "context": "b2-hr-round",
+   "text": "I'm looking for a role where I can learn more and also take some ownership of the product.",
+   "label": "fine",
+   "type": "spoken",
+   "id": 41
+  },
+  {
+   "context": "a2-small-talk",
+   "text": "I'm in my second year, so I'm still figuring out what I want to do after college.",
+   "label": "fine",
+   "type": "spoken",
+   "id": 42
+  },
+  {
+   "context": "free",
+   "text": "Today morning I went for a walk, and then I made tea and read the news for some time.",
+   "label": "fine",
+   "type": "spoken",
+   "id": 43
+  },
+  {
+   "context": "b1-tell-me-about-yourself",
+   "text": "Right now I'm working on a small app that helps people practise English, and I'm enjoying it.",
+   "label": "fine",
+   "type": "spoken",
+   "id": 44
+  },
+  {
+   "context": "b2-hr-round",
+   "text": "I'm comfortable with the notice period, I can join within thirty days if needed.",
+   "label": "fine",
+   "type": "spoken",
+   "id": 45
+  },
+  {
+   "context": "a2-weekend",
+   "text": "We just stayed home, ordered some food, and watched a cricket match with the whole family.",
+   "label": "fine",
+   "type": "spoken",
+   "id": 46
+  },
+  {
+   "context": "a2-small-talk",
+   "text": "Yeah, I live nearby, it takes me about ten minutes to walk here from my flat.",
+   "label": "fine",
+   "type": "spoken",
+   "id": 47
+  },
+  {
+   "context": "free",
+   "text": "Honestly, I'm a bit nervous about my interview next week, but I'm practising every day.",
+   "label": "fine",
+   "type": "spoken",
+   "id": 48
+  }
+ ]
+}

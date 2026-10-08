@@ -458,21 +458,104 @@ struct SayBetter: Hashable {
 
     /// Keeps real fixes only (see isFix; learners distrust "corrections" of lines that were fine),
     /// each trimmed to the clause that changed (the whole line stays in `full`). Duplicates go, at
-    /// most 3 stay.
-    static func useful(_ pairs: [SayBetter]) -> [SayBetter] {
+    /// most 3 stay. `isWord`: the app's English word list (LessonJudge.isWord); tests pass a set.
+    static func useful(_ pairs: [SayBetter], isWord: (String) -> Bool = { _ in true }) -> [SayBetter] {
+        sift(pairs, isWord: isWord).pairs
+    }
+
+    /// `useful` and how many fixed lines it left out because they weren't heard clearly (garbled):
+    /// a fix to a misheard line only makes the nonsense look right (recap_feedback_quality.md P2).
+    /// A fix that only adds or drops a/an/the ranks last, and never shows in a clause of 12+ words
+    /// (recognition drops articles more often than learners do).
+    static func sift(_ pairs: [SayBetter], isWord: (String) -> Bool = { _ in true }) -> (pairs: [SayBetter], skipped: Int) {
         var seen = Set<String>()
         var out: [SayBetter] = []
+        var skipped = 0
         for p in pairs {
             let said = p.said.trimmingCharacters(in: .whitespacesAndNewlines)
             let better = p.better.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !said.isEmpty, isFix(said: said, better: better) else { continue }
-            let fixes = trimmed(said: said, better: better, each: true).filter { isFix(said: $0.said, better: $0.better) }
-            guard let c = fixes.first,
+            if fragmented(said) { skipped += 1; continue }
+            let names = names(in: said)
+            let candidates = trimmed(said: said, better: better, each: true).filter { isFix(said: $0.said, better: $0.better) }
+            let clear = candidates.filter { c in !garbled(c.said, isWord: { names.contains($0) || isWord($0) }) }
+            if clear.isEmpty && !candidates.isEmpty { skipped += 1 }
+            let fixes = clear.filter { !articleOnly(said: $0.said, better: $0.better) || words($0.said) < 12 }
+            guard let c = fixes.first(where: { !articleOnly(said: $0.said, better: $0.better) }) ?? fixes.first,
                   seen.insert(Lesson.normalized(c.said).joined(separator: " ")).inserted else { continue }
             out.append(SayBetter(said: c.said, better: c.better, global: p.global, full: said))
-            if out.count == 3 { break }
         }
-        return out
+        let ranked = out.filter { !$0.articleOnly } + out.filter(\.articleOnly)
+        return (Array(ranked.prefix(3)), skipped)
+    }
+
+    var articleOnly: Bool { Self.articleOnly(said: said, better: better) }
+
+    /// The only change is adding or taking out a/an/the.
+    static func articleOnly(said: String, better: String) -> Bool {
+        let articles: Set<String> = ["a", "an", "the"]
+        let a = plain(said), b = plain(better)
+        return a != b && a.filter { !articles.contains($0) } == b.filter { !articles.contains($0) }
+    }
+
+    static func words(_ text: String) -> Int { text.split(separator: " ").count }
+
+    /// Words that only open or fill a spoken sentence; a fragment of only these isn't counted.
+    static let openers: Set<String> = ["yeah", "yes", "no", "okay", "ok", "so", "well", "um", "umm", "uh", "oh", "hmm",
+                                       "mm", "wait", "right", "and", "but", "actually", "basically"]
+    /// Spoken words a dictionary may lack (fillers, casual forms, Indian English).
+    static let spokenWords: Set<String> = ["um", "umm", "uh", "uhh", "uhm", "er", "erm", "hmm", "hm", "mm", "ah", "oh",
+                                           "okay", "ok", "yeah", "ya", "yep", "gonna", "wanna", "gotta", "prepone",
+                                           "preponed", "haan", "acha", "achha"]
+
+    /// Misrecognised speech: 4+ comma/period fragments (opening words like "Yeah" aside) with at
+    /// least half of them 1-2 words ("Yeah, generate, I already tell you, genres are like, to the
+    /// rhyme. FaceTime, I will, capital."), or a lowercase word that isn't English (not a number, not
+    /// a name capitalised in the line, unknown to `isWord`).
+    static func garbled(_ clause: String, isWord: (String) -> Bool) -> Bool {
+        if fragmented(clause) { return true }
+        let names = names(in: clause)
+        for token in tokens(clause) {
+            guard let first = clause[token.range].first, first.isLowercase,
+                  !token.key.contains(where: \.isNumber) else { continue }
+            for part in token.key.split(separator: "-").map(String.init) where !names.contains(part) {
+                if !known(part, isWord) { return true }
+            }
+        }
+        return false
+    }
+
+    static func fragmented(_ text: String) -> Bool {
+        let parts = text.split(whereSeparator: { ",.?!;".contains($0) }).map { part in
+            Lesson.normalized(String(part)).filter { !$0.isEmpty }
+        }.filter { !$0.isEmpty && !$0.allSatisfy(openers.contains) }
+        guard parts.count >= 4 else { return false }
+        return parts.filter { $0.count <= 2 }.count * 2 >= parts.count
+    }
+
+    /// Lowercase forms of the words capitalised in a line (names: Pune, Infosys, B.Tech), "I" aside.
+    static func names(in line: String) -> Set<String> {
+        Set(tokens(line).filter { line[$0.range].first?.isUppercase == true && $0.key != "i" }.map(\.key))
+    }
+
+    static func known(_ word: String, _ isWord: (String) -> Bool) -> Bool {
+        if word.count < 3 || spokenWords.contains(word) || isWord(word) { return true }
+        if let apostrophe = word.firstIndex(of: "'") {  // i'm, don't, she's
+            let base = String(word[..<apostrophe])
+            return known(word.hasSuffix("n't") && base.hasSuffix("n") ? String(base.dropLast()) : base, isWord)
+        }
+        for suffix in ["s", "es", "ed", "d", "ing", "ly", "er"] where word.hasSuffix(suffix) && word.count > suffix.count + 2 {
+            if isWord(String(word.dropLast(suffix.count))) { return true }
+        }
+        // British and Indian spellings (practise, colour, organise) against a US word list.
+        for (uk, us) in [("practis", "practic"), ("ise", "ize"), ("isi", "izi"), ("isa", "iza"), ("yse", "yze"), ("our", "or"),
+                         ("tre", "ter"), ("ogue", "og"), ("lled", "led"), ("lling", "ling")] where word.contains(uk) {
+            let variant = word.replacingOccurrences(of: uk, with: us)
+            if isWord(variant) || ["s", "es", "ed", "d", "ing"].contains(where: {
+                variant.hasSuffix($0) && variant.count > $0.count + 2 && isWord(String(variant.dropLast($0.count)))
+            }) { return true }
+        }
+        return false
     }
 
     /// Common learner grammar patterns, fixed by code because the small models miss them or "fix" them

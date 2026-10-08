@@ -21,6 +21,7 @@ run() {  # run <brain> [flags]: the scored set, then the held-out set
   "$out" tests/corrections/sentences.json "$brain" "$@" 2>/dev/null || status=1
   "$out" tests/corrections/heldout.json "$brain" "$@" 2>/dev/null | sed -n '/^==/,/^recall/p'
   "$out" tests/corrections/fresh.json "$brain" "$@" 2>/dev/null | sed -n '/^==/,/^recall/p'
+  "$out" tests/corrections/spoken.json "$brain" "$@" 2>/dev/null | sed -n '/^==/,/^| false/p'
 }
 run apple "$@"
 found=0

@@ -12,6 +12,15 @@ Owner: "'Better' and what I hear are the same: no correction, nothing in the fee
 - P1: pairs are trimmed to the changed clause (`SayBetter.trimmed/clause`, word LCS over `tokens`), the
   whole line kept in `full` for the transcript; the card marks new words (accent, bold) and struck-out ones
   (`SayBetter.changes`, `CallRecapView.marked`); VoiceOver ends "Changed: built."
+- P2: `SayBetter.sift(_:isWord:)` drops a line of 4+ comma/period fragments, half of them 1-2 words
+  (`fragmented`, openers like "Yeah" aside; such lines never reach the model), and a clause with a lowercase
+  non-word (`garbled`; `LessonJudge.isWord` = NLEmbedding English, 57k words, US spellings, so British forms,
+  suffixes, contractions and fillers are tried too). A line with two changed clauses keeps its clear one.
+  Article-only fixes rank last and never show in a 12+ word clause. `sayItBetter` returns `skipped` too.
+  tests/corrections/spoken.json (48 lines: the owner's phone lines + run-ons; make_spoken.py) is scored by the
+  corrections harness (garbled shown, <10% changed, recall, false) and is a column in eval_all's table.
+  Code alone catches 12 of its 14 misheard lines; "of non ... strata work" and "Pleasure of my mind also"
+  are real words and need ASR confidence (note P2, later).
 
 ## Short answers are heard and shown sooner (8 Oct; missed_first_words_2.md)
 

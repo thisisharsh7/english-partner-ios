@@ -98,7 +98,7 @@ func ms(_ t: Double) -> String { String(format: "%.2f", t) }
     // Recap: 6 and 12 learner lines, the app's own LessonJudge path.
     for n in [6, 12] {
         let s = Date()
-        let pairs = await LessonJudge.sayItBetter(Array(recapLines.prefix(n)), lesson: lesson, llama: llama)
+        let pairs = await LessonJudge.sayItBetter(Array(recapLines.prefix(n)), lesson: lesson, llama: llama).pairs
         print("RESULT recap\(n) \(ms(Date().timeIntervalSince(s))) s  pairs \(pairs.count)")
     }
 }

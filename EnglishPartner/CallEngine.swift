@@ -655,7 +655,7 @@ final class CallEngine {
         guard let lesson = result.lesson?.lesson else { return }
         let llama = brain is LlamaBrain ? llamaBrain : nil
         Task { [weak self] in
-            let pairs = await LessonJudge.sayItBetter(said, lesson: lesson, llama: llama)
+            let pairs = await LessonJudge.sayItBetter(said, lesson: lesson, llama: llama).pairs
             if !pairs.isEmpty {
                 ProgressStore.shared.update { $0.lessons[lesson.id]?.lastBetter = pairs.map { [$0.said, $0.better] } }
             }
@@ -693,7 +693,7 @@ final class CallEngine {
         recap = result
         let llama = brain is LlamaBrain ? llamaBrain : nil
         Task { [weak self] in
-            let pairs = await LessonJudge.sayItBetter(said, lesson: nil, llama: llama)
+            let pairs = await LessonJudge.sayItBetter(said, lesson: nil, llama: llama).pairs
             guard let self, self.recap?.id == result.id else { return }
             self.recap?.better = pairs
         }

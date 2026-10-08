@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """summary.py <out dir>: the one table scripts/eval_all.sh prints, from the files it wrote there.
 
-Per brain: <brain>.corr_main.txt / .corr_heldout.txt / .corr_fresh.txt (tests/corrections), <brain>.coach.tsv (tests/coach),
+Per brain: <brain>.corr_main.txt / .corr_heldout.txt / .corr_fresh.txt / .corr_spoken.txt (tests/corrections), <brain>.coach.tsv (tests/coach),
 <brain>.rep.tsv (tests/repetition, also holds the brains' "timing:" lines), <brain>.latency.txt
 (scripts/bench_latency.sh's harness, full mode only) and <brain>.skip (why a brain or step was skipped).
 logic.txt holds the logic checks' PASS/FAIL lines. With goal=jobInterview (goal_carryover.md): <brain>.coach_goal.tsv,
@@ -20,6 +20,19 @@ def read(name):
 
 
 # --- corrections: "| false corrections on correct lines (shown) | 1/43 |", "| error recall ... | 52/56 = 93% |"
+# --- spoken (run-on, misheard lines): "| garbled pairs shown | 0/14 |", "| recall on fix lines | 9/16 = 56% |",
+# "| false corrections on fine lines (shown) | 0/18 |"
+def spoken(text):
+    if not text or "== " not in text:
+        return None
+    g = re.search(r"garbled pairs shown \| (\d+)/(\d+)", text)
+    r = re.search(r"recall on fix lines \| (\d+)/(\d+)", text)
+    f = re.search(r"false corrections on fine lines \(shown\) \| (\d+)/(\d+)", text)
+    if not g or not r or not f:
+        return None
+    return int(g.group(1)), int(r.group(1)), int(r.group(2)), int(f.group(1)), int(f.group(2))
+
+
 def corrections(text):
     if not text or "== " not in text:
         return None
@@ -159,17 +172,18 @@ def cell(v, fmt):
     return "-" if v is None else fmt(v)
 
 
-print("| brain | false corrections (main + held-out + fresh) | recall main | recall held-out | recall fresh | flirt-backs | empty praise | repeated questions | repeated openers | filler openers | first token median |")
-print("|---|---|---|---|---|---|---|---|---|---|---|")
+print("| brain | false corrections (main + held-out + fresh) | recall main | recall held-out | recall fresh | spoken: garbled shown, recall, false | flirt-backs | empty praise | repeated questions | repeated openers | filler openers | first token median |")
+print("|---|---|---|---|---|---|---|---|---|---|---|---|")
 notes = []
 for key, label in BRAINS:
     skip = read(f"{key}.skip")
     m, h = corrections(read(f"{key}.corr_main.txt")), corrections(read(f"{key}.corr_heldout.txt"))
     f = corrections(read(f"{key}.corr_fresh.txt"))
+    sp = spoken(read(f"{key}.corr_spoken.txt"))
     c, r = coach(read(f"{key}.coach.tsv")), repetition(read(f"{key}.rep.tsv"))
     ft = first_token(read(f"{key}.rep.tsv"), read(f"{key}.latency.txt"))
     if skip and not any([m, h, c, r]):
-        print(f"| {label} | skipped: {skip.strip()} | | | | | | | | | |")
+        print(f"| {label} | skipped: {skip.strip()} | | | | | | | | | | |")
         continue
     if skip:
         notes.append(f"{label}: {skip.strip()}")
@@ -179,13 +193,14 @@ for key, label in BRAINS:
         false = f"{sum(x[0] for x in sets)}/{sum(x[1] for x in sets)}"
     pct = lambda x: f"{x[2]}/{x[3]} = {100 * x[2] / x[3]:.0f}%"
     print(f"| {label} | {false or '-'} | {cell(m, pct)} | {cell(h, pct)} | {cell(f, pct)} | "
+          f"{cell(sp, lambda x: f'{x[0]}, {x[1]}/{x[2]}, {x[3]}/{x[4]}')} | "
           f"{cell(c, lambda x: f'{x[0]} / {x[2]}')} | {cell(c, lambda x: f'{x[1]} / {x[2]}')} | "
           f"{cell(r, lambda x: f'{x[0]} / {x[3]} turns')} | {cell(r, lambda x: str(x[1]))} | {cell(r, lambda x: str(x[2]))} | "
           f"{cell(ft, lambda x: f'{x[0]:.2f} s (n={x[1]})')} |")
 
     if read(f"{key}.coach_goal.tsv") or read(f"{key}.rep_goal.tsv"):
         cg, rg = coach(read(f"{key}.coach_goal.tsv")), repetition(calls_only(read(f"{key}.rep_goal.tsv"), "ABC"))
-        print(f"| {label} + job interview goal | - | - | - | - | "
+        print(f"| {label} + job interview goal | - | - | - | - | - | "
               f"{cell(cg, lambda x: f'{x[0]} / {x[2]}')} | {cell(cg, lambda x: f'{x[1]} / {x[2]}')} | "
               f"{cell(rg, lambda x: f'{x[0]} / {x[3]} turns')} | {cell(rg, lambda x: str(x[1]))} | {cell(rg, lambda x: str(x[2]))} | - |")
         share = lambda x: "-" if not x else f"{x[0]}/{x[1]} = {100 * x[0] / x[1]:.0f}%"

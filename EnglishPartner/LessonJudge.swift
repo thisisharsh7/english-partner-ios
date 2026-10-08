@@ -1,5 +1,6 @@
 import Foundation
 import FoundationModels
+import NaturalLanguage
 
 @Generable
 struct GoalCheck {
@@ -28,17 +29,26 @@ enum LessonJudge {
     }
 
     /// Up to 3 "said -> better" pairs over the learner's lines (the call's Qwen brain when it has one,
-    /// else Apple's model). [] when it fails or finds nothing worth fixing. `lesson` gives the scene.
-    static func sayItBetter(_ said: [String], lesson: Lesson? = nil, llama: LlamaBrain?) async -> [SayBetter] {
-        // Skip 1-2 word turns, drop repeats, keep the last 12.
+    /// else Apple's model), and how many lines were left out as misheard. No pairs when it fails or
+    /// finds nothing worth fixing. `lesson` gives the scene.
+    static func sayItBetter(_ said: [String], lesson: Lesson? = nil, llama: LlamaBrain?) async -> (pairs: [SayBetter], skipped: Int) {
+        // Skip 1-2 word turns, drop repeats, keep the last 12; misheard lines (fragments) never go to the model.
         var seen = Set<String>()
-        let lines = said.filter { $0.split(separator: " ").count >= 3 && seen.insert($0.lowercased()).inserted }.suffix(12)
-        guard !lines.isEmpty else { return [] }
+        let all = said.filter { $0.split(separator: " ").count >= 3 && seen.insert($0.lowercased()).inserted }.suffix(12)
+        let lines = all.filter { !SayBetter.fragmented($0) }
+        guard !lines.isEmpty else { return ([], all.count) }
         let started = Date()  // speed budget (speed_budget.md)
-        let pairs = SayBetter.useful(await review(Array(lines), lesson: lesson, llama: llama))
-        print(String(format: "timing: recap ready %.1f s for %d lines (%d pairs)", Date().timeIntervalSince(started), lines.count, pairs.count))
-        return pairs
+        let result = SayBetter.sift(await review(Array(lines), lesson: lesson, llama: llama), isWord: isWord)
+        let skipped = result.skipped + all.count - lines.count
+        print(String(format: "timing: recap ready %.1f s for %d lines (%d pairs, %d unclear)", Date().timeIntervalSince(started),
+                     lines.count, result.pairs.count, skipped))
+        return (result.pairs, skipped)
     }
+
+    /// English words, from the on-device word embedding (NaturalLanguage, ~57k words); without it,
+    /// every word counts as English (nothing is dropped as misheard).
+    nonisolated(unsafe) private static let embedding = NLEmbedding.wordEmbedding(for: .english)
+    static func isWord(_ word: String) -> Bool { embedding?.contains(word) ?? true }
 
     /// The model's fixes, one per line it found a mistake in, before the code filters
     /// (tests/corrections scores this). `said` is always the learner's own line.

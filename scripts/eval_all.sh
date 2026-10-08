@@ -1,7 +1,7 @@
 #!/bin/sh
 # One command for the brains' quality on this Mac: the logic checks, then for each brain that is here
 # (Apple's model if this Mac has Apple Intelligence; Basic and Smarter if their GGUFs are found) the
-# corrections test (main, held-out and fresh), the coach test, the repetition calls (also with goal=jobInterview) and
+# corrections test (main, held-out, fresh and spoken), the coach test, the repetition calls (also with goal=jobInterview) and
 # (full mode) the latency bench, all compiled from the app's own files. Prints one table (tests/eval/summary.py).
 #   scripts/eval_all.sh [--quick] [--only apple,basic,smarter] [--out DIR]
 #   --quick  1 coach sample per prompt and 12 turns per scripted call, no latency bench (8 GB Macs)
@@ -96,6 +96,8 @@ for brain in apple basic smarter; do
   step $brain corr_heldout.txt "$bin/corrections" tests/corrections/heldout.json "$model" $flags --verbose
   # shellcheck disable=SC2086
   step $brain corr_fresh.txt "$bin/corrections" tests/corrections/fresh.json "$model" $flags --verbose
+  # shellcheck disable=SC2086
+  step $brain corr_spoken.txt "$bin/corrections" tests/corrections/spoken.json "$model" $flags --verbose
   # shellcheck disable=SC2086
   step $brain coach.tsv "$bin/coach" EnglishPartner/Lessons/lessons.json "$model" $flags $coach_samples
   # shellcheck disable=SC2086

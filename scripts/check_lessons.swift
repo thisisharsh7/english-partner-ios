@@ -137,6 +137,44 @@ struct CheckLessons {
             expect(excited.first?.line.hasPrefix("And yeah") == true, "the whole line is kept for the transcript")
             expect(SayBetter.clause(said: "I like it.", better: "I like it") == nil, "punctuation only: no clause")
             expect(SayBetter.clause(said: "Yes, I go there.", better: "Yes, I went there.")?.said == "Yes, I go there.", "a short clause takes its neighbour")
+            // Misheard lines are left out, article-only fixes rank last (P2).
+            let w: Set<String> = ["this", "the", "way", "and", "what", "excited", "exciting", "thing", "about", "college",
+                                  "did", "from", "joined", "would", "you", "like", "sit", "with", "have", "worked",
+                                  "startups", "also", "build", "built", "open", "source", "projects", "wait", "been",
+                                  "studying", "lately", "safest", "home", "office", "tonight"]
+            let isWord = { w.contains($0) }
+            expect(SayBetter.garbled("Yeah, generate, I already tell you, genres are like, to the rhyme. FaceTime, I will, capital.", isWord: isWord), "fragment garble")
+            expect(SayBetter.garbled("this is the selfiest way", isWord: isWord), "unknown word")
+            expect(!SayBetter.garbled("And what is the excited thing about the college?", isWord: isWord), "clean question")
+            expect(!SayBetter.garbled("I did my B.Tech from Pune and joined Infosys", isWord: isWord), "names and Indian English pass")
+            expect(!SayBetter.garbled("we practise and organise", isWord: { ["we", "and", "practice", "organize"].contains($0) }), "British spellings pass a US word list")
+            let pairs = SayBetter.useful([SayBetter(said: "Yeah, if the, this is selfiest way. Would you like to be sit with me?",
+                                                    better: "Yeah, if the, this is the selfiest way. Would you like to sit with me?")], isWord: isWord)
+            expect(pairs.map(\.better) == ["Would you like to sit with me?"], "garbled clause dropped, clean clause kept: \(pairs.map(\.better))")
+            expect(SayBetter.articleOnly(said: "this is safest way to go home from the office tonight", better: "this is the safest way to go home from the office tonight"), "article-only")
+            expect(!SayBetter.articleOnly(said: "I have also build open source projects", better: "I have also built open source projects"), "a word-form fix isn't article-only")
+            let long = SayBetter.useful([SayBetter(said: "And this is safest way to go home from the office tonight with you", better: "And this is the safest way to go home from the office tonight with you")], isWord: isWord)
+            expect(long.isEmpty, "an article-only fix in a 12+ word clause never shows")
+            let last = SayBetter.useful([SayBetter(said: "this is safest way", better: "this is the safest way"),
+                                         SayBetter(said: "Would you like to be sit with me?", better: "Would you like to sit with me?")], isWord: isWord)
+            expect(last.map(\.said) == ["Would you like to be sit with me?", "This is safest way"], "article-only ranks last: \(last.map(\.said))")
+            // The owner's phone pairs (progress.json lastBetter, 8 Oct): the misheard weekend line is dropped,
+            // build -> built shows as one clause with built marked.
+            let phone = SayBetter.sift([
+                SayBetter(said: "Yeah, if the, this is selfiest way. Would you like to be sit with me?",
+                          better: "Yeah, if the, this is the selfiest way. Would you like to sit with me?"),
+                SayBetter(said: "Wait, what have you been studying lately? And what is the excited thing about the college?",
+                          better: "Wait, what have you been studying lately? And what is the exciting thing about the college?"),
+                SayBetter(said: "Yeah, generate, I already tell you, genres are like, to the rhyme. FaceTime, I will, capital.",
+                          better: "Yeah, generate, I already told you, genres are like, to the rhyme. FaceTime, I will, capital."),
+                SayBetter(said: "Yeah, I'm Harsh, and I'm a software engineer based in India, and I have worked with 5 startups and I have also build open source projects, and have contributed to several other orgs as well.",
+                          better: "Yeah, I'm Harsh, and I'm a software engineer based in India, and I have worked with 5 startups and I have also built open source projects, and have contributed to several other orgs as well."),
+            ], isWord: isWord)
+            expect(!phone.pairs.contains { $0.line.contains("generate") }, "the garbled weekend line is dropped")
+            expect(phone.skipped == 1, "the weekend line is counted as left out, got \(phone.skipped)")
+            let built = phone.pairs.first { $0.better.contains("built") }
+            expect(built.map { SayBetter.added(said: $0.said, better: $0.better) } == ["built"], "build -> built shows with built marked")
+            expect(phone.pairs.count == 3, "sit, exciting and built shown: \(phone.pairs.map(\.better))")
         }
         expect(!SayBetter.isFix(said: "umm i wanna try the cake", better: "I want to try the cake."), "fillers, gonna/wanna, punctuation aren't fixes")
         expect(!SayBetter.isFix(said: "It's so cold today", better: "It is really cold today."), "contractions and tone words aren't fixes")
