@@ -4,7 +4,15 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 8 Oct 2026 (recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 8 Oct 2026 (call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## Call 2 fixes (8 Oct; scratchpad device/console_call2.log)
+
+- Confident speech near the floor: `listen: unheard 2 chunks, prob 1.00 1.00, dB -38 -37, floor -38` (twice)
+  with long silences after. Now 2+ chunks in a row at prob >= 0.9 count down to level - 15 dB
+  (`TurnGate.sureMarginDb/sureProb/sureChunks`), only while she is silent and never in a candidate (her
+  echo keeps the normal floor and the word tests). A TV 16-18 dB down at prob 1.00 still starts nothing
+  (check_turn_gate `checkSure`). On the phone: fewer `listen: unheard` lines at normal voice.
 
 ## Recap feedback that says something (8 Oct; recap_feedback_quality.md)
 

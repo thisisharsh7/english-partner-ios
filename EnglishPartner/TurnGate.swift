@@ -25,6 +25,13 @@ struct TurnGate {
     /// A chunk counts as the learner's if it is at most this far below the learner's level (the Mac
     /// app's margin: a voice 15 dB quieter passed on 3 % of its chunks, the learner on 72-83 %).
     static let marginDb: Float = 12
+    /// Very confident speech (Silero at least `sureProb` on `sureChunks` chunks in a row, she silent, not
+    /// over her voice) counts down to this far below the learner's level: prob 1.00 answers at -37/-38 dB
+    /// against a -38 floor were lost (`listen: unheard`) when a chunk between dipped under it. A TV
+    /// 16-18 dB under the learner still starts nothing.
+    static let sureMarginDb: Float = 15
+    static let sureProb: Float = 0.9
+    static let sureChunks = 2
     /// A finished turn is kept only if at least this share of its speech chunks is at the learner's
     /// level (Mac: learner turns 77-100 %, background voices that got through 66-71 %).
     static let loudShare = 0.75
@@ -101,6 +108,7 @@ struct TurnGate {
     /// The learner's speaking level in dB; nil = not known yet (no loudness check).
     var level: Float?
     private var run = 0  // learner speech chunks in a row, while idle
+    private var sureRun = 0  // very confident chunks in a row within `sureMarginDb` of the learner, she silent
     private var weak = false  // the last idle chunk was a weak one inside that run (see step)
     private var runWeak = 0  // weak chunks inside the run (speaking time)
     /// The recogniser is being fed ahead of a turn: set on a chunk of the learner's speech while she
@@ -185,7 +193,11 @@ struct TurnGate {
     /// One 256 ms chunk. `turnFinished` asks Smart Turn (only called at the first quiet chunk).
     mutating func step(_ c: Chunk, turnFinished: () -> Bool = { true }) -> Action {
         let speech = c.prob > Self.speechProb
-        let learner = speech && atLevel(c.db)
+        // Not in a candidate: her echo is judged by the word tests there, at the normal floor.
+        let sure = mode != .candidate && !c.mayaTalking && c.held == nil && c.prob >= Self.sureProb
+            && level.map { c.db >= $0 - Self.sureMarginDb } ?? false
+        sureRun = sure ? sureRun + 1 : 0
+        let learner = speech && (atLevel(c.db) || sureRun >= Self.sureChunks)
         // Another voice, quieter than the learner: treated like a pause, so a TV talking on doesn't
         // hold the learner's turn open.
         let background = speech && !learner
@@ -197,7 +209,8 @@ struct TurnGate {
         case .idle:
             if c.mayaTalking { echoLevel = echoLevel == 0 ? c.rms : echoLevel * 0.9 + c.rms * 0.1 }
             if learner {
-                run += 1
+                // The second confident chunk under the floor counts the first one too.
+                run = max(run + 1, sureRun >= Self.sureChunks ? sureRun : 0)
                 weak = false
                 learnerDbs.append(c.db)
             } else if run > 0 && !weak && !c.mayaTalking && c.prob >= Self.quietProb && atLevel(c.db) {
@@ -367,6 +380,7 @@ struct TurnGate {
     mutating func reset() {
         mode = .idle
         run = 0
+        sureRun = 0
         weak = false
         runWeak = 0
         early = false

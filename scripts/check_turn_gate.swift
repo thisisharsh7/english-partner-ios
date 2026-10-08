@@ -170,6 +170,7 @@ struct CheckTurnGate {
         checkAnswersAfterHer()
         checkUnheard()
         checkWobble()
+        checkSure()
         checkHearing()
         checkEarly()
         checkSpeakingTime()
@@ -384,6 +385,56 @@ struct CheckTurnGate {
         g = TurnGate(level: learnerDb)
         check(unheardReports(&g, [speech(learnerDb), speech(learnerDb)] + pad, thinking: true) == [2],
               "unheard: 2 chunks while she thinks are reported")
+    }
+
+    // MARK: Very confident speech near the floor (console_call2.log: unheard prob 1.00 at -38/-37, floor -38)
+
+    static func checkSure() {
+        let sure = { (db: Float, words: [String]) in C(prob: 1.0, db: db, words: words) }
+        // The call: prob 1.00 around the floor, one chunk dipping under it. Before, nothing started.
+        var g = TurnGate(level: learnerDb)
+        let dip = [sure(learnerDb - 12, []), sure(learnerDb - 14, ["i"]), sure(learnerDb - 11, ["i", "am"])]
+        check(run(&g, dip) == [.startTurn], "confident speech dipping under the floor starts a turn")
+        // Two confident chunks 14 dB under start a turn, which is kept (it's all at that level).
+        g = TurnGate(level: learnerDb)
+        let soft = (0..<6).map { i in sure(learnerDb - 14, Array(["i", "am", "fine"].prefix(i / 2 + 1))) }
+            + (0..<10).map { _ in quiet(["i", "am", "fine"]) }
+        check(run(&g, soft) == [.startTurn, .endTurn], "a confident voice 14 dB under the learner makes a turn")
+        // One confident chunk alone doesn't; nor two less sure ones (0.8) under the floor.
+        g = TurnGate(level: learnerDb)
+        check(run(&g, [quiet(), sure(learnerDb - 14, []), quiet(), quiet()]).isEmpty, "one confident chunk starts nothing")
+        g = TurnGate(level: learnerDb)
+        check(run(&g, (0..<6).map { _ in C(prob: 0.8, db: learnerDb - 14) }).isEmpty, "prob 0.8 under the floor starts nothing")
+        // Untuned: no lower floor (no level to measure from); everything counts as before.
+        g = TurnGate()
+        check(run(&g, [sure(-60, []), sure(-60, [])]) == [.startTurn], "untuned: as before")
+        // While she thinks, 3 confident chunks are still needed.
+        g = TurnGate(level: learnerDb)
+        check(run(&g, [sure(learnerDb - 14, []), sure(learnerDb - 14, []), quiet()], thinking: true).isEmpty,
+              "2 confident chunks don't cancel her reply")
+        // A TV 16 and 18 dB down, at prob 1.00, starts nothing over 20 s, listening or while she thinks.
+        for down: Float in [16, 18] {
+            let tvSure = (0..<80).map { i in i % 9 == 8 ? quiet() : sure(learnerDb - down, ["the", "weather"]) }
+            g = TurnGate(level: learnerDb)
+            check(run(&g, tvSure).isEmpty, "a confident TV \(down) dB down starts no turn")
+            g = TurnGate(level: learnerDb)
+            check(run(&g, tvSure, thinking: true).isEmpty, "a confident TV \(down) dB down never cancels her reply")
+        }
+        // Over her voice nothing changes: her echo at prob 1.00 just under the floor starts no candidate,
+        // and her echoed words still don't stop her.
+        g = TurnGate(level: learnerDb)
+        check(run(&g, (0..<12).map { _ in sure(learnerDb - 14, ["how", "was"]) }, mayaTalking: true,
+                  mayaWords: ["how", "was", "your", "day"]).isEmpty, "her confident echo under the floor starts nothing")
+        g = TurnGate(level: learnerDb)
+        let echo = [sure(learnerDb, []), sure(learnerDb, []), sure(learnerDb, ["your"]), sure(learnerDb, ["your", "day"]),
+                    quiet(), quiet(), quiet(), quiet()]
+        check(run(&g, echo, mayaTalking: true, mayaWords: ["how", "was", "your", "day"]) == [.startCandidate, .dropCandidate],
+              "her confident echo at the learner's level still doesn't stop her")
+        // A turn with the TV carrying on 16 dB down after the learner stops is still the learner's.
+        g = TurnGate(level: learnerDb)
+        let over = (0..<6).map { i in speech(learnerDb, Array(["i", "like", "it"].prefix(i / 2 + 1))) }
+            + (0..<16).map { i in i % 2 == 0 ? sure(learnerDb - 18, ["i", "like", "it"]) : quiet(["i", "like", "it"]) }
+        check(run(&g, over, finished: false) == [.startTurn, .endTurn], "the TV after the learner doesn't hold the turn")
     }
 
     // MARK: One weak chunk doesn't reset the start (missed_first_words_2.md)
