@@ -175,6 +175,17 @@ struct CheckLessons {
             let built = phone.pairs.first { $0.better.contains("built") }
             expect(built.map { SayBetter.added(said: $0.said, better: $0.better) } == ["built"], "build -> built shows with built marked")
             expect(phone.pairs.count == 3, "sit, exciting and built shown: \(phone.pairs.map(\.better))")
+            // Clearest first (P3): code rules, then word forms, then the rest, article-only last.
+            expect(phone.pairs.map(\.better) == ["What is the exciting thing about the college?",
+                                                 "I have worked with 5 startups and I have also built open source projects",
+                                                 "Would you like to sit with me?"], "word-form fixes first, shorter first: \(phone.pairs.map(\.better))")
+            let ranked = SayBetter.rank([SayBetter(said: "This is safest way", better: "This is the safest way"),
+                                         SayBetter(said: "Would you like to be sit with me?", better: "Would you like to sit with me?"),
+                                         SayBetter(said: "I already tell you about it", better: "I already told you about it"),
+                                         SayBetter(said: "I am knowing the answer", better: "I know the answer")])
+            expect(ranked.map(\.tier) == [0, 1, 2, 3], "rule, word form, other, article-only: \(ranked.map(\.said))")
+            expect(SayBetter(said: "I go there", better: "I went there").tier == 2 && SayBetter(said: "I go there daily", better: "I went there daily").tier == 1,
+                   "a word form needs a 4-15 word clause")
         }
         expect(!SayBetter.isFix(said: "umm i wanna try the cake", better: "I want to try the cake."), "fillers, gonna/wanna, punctuation aren't fixes")
         expect(!SayBetter.isFix(said: "It's so cold today", better: "It is really cold today."), "contractions and tone words aren't fixes")

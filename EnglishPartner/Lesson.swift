@@ -481,12 +481,35 @@ struct SayBetter: Hashable {
             let clear = candidates.filter { c in !garbled(c.said, isWord: { names.contains($0) || isWord($0) }) }
             if clear.isEmpty && !candidates.isEmpty { skipped += 1 }
             let fixes = clear.filter { !articleOnly(said: $0.said, better: $0.better) || words($0.said) < 12 }
-            guard let c = fixes.first(where: { !articleOnly(said: $0.said, better: $0.better) }) ?? fixes.first,
+                .map { SayBetter(said: $0.said, better: $0.better, global: p.global, full: said) }
+            guard let c = rank(fixes).first,
                   seen.insert(Lesson.normalized(c.said).joined(separator: " ")).inserted else { continue }
-            out.append(SayBetter(said: c.said, better: c.better, global: p.global, full: said))
+            out.append(c)
         }
-        let ranked = out.filter { !$0.articleOnly } + out.filter(\.articleOnly)
-        return (Array(ranked.prefix(3)), skipped)
+        return (Array(rank(out).prefix(3)), skipped)
+    }
+
+    /// The clearest fixes first (recap_feedback_quality.md P3): the code rules' fixes, then word-form
+    /// fixes (build -> built, excited -> exciting, tell -> told) in clauses of 4-15 words, then the
+    /// rest, then article-only ones; the shorter clause first within each.
+    static func rank(_ pairs: [SayBetter]) -> [SayBetter] {
+        pairs.enumerated().sorted { x, y in
+            let a = (x.element.tier, words(x.element.said), x.offset), b = (y.element.tier, words(y.element.said), y.offset)
+            return a < b
+        }.map(\.element)
+    }
+
+    var tier: Int {
+        if articleOnly { return 3 }
+        if Self.ruleFix(said, global: global) != nil { return 0 }
+        return wordForm && (4...15).contains(Self.words(said)) ? 1 : 2
+    }
+
+    /// Every word taken out comes back as another form of itself, one for one.
+    var wordForm: Bool {
+        let c = Self.changes(said: said, better: better)
+        let gone = c.removed.map { said[$0].lowercased() }, new = c.added.map { better[$0].lowercased() }
+        return !gone.isEmpty && gone.count == new.count && zip(gone, new).allSatisfy { Self.related($0, $1) }
     }
 
     var articleOnly: Bool { Self.articleOnly(said: said, better: better) }

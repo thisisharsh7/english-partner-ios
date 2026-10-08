@@ -21,6 +21,8 @@ Owner: "'Better' and what I hear are the same: no correction, nothing in the fee
   corrections harness (garbled shown, <10% changed, recall, false) and is a column in eval_all's table.
   Code alone catches 12 of its 14 misheard lines; "of non ... strata work" and "Pleasure of my mind also"
   are real words and need ASR confidence (note P2, later).
+- P3: `SayBetter.rank`: code-rule fixes, then word-form fixes (`wordForm`: each removed word `related` to its
+  replacement) in 4-15 word clauses, then the rest, article-only last; shorter clause first. Keep 3, show 2.
 
 ## Short answers are heard and shown sooner (8 Oct; missed_first_words_2.md)
 
