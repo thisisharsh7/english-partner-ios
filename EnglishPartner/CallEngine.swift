@@ -1159,6 +1159,8 @@ final class CallEngine {
                     heard.set("")
                     await transcriber.feed(turnAudio)
                     if action == .startCandidate {
+                        let after = await MainActor.run { self.sinceHerEnd }
+                        print(String(format: "listen: candidate %.2f s after she stopped", after))
                         // Her voice dips and her face shows she heard (brows, eyes, calmer mouth).
                         await MainActor.run {
                             if self.ladderSpeaking {
@@ -1198,7 +1200,7 @@ final class CallEngine {
                         self.avatar.relax()  // if she had already finished (no stop, so no nod)
                     }
                 case .dropCandidate:
-                    print("barge-in: ignored (heard \"\(words.joined(separator: " "))\")")
+                    print("barge-in: ignored (heard \"\(words.joined(separator: " "))\"; \(gate.why))")
                     gate.turnUsed()
                     await transcriber.cancel()
                     await transcriber.prewarm()
@@ -1229,6 +1231,7 @@ final class CallEngine {
                     // talking. After that, repeating her words ("Oh no, what happened?") is the learner.
                     if gate.startedDuringMaya, said.count >= 2,
                        Double(said.filter(mayaWords.contains).count) / Double(said.count) >= 0.8 {
+                        print("ignored a turn (her own words, heard \"\(text)\")")
                         text = ""  // her own voice picked up by the mic, not the learner
                     }
                     await MainActor.run { self.partial = "" }
@@ -1307,6 +1310,11 @@ final class CallEngine {
         (audio?.isSpeaking ?? false) || Date().timeIntervalSince(mayaStoppedAt) < 1.0
     }
     private var mayaStoppedAt = Date.distantPast
+    /// Seconds since her audio ended; negative while it still plays (for the log).
+    private var sinceHerEnd: Double {
+        guard let audio, audio.isSpeaking else { return Date().timeIntervalSince(mayaStoppedAt) }
+        return Date().timeIntervalSince(audio.playingUntil)
+    }
     private var showPartial = false  // only show live words once it's really the learner's turn
     /// Words Maya has actually said in the last few seconds, to recognise her own voice leaking into
     /// the mic. Not her whole queued reply: that made ordinary interruptions look like echo.
@@ -1872,7 +1880,9 @@ extension CallEngine {
                 return
             }
             audio.play(samples)
-            try? await Task.sleep(for: .seconds(Double(samples.count) / Voice.sampleRate + audio.outputLatency + 0.5))
+            let micOff = Double(samples.count) / Voice.sampleRate + audio.outputLatency + 0.5
+            print(String(format: "hint: mic off until +%.2f s", micOff))
+            try? await Task.sleep(for: .seconds(micOff))
             if !Task.isCancelled { self.hintPlaying = false }
         }
     }

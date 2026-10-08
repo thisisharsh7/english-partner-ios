@@ -96,6 +96,8 @@ struct TurnGate {
     private var echoLevel: Float = 0  // mic loudness while only she talks (her echo), smoothed
     private var since = 0.0
     private(set) var startedDuringMaya = false
+    /// Why the last candidate was dropped (for the log).
+    private(set) var why = ""
     /// Speech chunks in this turn, and those at the learner's level.
     private(set) var speechChunks = 0
     private(set) var learnerChunks = 0
@@ -204,6 +206,8 @@ struct TurnGate {
                 return .bargeIn
             }
             if quietChunks >= Self.candidateQuiet || c.now - since > Self.candidateSecs {
+                why = (quietChunks >= Self.candidateQuiet ? "quiet" : "timeout") + ", fresh=\(fresh.count)"
+                    + (ownEcho ? ", ownEcho" : "") + (c.mayaTalking ? ", mayaTalking" : "")
                 reset()
                 return .dropCandidate
             }

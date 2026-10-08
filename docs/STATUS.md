@@ -4,7 +4,16 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 6 Oct 2026 (A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 8 Oct 2026 (answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## Answers right after her line (8 Oct; missed_first_words.md)
+
+Owner: "her voice finished, I said something and it didn't take it; repeating it worked". Cause: for ~1 s
+after her audio ended, speech started a barge-in candidate, which needed 2 words not in her last 3 s; answers
+that copy her question ("I like cricket", "Yes, I do") were dropped with no caption.
+- Logs: `listen: candidate N s after she stopped` (negative = still playing), `barge-in: ignored (heard
+  "..."; quiet|timeout, fresh=N, ownEcho, mayaTalking)`, `ignored a turn (her own words, heard "...")`,
+  `hint: mic off until +N s`.
 
 ## A1/A2 replies capped in code (5 Oct; hn_synthesis_mapping.md A5)
 

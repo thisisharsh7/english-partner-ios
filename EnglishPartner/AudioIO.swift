@@ -292,6 +292,8 @@ final class AudioIO {
     }
 
     var isSpeaking: Bool { lock.withLock { Date() < busyUntil } }
+    /// When the queued audio ends (distant past after a stop).
+    var playingUntil: Date { lock.withLock { busyUntil } }
 
     /// Her volume while a possible interruption is checked (about -16 dB), and how long volume
     /// changes take: a ~40 ms ramp instead of a step, which can click.

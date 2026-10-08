@@ -3,6 +3,10 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 8 Oct 2026
+
+- The call log now says why an answer said right after her line was ignored.
+
 ## 6 Oct 2026
 
 - A phone call, Siri or an alarm no longer leaves the call dead: she stops mid-sentence and picks up
