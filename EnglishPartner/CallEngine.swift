@@ -1332,10 +1332,11 @@ final class CallEngine {
                         print("ignored a turn (only fillers or backchannels, heard \"\(text)\")")
                         await MainActor.run { self.turnIgnored(quiet: false, fillers: true) }
                     } else if !text.isEmpty {
-                        // Only the learner's own speech counts as speaking time, not a TV behind it.
-                        let spoken = gate.learnerSeconds
+                        // Only the learner's own voice counts as speaking time, not a TV behind it.
+                        let spoken = gate.speakingSeconds
+                        print(String(format: "turn: %.2f s spoken (%.2f s over 0.5)", spoken, gate.learnerSeconds))
                         if !hold, let db = gate.turnDb {
-                            VoiceLevel.record(turnDb: db, words: said.count, seconds: spoken, startedDuringMaya: gate.startedDuringMaya)
+                            VoiceLevel.record(turnDb: db, words: said.count, seconds: gate.learnerSeconds, startedDuringMaya: gate.startedDuringMaya)
                             gate.level = VoiceLevel.current()
                         }
                         let floor = gate.level.map { $0 - TurnGate.marginDb }

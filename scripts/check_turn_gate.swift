@@ -172,6 +172,7 @@ struct CheckTurnGate {
         checkWobble()
         checkHearing()
         checkEarly()
+        checkSpeakingTime()
         checkPacing()
         checkSilenceLadder()
 
@@ -525,6 +526,38 @@ struct CheckTurnGate {
         // The existing guards are unchanged by it: the TV and her echo still start nothing.
         g = TurnGate(level: learnerDb)
         check(run(&g, (0..<80).map { i in i % 9 == 8 ? quiet() : speech(tv) }).isEmpty, "early: the TV still starts no turn")
+    }
+
+    // MARK: Speaking time counts soft chunks
+
+    /// Runs a turn to its end and returns its speaking time and learnerSeconds.
+    static func spoken(_ g: inout TurnGate, _ chunks: [C]) -> (Double, Double)? {
+        for (i, c) in chunks.enumerated() {
+            let a = g.step(TurnGate.Chunk(prob: c.prob, rms: rms(c.db), words: c.words, text: c.words.joined(separator: " "),
+                                          now: Double(i) * 0.256))
+            if a == .endTurn { return (g.speakingSeconds, g.learnerSeconds) }
+        }
+        return nil
+    }
+
+    static func checkSpeakingTime() {
+        let s = 0.256
+        // 8 chunks of clear speech: 8 chunks either way.
+        var g = TurnGate(level: learnerDb)
+        let w = ["i", "like", "it"]
+        var r = spoken(&g, Array(repeating: speech(learnerDb, w), count: 8) + Array(repeating: quiet(w), count: 12))
+        check(r.map { abs($0.0 - 8 * s) < 0.01 && abs($0.1 - 8 * s) < 0.01 } == true, "speaking time: clear speech (got \(String(describing: r)))")
+        // Soft speech (0.9 and 0.45 in turn, 10 chunks): all 10 are speaking time, 5 are over 0.5.
+        g = TurnGate(level: learnerDb)
+        let softTurn = (0..<10).map { i in C(prob: i % 2 == 0 ? 0.9 : 0.45, db: learnerDb, words: w) }
+        r = spoken(&g, softTurn + Array(repeating: quiet(w), count: 12))
+        check(r.map { abs($0.0 - 10 * s) < 0.01 && abs($0.1 - 5 * s) < 0.01 } == true, "speaking time: soft chunks count (got \(String(describing: r)))")
+        // Pauses, and the TV behind the learner, don't.
+        g = TurnGate(level: learnerDb)
+        let mixed = [speech(learnerDb, w), speech(learnerDb, w), quiet(w), C(prob: 0.45, db: tv, words: w), speech(tv, w),
+                     speech(learnerDb, w)] + Array(repeating: quiet(w), count: 12)
+        r = spoken(&g, mixed)
+        check(r.map { abs($0.0 - 3 * s) < 0.01 } == true, "speaking time: pauses and the TV don't count (got \(String(describing: r)))")
     }
 
     // MARK: Learner pacing

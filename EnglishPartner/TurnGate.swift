@@ -102,6 +102,7 @@ struct TurnGate {
     var level: Float?
     private var run = 0  // learner speech chunks in a row, while idle
     private var weak = false  // the last idle chunk was a weak one inside that run (see step)
+    private var runWeak = 0  // weak chunks inside the run (speaking time)
     /// The recogniser is being fed ahead of a turn: set on a chunk of the learner's speech while she
     /// isn't talking (never her echo, never a quieter voice); cleared when the turn starts, when she
     /// talks, or `earlySecs` after it began with the learner silent. CallEngine starts, feeds and
@@ -120,6 +121,9 @@ struct TurnGate {
     /// Speech chunks in this turn, and those at the learner's level.
     private(set) var speechChunks = 0
     private(set) var learnerChunks = 0
+    /// Chunks of this turn with the learner's voice in them: their speech chunks plus soft ones
+    /// (prob 0.35-0.5 at their level), which aren't pauses either. Speaking time comes from this.
+    private(set) var voicedChunks = 0
     /// Background speech chunks since the learner's last one: the TV carrying on after the learner
     /// stopped. Left out of the share, else a turn ended by the longest wait would look like the TV's.
     private var tailBackground = 0
@@ -146,6 +150,10 @@ struct TurnGate {
     /// Seconds of the learner's own speech in this turn (lesson speaking time and the day count): only
     /// chunks at their level, so a TV in the background doesn't count.
     var learnerSeconds: Double { Double(learnerChunks) * Self.chunkSecs }
+    /// Seconds the learner spoke in this turn, for speaking time (calls, lessons, the day count and the
+    /// recap's 20 s gate): like `learnerSeconds`, plus their soft chunks. Counting only chunks over 0.5
+    /// left out every soft syllable (a lesson of ~260 words counted 78 s).
+    var speakingSeconds: Double { Double(voicedChunks) * Self.chunkSecs }
     /// Share of this turn's speech that was at the learner's level.
     var share: Double {
         let counted = speechChunks - tailBackground
@@ -197,9 +205,11 @@ struct TurnGate {
                 // not a pause: it keeps the run (it doesn't add to it). Two in a row, a quiet chunk, a
                 // quieter voice or anything while she talks (her echo) still resets it.
                 weak = true
+                runWeak += 1
             } else {
                 run = 0
                 weak = false
+                runWeak = 0
                 learnerDbs = []
             }
             if c.mayaTalking {
@@ -222,6 +232,8 @@ struct TurnGate {
             early = false
             speechChunks = run
             learnerChunks = run
+            voicedChunks = run + runWeak
+            runWeak = 0
             tailBackground = 0
             run = 0
             silentChunks = 0
@@ -239,6 +251,7 @@ struct TurnGate {
 
         case .candidate:
             count(speech: speech, learner: learner, db: c.db)
+            if soft(c, speech: speech) { voicedChunks += 1 }
             // Echo cancellation dips the learner's voice while both talk: only count clearly quiet
             // chunks, and give it a little longer before giving up.
             quietChunks = c.prob < Self.quietProb || background ? quietChunks + 1 : 0
@@ -290,6 +303,7 @@ struct TurnGate {
 
         case .turn:
             count(speech: speech, learner: learner, db: c.db)
+            if soft(c, speech: speech) { voicedChunks += 1 }
             silentChunks = c.prob < Self.quietProb || background ? silentChunks + 1 : 0
             if c.now - since >= Self.noWordsAfter, c.words.count < 2, speechChunks >= Self.mumbleChunks {
                 reset()
@@ -333,11 +347,15 @@ struct TurnGate {
         return .startTurn
     }
 
+    /// A soft chunk of the learner's voice: not speech (0.5) but not a pause, at their level.
+    private func soft(_ c: Chunk, speech: Bool) -> Bool { !speech && c.prob >= Self.quietProb && atLevel(c.db) }
+
     private mutating func count(speech: Bool, learner: Bool, db: Float) {
         guard speech else { return }
         speechChunks += 1
         if learner {
             learnerChunks += 1
+            voicedChunks += 1
             learnerDbs.append(db)
             tailBackground = 0
         } else {
@@ -350,12 +368,14 @@ struct TurnGate {
         mode = .idle
         run = 0
         weak = false
+        runWeak = 0
         early = false
         silentChunks = 0
         quietChunks = 0
         loudChunks = 0
         speechChunks = 0
         learnerChunks = 0
+        voicedChunks = 0
         tailBackground = 0
         learnerDbs = []
         voiced = []

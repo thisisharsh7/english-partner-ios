@@ -33,6 +33,12 @@ whose chunks wobbled around 0.5 never started a turn, with no log line.
   appear ~0.25-0.5 s sooner (one chunk instead of 2-3, plus the analyzer's start). A candidate while she
   talks still starts its own recogniser as before. Logs: `listen: recogniser started early`, `listen:
   early start dropped (no turn)`, `listen: turn started (recogniser already running)`.
+- Speaking time (calls, lessons, the day count, the free-talk recap's 20 s gate) is `TurnGate.speakingSeconds`:
+  the learner's speech chunks plus their soft ones (prob 0.35-0.5 at their level), which fix 2 treats as
+  voice, not pauses. Before, only chunks over 0.5 counted: a lesson of ~260 words logged 78 s. The 4-5 s
+  `spoken` of the 6-turn calls in practice_log may also be short test answers (2 chunks per turn is the
+  floor); each turn now logs `turn: N s spoken (M s over 0.5)` to tell. `learnerSeconds` (over 0.5) still
+  feeds the level estimate.
 - Not done: one recogniser for the whole call (note fix 5), quiet-drop tuning (note fix 6).
 - On the phone: 10 short answers the moment she finishes, 5 softly; then `grep -E "listen:|ignored|
   barge-in|learner:" console_call2.log`. Expect no `listen: unheard` for real answers and `first words`
