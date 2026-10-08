@@ -168,6 +168,7 @@ struct CheckTurnGate {
 
         checkInterruptWords()
         checkAnswersAfterHer()
+        checkUnheard()
         checkPacing()
         checkSilenceLadder()
 
@@ -340,6 +341,45 @@ struct CheckTurnGate {
             let a = answerAfter(b, her: cricket, talking: 20)
             check(!a.contains(.bargeIn), "\(b) while she plays doesn't stop her (got \(a))")
         }
+    }
+
+    // MARK: Sound that never became a turn (missed_first_words_2.md)
+
+    /// Feeds idle chunks and returns how many `unheard` reports came out and their chunk counts.
+    static func unheardReports(_ g: inout TurnGate, _ chunks: [C], mayaTalking: Bool = false,
+                               thinking: Bool = false) -> [Int] {
+        var out: [Int] = []
+        for (i, c) in chunks.enumerated() {
+            _ = g.step(TurnGate.Chunk(prob: c.prob, rms: rms(c.db), mayaTalking: mayaTalking, thinking: thinking,
+                                      words: c.words, now: Double(i) * 0.256))
+            if !g.unheard.isEmpty { out.append(g.unheard.count) }
+        }
+        return out
+    }
+
+    static func checkUnheard() {
+        let pad = Array(repeating: quiet(), count: 10)
+        // Two voiced chunks at the learner's level that don't make a turn (0.6, quiet, 0.6) are reported.
+        var g = TurnGate(level: learnerDb)
+        check(unheardReports(&g, [C(prob: 0.6, db: learnerDb), quiet(), C(prob: 0.6, db: learnerDb)] + pad) == [2],
+              "unheard: two voiced chunks with a gap are reported once")
+        // A turn is not reported.
+        g = TurnGate(level: learnerDb)
+        check(unheardReports(&g, [speech(learnerDb), speech(learnerDb), speech(learnerDb)] + pad).isEmpty,
+              "unheard: a turn isn't reported")
+        // A single cough isn't; nor the TV 18 dB down; nor her echo while she talks.
+        g = TurnGate(level: learnerDb)
+        check(unheardReports(&g, [speech(learnerDb)] + pad).isEmpty, "unheard: one chunk isn't reported")
+        g = TurnGate(level: learnerDb)
+        check(unheardReports(&g, (0..<40).map { i in i % 3 == 2 ? quiet() : speech(tv) }).isEmpty,
+              "unheard: the TV isn't reported")
+        g = TurnGate(level: learnerDb)
+        check(unheardReports(&g, [speech(learnerDb), quiet(), speech(learnerDb)] + pad, mayaTalking: true).isEmpty,
+              "unheard: sound while she talks isn't reported")
+        // Two chunks while she thinks (3 are needed): reported, they cancelled nothing.
+        g = TurnGate(level: learnerDb)
+        check(unheardReports(&g, [speech(learnerDb), speech(learnerDb)] + pad, thinking: true) == [2],
+              "unheard: 2 chunks while she thinks are reported")
     }
 
     // MARK: Learner pacing

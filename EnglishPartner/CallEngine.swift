@@ -4,6 +4,15 @@ import os
 import FoundationModels
 import Observation
 
+/// Every log line in the app carries the wall-clock time to the millisecond ("[13:28:19.846] ..."), so
+/// the gaps between her audio ending, the learner's first voiced chunk, a turn starting and the first
+/// words can be read from a device log (missed_first_words_2.md).
+func print(_ items: Any..., separator: String = " ", terminator: String = "\n") {
+    let ms = Int(((Date().timeIntervalSince1970 + Double(TimeZone.current.secondsFromGMT())) * 1000).rounded(.down))
+    let stamp = String(format: "[%02d:%02d:%02d.%03d] ", ms / 3_600_000 % 24, ms / 60_000 % 60, ms / 1000 % 60, ms % 1000)
+    Swift.print(stamp + items.map { "\($0)" }.joined(separator: separator), terminator: terminator)
+}
+
 /// Runs a call: listens (voice detection + Smart Turn + live transcription), thinks (Apple's
 /// on-device model), speaks (Kokoro), and lets the learner interrupt. Mirrors run_duplex in the
 /// Mac app's partner.py.
@@ -1114,6 +1123,7 @@ final class CallEngine {
         let transcriber = Transcriber()
         let heard = LatestText()
         transcriber.onPartial = { text in
+            if heard.get().isEmpty && !text.isEmpty { print("listen: first words") }
             heard.set(text)
             Task { @MainActor in if self.showPartial { self.partial = text } }
         }
@@ -1176,6 +1186,13 @@ final class CallEngine {
                     print(String(format: "pause: smart turn %.2f after \"%@\"", p, text))
                     return p >= 0.5
                 }
+                // Sound at the learner's level that never became a turn: the only drop with no other line.
+                if !gate.unheard.isEmpty {
+                    let u = gate.unheard
+                    print("listen: unheard \(u.count) chunks, prob " + u.map { String(format: "%.2f", $0.prob) }.joined(separator: " ")
+                          + ", dB " + u.map { String(format: "%.0f", $0.db) }.joined(separator: " ")
+                          + ", floor " + (gate.level.map { String(format: "%.0f", $0 - TurnGate.marginDb) } ?? "none"))
+                }
 
                 switch action {
                 case .none:
@@ -1203,6 +1220,7 @@ final class CallEngine {
                             if !self.mayaPlaying { self.showPartial = true }
                         }
                     } else {
+                        print("listen: turn started")
                         await MainActor.run { self.learnerStarted() }
                     }
                 case .feed:
@@ -1288,6 +1306,7 @@ final class CallEngine {
                             self.respond(to: text, show: true, turnEnd: turnEnd, asrSecs: asrSecs, spoken: spoken, pace: pace)
                         }
                     } else {
+                        if said.isEmpty { print("ignored a turn (no words from the recogniser)") }
                         await MainActor.run { self.showPartial = false }
                     }
                     gate.turnUsed()

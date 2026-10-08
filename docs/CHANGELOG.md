@@ -5,6 +5,7 @@ people would notice (the full list is `git log`).
 
 ## 8 Oct 2026
 
+- The call log has the time on every line and says when your voice was heard but not taken as a turn.
 - She now remembers what you're practising for in every chat, not just the first call of the day. Ask
   "aren't you here for my job interview?" or "what should we practise?" and she knows.
 - With an interview or exam coming up, later calls the same day open with "Hi again! More interview

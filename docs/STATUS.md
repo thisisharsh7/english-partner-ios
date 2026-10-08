@@ -4,7 +4,17 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 8 Oct 2026 (goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 8 Oct 2026 (short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## Short answers are heard and shown sooner (8 Oct; missed_first_words_2.md)
+
+Owner: "the mic animation runs but the text doesn't appear sometimes". The call is full duplex; the bars
+used raw loudness, the words needed 2 confirmed VAD chunks plus the recogniser's start, and a soft answer
+whose chunks wobbled around 0.5 never started a turn, with no log line.
+- Logs: every line has a ms clock (`[13:28:19.846]`, a module-level `print` in CallEngine.swift);
+  `listen: unheard N chunks, prob ..., dB ..., floor ...` (TurnGate `unheard`: 2+ chunks at the learner's
+  level within 2 s, she isn't talking, that never became a turn), `listen: turn started`, `listen: first
+  words`, `ignored a turn (no words from the recogniser)`.
 
 ## The goal carries over to every call (8 Oct; goal_carryover.md)
 

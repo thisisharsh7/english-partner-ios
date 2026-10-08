@@ -37,6 +37,11 @@ struct TurnGate {
     static let candidateSecs = 3.0
     static let candidateQuiet = 4
     static let chunkSecs = 0.256
+    /// Sound at the learner's level (prob >= quietProb, she isn't talking) adding up to this many chunks
+    /// within `unheardSecs` that never became a turn is reported (`unheard`, the `listen: unheard` log):
+    /// the one way speech used to be lost without a log line (missed_first_words_2.md).
+    static let unheardChunks = 2
+    static let unheardSecs = 2.0
 
     /// One chunk's level in dB (full scale), the loudness the gate compares.
     static func db(rms: Float) -> Float { 20 * log10(rms + 1e-9) }
@@ -106,6 +111,11 @@ struct TurnGate {
     /// stopped. Left out of the share, else a turn ended by the longest wait would look like the TV's.
     private var tailBackground = 0
     private var learnerDbs: [Float] = []
+    /// Voiced chunks while idle that haven't become a turn yet (for `unheard`).
+    private var voiced: [(prob: Float, db: Float, at: Double)] = []
+    /// Set by `step` when voiced chunks at the learner's level ended without a turn: their
+    /// probabilities and levels, for the log. Empty on every other chunk.
+    private(set) var unheard: [(prob: Float, db: Float)] = []
 
     /// How long a pause may be before the turn ends (TurnPacing.swift).
     var pacing: TurnPacing
@@ -144,6 +154,7 @@ struct TurnGate {
         // Another voice, quieter than the learner: treated like a pause, so a TV talking on doesn't
         // hold the learner's turn open.
         let background = speech && !learner
+        unheard = []
 
         if let held = c.held { return holdStep(held: held, speech: speech, c: c) }
 
@@ -157,8 +168,14 @@ struct TurnGate {
                 run = 0
                 learnerDbs = []
             }
+            if !c.mayaTalking && c.prob >= Self.quietProb && atLevel(c.db) { voiced.append((c.prob, c.db, c.now)) }
+            if let first = voiced.first, c.now - first.at >= Self.unheardSecs - 0.01 {
+                if voiced.count >= Self.unheardChunks { unheard = voiced.map { ($0.prob, $0.db) } }
+                voiced = []
+            }
             let need = c.mayaTalking ? Self.candidateRun : c.thinking ? Self.thinkingRun : Self.listenRun
             guard run >= need else { return .none }
+            voiced = []
             speechChunks = run
             learnerChunks = run
             tailBackground = 0
@@ -295,6 +312,7 @@ struct TurnGate {
         learnerChunks = 0
         tailBackground = 0
         learnerDbs = []
+        voiced = []
         patient = false
     }
 
