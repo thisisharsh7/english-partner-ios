@@ -5,6 +5,7 @@ people would notice (the full list is `git log`).
 
 ## 8 Oct 2026
 
+- Your words show up sooner while you talk: Saybol starts listening for words from your first syllable.
 - The mic bars move only when Saybol is taking your words, not for any sound (a cough, the TV, her own voice).
 - Your first word is kept even when you start slowly or softly.
 - A short or soft answer ("yes", "okay") is taken even when your voice dips for a moment.

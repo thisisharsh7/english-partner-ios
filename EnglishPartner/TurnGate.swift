@@ -40,6 +40,9 @@ struct TurnGate {
     /// Audio kept from before a turn starts and fed to the recogniser with it (~2 s): the 2-3 chunks
     /// it takes to start, a weak chunk among them, and a slow first syllable before (was 5, 1.28 s).
     static let preRollChunks = 8
+    /// The recogniser starts on the learner's first voiced chunk (`early`), fed the pre-roll, so words
+    /// exist by the time the turn starts; it is dropped if no turn has started this long after.
+    static let earlySecs = 1.5
     /// Sound at the learner's level (prob >= quietProb, she isn't talking) adding up to this many chunks
     /// within `unheardSecs` that never became a turn is reported (`unheard`, the `listen: unheard` log):
     /// the one way speech used to be lost without a log line (missed_first_words_2.md).
@@ -99,6 +102,12 @@ struct TurnGate {
     var level: Float?
     private var run = 0  // learner speech chunks in a row, while idle
     private var weak = false  // the last idle chunk was a weak one inside that run (see step)
+    /// The recogniser is being fed ahead of a turn: set on a chunk of the learner's speech while she
+    /// isn't talking (never her echo, never a quieter voice); cleared when the turn starts, when she
+    /// talks, or `earlySecs` after it began with the learner silent. CallEngine starts, feeds and
+    /// cancels the recogniser on its changes. (missed_first_words_2.md)
+    private(set) var early = false
+    private var earlySince = 0.0
     private(set) var silentChunks = 0
     private var quietChunks = 0
     private var loudChunks = 0
@@ -193,6 +202,14 @@ struct TurnGate {
                 weak = false
                 learnerDbs = []
             }
+            if c.mayaTalking {
+                early = false
+            } else if learner && !early {
+                early = true
+                earlySince = c.now
+            } else if early && run == 0 && c.now - earlySince >= Self.earlySecs - 0.01 {
+                early = false
+            }
             if !c.mayaTalking && c.prob >= Self.quietProb && atLevel(c.db) { voiced.append((c.prob, c.db, c.now)) }
             if let first = voiced.first, c.now - first.at >= Self.unheardSecs - 0.01 {
                 if voiced.count >= Self.unheardChunks { unheard = voiced.map { ($0.prob, $0.db) } }
@@ -202,6 +219,7 @@ struct TurnGate {
             guard run >= need else { return .none }
             voiced = []
             weak = false
+            early = false
             speechChunks = run
             learnerChunks = run
             tailBackground = 0
@@ -332,6 +350,7 @@ struct TurnGate {
         mode = .idle
         run = 0
         weak = false
+        early = false
         silentChunks = 0
         quietChunks = 0
         loudChunks = 0

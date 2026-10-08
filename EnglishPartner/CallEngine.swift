@@ -1187,6 +1187,7 @@ final class CallEngine {
                 let input = TurnGate.Chunk(prob: result.probability, rms: rms, mayaTalking: mayaTalking, thinking: thinking,
                                            words: words, text: text, mayaWords: mayaWords,
                                            held: hold ? !holdFlag.get().isEmpty : nil, now: Date().timeIntervalSinceReferenceDate)
+                let wasEarly = gate.early
                 let action = gate.step(input) {
                     let p = (try? smartTurn.probability(turnAudio)) ?? 1
                     print(String(format: "pause: smart turn %.2f after \"%@\"", p, text))
@@ -1206,6 +1207,22 @@ final class CallEngine {
                           + ", floor " + (gate.level.map { String(format: "%.0f", $0 - TurnGate.marginDb) } ?? "none"))
                 }
 
+                // The recogniser starts on the learner's first voiced chunk, with the pre-roll, so the
+                // words are there when the turn starts; nothing shows until then (showPartial).
+                if action == .none {
+                    if gate.early && !wasEarly {
+                        print("listen: recogniser started early")
+                        heard.set("")
+                        await transcriber.feed(preRoll)
+                    } else if gate.early {
+                        await transcriber.feed(chunk)
+                    } else if wasEarly {
+                        print("listen: early start dropped (no turn)")
+                        await transcriber.cancel()
+                        await transcriber.prewarm()
+                    }
+                }
+
                 switch action {
                 case .none:
                     continue
@@ -1213,8 +1230,13 @@ final class CallEngine {
                     turnAudio = hold ? chunk : preRoll
                     turnStartedAt = Date()
                     startedWhilePlaying = !hold && action == .startCandidate ? await MainActor.run { self.mayaPlaying } : false
-                    heard.set("")
-                    await transcriber.feed(turnAudio)
+                    if wasEarly && action == .startTurn {
+                        await transcriber.feed(chunk)  // it already has the pre-roll and every chunk since
+                    } else {
+                        if wasEarly { await transcriber.cancel() }  // she began talking: a candidate starts afresh
+                        heard.set("")
+                        await transcriber.feed(turnAudio)
+                    }
                     if action == .startCandidate {
                         let after = await MainActor.run { self.sinceHerEnd }
                         print(String(format: "listen: candidate %.2f s after she stopped", after))
@@ -1232,8 +1254,12 @@ final class CallEngine {
                             if !self.mayaPlaying { self.showPartial = true }
                         }
                     } else {
-                        print("listen: turn started")
-                        await MainActor.run { self.learnerStarted() }
+                        print("listen: turn started" + (wasEarly ? " (recogniser already running)" : ""))
+                        let soFar = heard.get()
+                        await MainActor.run {
+                            self.learnerStarted()
+                            if self.showPartial && !soFar.isEmpty { self.partial = soFar }  // the words so far, at once
+                        }
                     }
                 case .feed:
                     await transcriber.feed(chunk)

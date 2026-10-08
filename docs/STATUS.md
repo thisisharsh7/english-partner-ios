@@ -27,6 +27,16 @@ whose chunks wobbled around 0.5 never started a turn, with no log line.
   she plays. Height still follows the mic level every 66 ms. `voiceActive` (loudness) still guards the
   ladder, the lesson closer and the hint ghost. Hold-to-talk bars unchanged. On the phone: does it feel
   late?
+- The recogniser starts on the learner's first voiced chunk (`TurnGate.early`: speech at their level
+  while she isn't talking or echoing), fed the 2 s pre-roll, then every chunk; the turn takes it over
+  (and shows the words so far at once), or it's cancelled and prewarmed 1.5 s later with no turn. Words
+  appear ~0.25-0.5 s sooner (one chunk instead of 2-3, plus the analyzer's start). A candidate while she
+  talks still starts its own recogniser as before. Logs: `listen: recogniser started early`, `listen:
+  early start dropped (no turn)`, `listen: turn started (recogniser already running)`.
+- Not done: one recogniser for the whole call (note fix 5), quiet-drop tuning (note fix 6).
+- On the phone: 10 short answers the moment she finishes, 5 softly; then `grep -E "listen:|ignored|
+  barge-in|learner:" console_call2.log`. Expect no `listen: unheard` for real answers and `first words`
+  within ~0.6 s of `recogniser started early`.
 
 ## The goal carries over to every call (8 Oct; goal_carryover.md)
 

@@ -171,6 +171,7 @@ struct CheckTurnGate {
         checkUnheard()
         checkWobble()
         checkHearing()
+        checkEarly()
         checkPacing()
         checkSilenceLadder()
 
@@ -468,6 +469,62 @@ struct CheckTurnGate {
         g = TurnGate(level: learnerDb)
         check(bars(&g, [speech(learnerDb), speech(learnerDb), speech(learnerDb, ["yes"])], mayaTalking: true, shown: true).last == true,
               "bars: an answer after her line whose words show")
+    }
+
+    // MARK: The recogniser starts on the first voiced chunk (missed_first_words_2.md)
+
+    /// Feeds chunks and returns, per chunk, whether the recogniser runs ahead of a turn.
+    static func early(_ g: inout TurnGate, _ chunks: [C], talking: (Int) -> Bool = { _ in false },
+                      thinking: Bool = false, mayaWords: Set<String> = []) -> [Bool] {
+        chunks.enumerated().map { i, c in
+            _ = g.step(TurnGate.Chunk(prob: c.prob, rms: rms(c.db), mayaTalking: talking(i), thinking: thinking,
+                                      words: c.words, mayaWords: mayaWords, now: Double(i) * 0.256))
+            return g.early
+        }
+    }
+
+    static func checkEarly() {
+        // The learner: it starts on their first voiced chunk and hands over to the turn on the second.
+        var g = TurnGate(level: learnerDb)
+        var e = early(&g, [quiet(), speech(learnerDb), speech(learnerDb), speech(learnerDb)])
+        check(e == [false, true, false, false] && g.mode == .turn, "early: first voiced chunk, then the turn (got \(e))")
+        // Untuned too, and through a weak chunk (0.6, 0.45, 0.7).
+        g = TurnGate()
+        e = early(&g, [C(prob: 0.6, db: learnerDb), C(prob: 0.45, db: learnerDb), C(prob: 0.7, db: learnerDb)])
+        check(e == [true, true, false] && g.mode == .turn, "early: through a weak chunk, untuned (got \(e))")
+        // While she thinks: 3 chunks to the turn, the recogniser runs from the first.
+        g = TurnGate(level: learnerDb)
+        e = early(&g, [speech(learnerDb), speech(learnerDb), speech(learnerDb)], thinking: true)
+        check(e == [true, true, false] && g.mode == .turn, "early: while she thinks (got \(e))")
+        // A cough: started, then dropped about 1.5 s later with no turn.
+        g = TurnGate(level: learnerDb)
+        e = early(&g, [speech(learnerDb)] + Array(repeating: quiet(), count: 8))
+        check(e.prefix(5).allSatisfy { $0 } && !e[6] && !e.last! && g.mode == .idle, "early: a cough is dropped after 1.5 s (got \(e))")
+        // Never for the TV, weak sound alone, or a voice just under the floor.
+        g = TurnGate(level: learnerDb)
+        check(!early(&g, (0..<80).map { i in i % 9 == 8 ? quiet() : speech(tv, ["the", "news"]) }).contains(true),
+              "early: never for the TV")
+        g = TurnGate(level: learnerDb)
+        check(!early(&g, (0..<80).map { i in C(prob: i % 2 == 0 ? 0.6 : 0.45, db: tv) }, thinking: true).contains(true),
+              "early: never for a wobbling TV while she thinks")
+        g = TurnGate(level: learnerDb)
+        check(!early(&g, Array(repeating: C(prob: 0.45, db: learnerDb), count: 12)).contains(true), "early: never for weak sound alone")
+        g = TurnGate(level: learnerDb)
+        check(!early(&g, Array(repeating: speech(learnerDb - 13), count: 12)).contains(true), "early: never under the floor")
+        // Never for her echo: while she plays or in her echo window, even at the learner's level.
+        g = TurnGate(level: learnerDb)
+        check(!early(&g, Array(repeating: speech(learnerDb, ["how", "was"]), count: 12), talking: { _ in true },
+                     mayaWords: ["how", "was", "your", "day"]).contains(true), "early: never for her echo")
+        g = TurnGate()
+        check(!early(&g, Array(repeating: speech(learnerDb - 6), count: 12), talking: { _ in true }).contains(true),
+              "early: never for her echo, untuned")
+        // She starts talking (a ladder line) while it runs: dropped at once.
+        g = TurnGate(level: learnerDb)
+        e = early(&g, [speech(learnerDb), quiet(), quiet()], talking: { $0 >= 1 })
+        check(e == [true, false, false], "early: dropped when she talks (got \(e))")
+        // The existing guards are unchanged by it: the TV and her echo still start nothing.
+        g = TurnGate(level: learnerDb)
+        check(run(&g, (0..<80).map { i in i % 9 == 8 ? quiet() : speech(tv) }).isEmpty, "early: the TV still starts no turn")
     }
 
     // MARK: Learner pacing
