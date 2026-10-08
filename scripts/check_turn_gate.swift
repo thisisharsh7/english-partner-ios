@@ -307,6 +307,15 @@ struct CheckTurnGate {
         check(tail == [.startCandidate, .dropCandidate], "her echo tail alone is dropped (got \(tail))")
         check(answerAfter(["you", "like", "cricket"], her: cricket, talking: 6) == [.startCandidate, .dropCandidate],
               "her last words inside the window are dropped")
+        // The end-of-turn echo blank: only for a turn that began while her audio was playing.
+        let likeCricket = ["i", "like", "cricket"]
+        check(!TurnGate.herOwnWords(likeCricket, mayaWords: ["i", "love", "cricket", "do", "you", "like"], startedWhilePlaying: false),
+              "'I like cricket' after she stopped is the learner's")
+        check(TurnGate.herOwnWords(["do", "you", "like", "cricket"], mayaWords: cricket, startedWhilePlaying: true),
+              "her own question picked up while playing is blanked")
+        check(!TurnGate.herOwnWords(["i", "prefer", "football"], mayaWords: cricket, startedWhilePlaying: true),
+              "new words over her voice are the learner's")
+        check(!TurnGate.herOwnWords(["cricket"], mayaWords: cricket, startedWhilePlaying: true), "one word is never blanked")
         // A TV 18 dB below the learner right after she stopped: nothing.
         check(answerAfter(["the", "weather", "today"], her: cricket, db: tv).isEmpty, "TV after her line starts nothing")
         check(answerAfter(["i", "like", "cricket"], her: cricket, db: tv).isEmpty, "TV saying her words starts nothing")

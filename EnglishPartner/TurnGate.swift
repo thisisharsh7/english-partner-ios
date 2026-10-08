@@ -352,6 +352,14 @@ struct TurnGate {
         "in", "on", "at", "that", "this", "what", "so", "yes", "no", "do", "me", "my", "your", "we", "oh",
     ]
 
+    /// A finished turn that is her own voice picked up by the mic: only if it began while her audio was
+    /// still playing (not in the echo window after it), with 80 % of its words hers. After she stopped,
+    /// repeating her words ("I like cricket", "Oh no, what happened?") is the learner.
+    static func herOwnWords(_ said: [String], mayaWords: Set<String>, startedWhilePlaying: Bool) -> Bool {
+        guard startedWhilePlaying, said.count >= 2 else { return false }
+        return Double(said.filter(mayaWords.contains).count) / Double(said.count) >= 0.8
+    }
+
     /// Mostly the words she just said: her own voice in the mic, not the learner.
     static func isEcho(_ words: [String], mayaWords: Set<String>) -> Bool {
         let content = words.filter { !stopwords.contains($0) }

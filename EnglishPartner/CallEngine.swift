@@ -1118,6 +1118,8 @@ final class CallEngine {
         let preRollSize = chunkSize * (TurnGate.thinkingRun + 2)
         var preRoll: [Float] = []
         var turnAudio: [Float] = []
+        var startedWhilePlaying = false  // her audio was still coming out when this turn began
+        var turnStartedAt = Date()
         var gate = TurnGate(level: level, pacing: pacing)
         if let level { print(String(format: "learner level %.1f dB", level)) }
         print(String(format: "pacing step %d: %.2f s after a finished sentence, up to %.2f s mid-thought",
@@ -1156,6 +1158,8 @@ final class CallEngine {
                     continue
                 case .startTurn, .startCandidate:
                     turnAudio = hold ? chunk : preRoll
+                    turnStartedAt = Date()
+                    startedWhilePlaying = !hold && action == .startCandidate ? await MainActor.run { self.mayaPlaying } : false
                     heard.set("")
                     await transcriber.feed(turnAudio)
                     if action == .startCandidate {
@@ -1225,12 +1229,10 @@ final class CallEngine {
                     print(String(format: "timing: learner stopped, turn end decided after %.2f s (pacing wait)", pace))
                     var text = await transcriber.finish()
                     let asrSecs = Date().timeIntervalSince(turnEnd)
-                    let mayaWords = await MainActor.run { self.mayaHeardWords(last: 8) }
+                    // Her words from just before the turn began (the pre-roll) to now.
+                    let mayaWords = await MainActor.run { self.mayaHeardWords(last: Date().timeIntervalSince(turnStartedAt) + 1.5) }
                     let said = Self.words(text)
-                    // Her own voice picked up by the mic: only possible if it began while she was
-                    // talking. After that, repeating her words ("Oh no, what happened?") is the learner.
-                    if gate.startedDuringMaya, said.count >= 2,
-                       Double(said.filter(mayaWords.contains).count) / Double(said.count) >= 0.8 {
+                    if TurnGate.herOwnWords(said, mayaWords: mayaWords, startedWhilePlaying: startedWhilePlaying) {
                         print("ignored a turn (her own words, heard \"\(text)\")")
                         text = ""  // her own voice picked up by the mic, not the learner
                     }
@@ -1310,6 +1312,11 @@ final class CallEngine {
         (audio?.isSpeaking ?? false) || Date().timeIntervalSince(mayaStoppedAt) < 1.0
     }
     private var mayaStoppedAt = Date.distantPast
+    /// Her audio is still coming out of the speaker (queued audio plus the output latency).
+    private var mayaPlaying: Bool {
+        guard let audio else { return false }
+        return Date() < audio.playingUntil.addingTimeInterval(audio.outputLatency)
+    }
     /// Seconds since her audio ended; negative while it still plays (for the log).
     private var sinceHerEnd: Double {
         guard let audio, audio.isSpeaking else { return Date().timeIntervalSince(mayaStoppedAt) }

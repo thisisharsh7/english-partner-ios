@@ -6,7 +6,8 @@ people would notice (the full list is `git log`).
 ## 8 Oct 2026
 
 - Answer the moment she finishes, even with her own words ("Do you like cricket?" "I like cricket"), and
-  she hears you the first time. Before, a quick answer was sometimes ignored and you had to say it again.
+  she hears you the first time. Before, a quick answer was sometimes ignored and you had to say it again,
+  or thrown away as her own voice.
 - The call log now says why an answer said right after her line was ignored.
 
 ## 6 Oct 2026

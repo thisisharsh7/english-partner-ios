@@ -20,6 +20,10 @@ that copy her question ("I like cricket", "Yes, I do") were dropped with no capt
   her). check_turn_gate: "Yes, I do", "I like cricket", "Yes, I like it", "Yes, I like cricket", "My favourite
   food is biryani" 0-1 s after her, tuned and untuned, words two at a time; her own words while playing, her
   echo tail inside the window, a TV after her line and backchannels while she plays are still rejected.
+- A finished turn is blanked as her own voice (80 % of its words hers) only if it began while her audio
+  was still coming out (`mayaPlaying`: queued audio + output latency), against her words from 1.5 s before
+  the turn to its end (was: any start in the 1 s window, her last 8 s). Pure rule `TurnGate.herOwnWords`,
+  asserted in check_turn_gate.
 
 ## A1/A2 replies capped in code (5 Oct; hn_synthesis_mapping.md A5)
 
