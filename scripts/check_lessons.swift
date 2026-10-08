@@ -537,6 +537,9 @@ struct CheckLessons {
         expect(!ChatTips.shows(.on, hadLesson: true, learnerTurns: 8, spoken: 120), "a call with a lesson: only the lesson recap")
         expect(!ChatTips.shows(.on, hadLesson: false, learnerTurns: 2, spoken: 120), "under 3 turns: no recap")
         expect(!ChatTips.shows(.on, hadLesson: false, learnerTurns: 5, spoken: 10), "barely spoke: no recap")
+        expect(ChatTips.shows(.on, hadLesson: false, learnerTurns: 6, spoken: 5, learnerWords: 60), "words gate")
+        expect(!ChatTips.shows(.on, hadLesson: false, learnerTurns: 6, spoken: 5, learnerWords: 24), "under 25 words and 20 s: no recap")
+        expect(!ChatTips.shows(.on, hadLesson: true, learnerTurns: 6, spoken: 5, learnerWords: 60), "words don't open a recap after a lesson")
         expect(ChatTips.notAsked.asks && !ChatTips.on.asks && !ChatTips.off.asks, "asked only while not answered")
         expect(ChatTips.notAsked.isOn && ChatTips.on.isOn && !ChatTips.off.isOn, "Settings shows not-asked as On")
         let tipsDefaults = UserDefaults(suiteName: "check_lessons_tips")!

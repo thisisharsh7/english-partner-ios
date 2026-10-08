@@ -685,7 +685,8 @@ final class CallEngine {
         let kept = Safety.withoutSafetyTurns(lines, learner: \.fromLearner, flagged: \.safety)
         let said = kept.filter(\.fromLearner).map(\.text)
         let pref = ChatTips.current()
-        guard ChatTips.shows(pref, hadLesson: hadLesson, learnerTurns: said.count, spoken: spoken) else { return }
+        let words = said.reduce(0) { $0 + $1.split(separator: " ").count }
+        guard ChatTips.shows(pref, hadLesson: hadLesson, learnerTurns: said.count, spoken: spoken, learnerWords: words) else { return }
         var result = CallRecap(voiceId: voiceId, name: callName, seconds: seconds, spoken: spoken, asks: pref.asks)
         result.transcript = kept.filter { !$0.text.isEmpty }.map { CallRecap.Turn(fromLearner: $0.fromLearner, text: $0.text) }
         result.turns = TurnTally.count(turnLog)
@@ -1334,7 +1335,7 @@ final class CallEngine {
                     } else if !text.isEmpty {
                         // Only the learner's own voice counts as speaking time, not a TV behind it.
                         let spoken = gate.speakingSeconds
-                        print(String(format: "turn: %.2f s spoken (%.2f s over 0.5)", spoken, gate.learnerSeconds))
+                        print(String(format: "turn: %.2f s spoken (%.2f s over 0.5), %d words", spoken, gate.learnerSeconds, said.count))
                         if !hold, let db = gate.turnDb {
                             VoiceLevel.record(turnDb: db, words: said.count, seconds: gate.learnerSeconds, startedDuringMaya: gate.startedDuringMaya)
                             gate.level = VoiceLevel.current()

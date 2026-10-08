@@ -5,6 +5,7 @@ people would notice (the full list is `git log`).
 
 ## 8 Oct 2026
 
+- Tips after a chat now show once you've said about 25 words over 3 turns; before, most short chats got none.
 - The clearest fixes come first after a call (a wrong word form like "build" for "built" before smaller edits).
 - Lines Saybol didn't hear clearly are no longer "corrected" after a call: a fix to a misheard line only
   made the nonsense look right. Fixes that only add "a" or "the" come last.

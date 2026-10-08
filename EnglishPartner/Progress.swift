@@ -271,6 +271,9 @@ enum ChatTips: String {
     static let key = "tipsAfterChats"
     static let minTurns = 3
     static let minSpoken = 20.0   // seconds of the learner's own speaking (voice detection)
+    /// Or this many of the learner's words (from the transcript): real calls rarely reach the seconds
+    /// (practice_log: 6 turns, 5 s), so words decide (recap_feedback_quality.md P4).
+    static let minWords = 25
 
     static func current(_ defaults: UserDefaults = .standard) -> ChatTips {
         defaults.string(forKey: key).flatMap(ChatTips.init) ?? .notAsked
@@ -282,8 +285,8 @@ enum ChatTips: String {
     var asks: Bool { self == .notAsked }
 
     /// A free-talk recap at hang-up: tips aren't Off, no lesson ran in the call (that has its own
-    /// recap, or none, as before), and the learner took enough turns and spoke for a while.
-    static func shows(_ pref: ChatTips, hadLesson: Bool, learnerTurns: Int, spoken: Double) -> Bool {
-        pref.isOn && !hadLesson && learnerTurns >= minTurns && spoken >= minSpoken
+    /// recap, or none, as before), and the learner took enough turns and said enough (25 words, or 20 s).
+    static func shows(_ pref: ChatTips, hadLesson: Bool, learnerTurns: Int, spoken: Double, learnerWords: Int = 0) -> Bool {
+        pref.isOn && !hadLesson && learnerTurns >= minTurns && (learnerWords >= minWords || spoken >= minSpoken)
     }
 }

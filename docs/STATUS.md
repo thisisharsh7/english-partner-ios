@@ -23,6 +23,9 @@ Owner: "'Better' and what I hear are the same: no correction, nothing in the fee
   are real words and need ASR confidence (note P2, later).
 - P3: `SayBetter.rank`: code-rule fixes, then word-form fixes (`wordForm`: each removed word `related` to its
   replacement) in 4-15 word clauses, then the rest, article-only last; shorter clause first. Keep 3, show 2.
+- P4: the free-talk recap shows with 3+ learner turns and 25+ transcript words (`ChatTips.minWords`) or the
+  old 20 s. Each turn logs `turn: N s spoken (M s over 0.5), W words`; on the phone, compare W with the seconds
+  to see whether the 0.85 s-a-turn calls were undercounted.
 
 ## Short answers are heard and shown sooner (8 Oct; missed_first_words_2.md)
 
