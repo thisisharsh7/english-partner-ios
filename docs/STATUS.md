@@ -13,6 +13,14 @@ Last updated: 8 Oct 2026 (call 2 fixes; recap feedback; short answers heard; goa
   (`TurnGate.sureMarginDb/sureProb/sureChunks`), only while she is silent and never in a candidate (her
   echo keeps the normal floor and the word tests). A TV 16-18 dB down at prob 1.00 still starts nothing
   (check_turn_gate `checkSure`). On the phone: fewer `listen: unheard` lines at normal voice.
+- One answer in three turns ("All good... I'm a software engineer. Maria, I like my own." / "I'm Hersh." /
+  "A software engineer."): each ended after the 2.05 s `unsure` wait (Smart Turn 0.01-0.02, words read
+  complete), and the learner went on 0.6-0.85 s later, before her first word (cut in her beat sleep, then
+  in synthesis). `lostReply` already merged the words and `interrupted(heard: "")` rolled the brain back,
+  so the learner heard one reply, but every fragment cost a full wait and a brain run. Now a turn resumed
+  within 1.5 s before her first word (`TurnPacing.resumes`) logs `turn: resumed N s after it ended` and
+  waits one step longer (`pacing.resumed`) until it's answered. TurnPacing's tail rule is unchanged: a
+  name or noun ending is most complete answers, so waiting longer after every one would slow all replies.
 
 ## Recap feedback that says something (8 Oct; recap_feedback_quality.md)
 

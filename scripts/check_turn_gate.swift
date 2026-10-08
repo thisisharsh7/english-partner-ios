@@ -687,6 +687,19 @@ struct CheckTurnGate {
             check(r?.0 == .endTurn && r!.2 <= most, "\(patience) ends a finished sentence by \(most) s (got \(String(describing: r)))")
         }
 
+        // The learner going on right after their turn ended, before her first word (console_call2.log):
+        // the same answer. 0.6 and 0.85 s are; 2 s isn't, nor once a word of hers was heard.
+        check(TurnPacing.resumes(after: 0.85, heard: "") && TurnPacing.resumes(after: 0.6, heard: ""), "resumed within 1.5 s")
+        check(!TurnPacing.resumes(after: 2.0, heard: ""), "2 s later is a new turn")
+        check(!TurnPacing.resumes(after: 0.5, heard: "So,"), "after her first word it's a barge-in")
+        check(TurnPacing(step: 2).resumed.step == 3 && TurnPacing(step: 3).resumed.step == 3, "resumed: one step more, at most 3")
+        // "I'm Hersh." then a 2.3 s pause (Smart Turn 0.01, words complete): at step 2 the turn ended
+        // before "A software engineer."; in a resumed turn it's waited out and both are one turn.
+        let pieces = [Stretch(words: "I'm Hersh.", pause: 2.3, smart: 0.01),
+                      Stretch(words: "I'm Hersh. A software engineer.", pause: 3, smart: 0.9)]
+        check(turnEnd(pieces, pacing: TurnPacing(step: 2))?.1 == 0, "step 2 ends after the name")
+        check(turnEnd(pieces, pacing: TurnPacing(step: 2).resumed)?.1 == 1, "a resumed turn waits for the rest")
+
         // Mid-sentence pauses of 1, 1.5, 2 and 3 s after "I went to the", Smart Turn wrongly saying
         // finished (0.57): before, she jumped in after 0.26 s every time.
         for pause in [1.0, 1.5, 2.0, 3.0] {

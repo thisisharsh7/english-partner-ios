@@ -112,6 +112,10 @@ final class CallEngine {
     /// on talking. The brain forgot them (`interrupted(heard: "")`), so they're sent again with the
     /// learner's next words; if those were only "umm", she answers these words after all.
     private var lostReply: String?
+    /// When the learner's last answered turn ended, and whether this turn resumed it within
+    /// `TurnPacing.resumeSecs` before she said a word: then its pauses get `pacing.resumed`.
+    private var lastTurnEnd: Date?
+    private var resumedTurn = false
     /// What she's saying: a reply, or a lesson's closing line (both in the brain's history, so an
     /// interruption cuts them there too), or anything else (the greeting, left as it is).
     private enum SpokenLine { case other, reply, closer }
@@ -437,6 +441,8 @@ final class CallEngine {
             holdMode = UserDefaults.standard.bool(forKey: "holdToTalk")
             lastPrompt = nil
             lostReply = nil
+            lastTurnEnd = nil
+            resumedTurn = false
             holding = false
             learnerFloor = VoiceLevel.current().map { $0 - TurnGate.marginDb }
             quietDrops = 0
@@ -828,6 +834,7 @@ final class CallEngine {
         turnsSinceSteer = 0
         lastPrompt = nil
         lostReply = nil
+        resumedTurn = false
         applyLevel()
         // The first goal peeks for 3 s while she says the bridge (not with a cue card: that is the task).
         if next.card == nil, let first = next.goals.first { showPeek("Next: \(Lesson.named(first.text, callName))") }
@@ -1178,7 +1185,7 @@ final class CallEngine {
                 state = result.state
                 let rms = sqrt(chunk.reduce(0) { $0 + $1 * $1 } / Float(chunk.count))
                 let (mayaTalking, thinking, pace, sinceEnd) = await MainActor.run {
-                    (self.mayaTalking, self.replyTask != nil, self.pacing, self.sinceHerEnd)
+                    (self.mayaTalking, self.replyTask != nil, self.resumedTurn ? self.pacing.resumed : self.pacing, self.sinceHerEnd)
                 }
                 // Her echo after her sound ends, for tuning echoWindow: the loudest chunk in the 1 s
                 // after it, while nobody has started talking.
@@ -1394,6 +1401,7 @@ final class CallEngine {
         }
         if let prompt = lostReply, replyTask == nil {
             lostReply = nil
+            resumedTurn = false
             respond(to: prompt, show: false)
         }
     }
@@ -1531,7 +1539,14 @@ final class CallEngine {
                 if speaking != .other {
                     // Nothing of a reply heard: the brain forgets the learner's words too, and gets
                     // them again with what the learner says next.
-                    if speaking == .reply, heardCount == 0 { lostReply = lastPrompt }
+                    if speaking == .reply, heardCount == 0 {
+                        lostReply = lastPrompt
+                        // Went on within 1.5 s of their turn's end: one answer, and more patience this time.
+                        if let end = lastTurnEnd, TurnPacing.resumes(after: now.timeIntervalSince(end), heard: heard) {
+                            resumedTurn = true
+                            print(String(format: "turn: resumed %.2f s after it ended; one answer to both", now.timeIntervalSince(end)))
+                        }
+                    }
                     brain?.interrupted(heard: heardCount == 0 ? "" : heard)
                 }
                 if heardCount > 0 { hintsAfterCut(heard) }
@@ -1746,6 +1761,8 @@ final class CallEngine {
         let prompt = lostReply.map { $0 + " " + text } ?? text
         lastPrompt = prompt
         lostReply = nil
+        resumedTurn = false
+        if let turnEnd { lastTurnEnd = turnEnd }
         speaking = .reply
         replyWritten = false
         print("learner: \(text)")

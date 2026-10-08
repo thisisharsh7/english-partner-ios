@@ -81,6 +81,17 @@ struct TurnPacing: Equatable {
         }
     }
 
+    /// The learner went on talking this soon after their turn ended, before any word of her reply was
+    /// heard: the same answer, paused ("I'm a software engineer." / "I'm Hersh." / "A software engineer.",
+    /// each resumed 0.6-0.85 s after a 2 s wait). Her reply is dropped, the words are answered together,
+    /// and the rest of that turn waits one step longer (`resumed`).
+    static let resumeSecs = 1.5
+    static func resumes(after secs: Double, heard: String) -> Bool {
+        secs <= resumeSecs && !heard.contains(where: \.isLetter)
+    }
+    /// One step more patient, for the rest of a turn the learner resumed.
+    var resumed: TurnPacing { TurnPacing(step: step + 1) }
+
     // MARK: Reading the words so far
 
     /// Sounds learners make while thinking (English and Indian English), as the recogniser writes them.
