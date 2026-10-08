@@ -153,18 +153,9 @@ enum Persona {
     /// quoted back, or a plain line when there is none. CallEngine says it instead of a reply.
     static func englishCheck(_ learner: String, recent: [String]) -> String? {
         guard asksAboutEnglish(learner), learner.split(separator: " ").count <= 12 else { return nil }
-        let candidates = recent.reversed().map { line in
-            line.replacing(/(?i)\b(um+|uh+|erm+|hmm+|ah+)\b[,.]?\s*/, with: "")
-                .trimmingCharacters(in: CharacterSet(charactersIn: " ,.!?"))
-        }.filter { line in
-            let n = line.split(separator: " ").count
-            return (4...14).contains(n) && !line.contains("?") && SayBetter.ruleFix(line) == nil
-                && !asksAboutEnglish(line) && !flirting(line)
-        }
-        guard let best = candidates.first(where: { $0.split(separator: " ").count >= 6 }) ?? candidates.first else {
+        guard let phrase = SayBetter.clearLine(recent) else {
             return "I won't give you a score from a short chat. Keep talking with me, and I'll tell you something specific you did well."
         }
-        let phrase = best.replacing(/\bi\b/, with: "I")  // speech recognition writes i
         return "I won't give you a score, but one thing stood out: \(phrase). That came across clearly. Keep talking and it'll keep getting easier."
     }
 

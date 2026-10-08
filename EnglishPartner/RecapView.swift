@@ -111,7 +111,11 @@ struct CallRecapView: View {
                 }
                 .padding(.vertical, 6)
             } else if recap.shownPairs.isEmpty {
-                Text("Nothing to fix this time.").font(.body).foregroundStyle(.white.opacity(0.8))
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(recap.emptyLines, id: \.self) { line in
+                        Text(line).font(.body).foregroundStyle(.white.opacity(0.8))
+                    }
+                }
             } else {
                 ForEach(recap.shownPairs, id: \.self) { pair in
                     let marks = SayBetter.changes(said: pair.said, better: pair.better)

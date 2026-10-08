@@ -5,6 +5,8 @@ people would notice (the full list is `git log`).
 
 ## 8 Oct 2026
 
+- When there's nothing to fix, the recap says "No grammar fixes this time." and quotes one of your lines
+  that came across clearly, or says some lines weren't heard clearly and were left out.
 - Tips after a chat now show once you've said about 25 words over 3 turns; before, most short chats got none.
 - The clearest fixes come first after a call (a wrong word form like "build" for "built" before smaller edits).
 - Lines Saybol didn't hear clearly are no longer "corrected" after a call: a fix to a misheard line only

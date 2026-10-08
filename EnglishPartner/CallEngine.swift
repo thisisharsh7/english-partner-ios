@@ -651,15 +651,17 @@ final class CallEngine {
         var result = ended.recap
         let said = ended.said
         result.daysSpoken = days
+        result.clearLine = SayBetter.clearLine(said, isWord: LessonJudge.isWord)
         recap = result
         guard let lesson = result.lesson?.lesson else { return }
         let llama = brain is LlamaBrain ? llamaBrain : nil
         Task { [weak self] in
-            let pairs = await LessonJudge.sayItBetter(said, lesson: lesson, llama: llama).pairs
+            let (pairs, skipped) = await LessonJudge.sayItBetter(said, lesson: lesson, llama: llama)
             if !pairs.isEmpty {
                 ProgressStore.shared.update { $0.lessons[lesson.id]?.lastBetter = pairs.map { [$0.said, $0.better] } }
             }
             guard let self, self.recap?.id == result.id else { return }
+            self.recap?.skipped = skipped
             self.recap?.better = pairs
         }
         pairsTimeout(result.id)
@@ -691,11 +693,13 @@ final class CallEngine {
         result.transcript = kept.filter { !$0.text.isEmpty }.map { CallRecap.Turn(fromLearner: $0.fromLearner, text: $0.text) }
         result.turns = TurnTally.count(turnLog)
         result.daysSpoken = days
+        result.clearLine = SayBetter.clearLine(said, isWord: LessonJudge.isWord)
         recap = result
         let llama = brain is LlamaBrain ? llamaBrain : nil
         Task { [weak self] in
-            let pairs = await LessonJudge.sayItBetter(said, lesson: nil, llama: llama).pairs
+            let (pairs, skipped) = await LessonJudge.sayItBetter(said, lesson: nil, llama: llama)
             guard let self, self.recap?.id == result.id else { return }
+            self.recap?.skipped = skipped
             self.recap?.better = pairs
         }
         pairsTimeout(result.id)

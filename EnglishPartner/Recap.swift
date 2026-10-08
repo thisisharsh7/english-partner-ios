@@ -44,6 +44,11 @@ struct CallRecap: Identifiable {
     var asks = false
     /// nil while being written; empty = nothing worth fixing (never made-up pairs).
     var better: [SayBetter]?
+    /// Lines left out of the fixes because they weren't heard clearly (SayBetter.sift).
+    var skipped = 0
+    /// A line of the learner's that came across clearly, quoted when there's nothing to fix
+    /// (SayBetter.clearLine; filled at hang-up, code only).
+    var clearLine: String?
     /// nil = free talk.
     var lesson: LessonPart?
     /// Her lines and the learner's (the lesson part, or the whole free-talk call). In memory only,
@@ -103,6 +108,13 @@ struct CallRecap: Identifiable {
     var nextTime: [Lesson.Goal] {
         guard let lesson, !lesson.completed else { return [] }
         return Array(lesson.lesson.goals.filter { !lesson.goalsMet.contains($0.id) }.prefix(2))
+    }
+
+    /// When there's nothing to fix (recap_feedback_quality.md P7): what happened, then a clear line.
+    var emptyLines: [String] {
+        var out = [skipped > 0 ? "Some lines weren't heard clearly, so I left them out." : "No grammar fixes this time."]
+        if let clearLine { out.append("This came across clearly: “\(clearLine).”") }
+        return out
     }
 
     /// At most 2 pairs on the screen; the rest show under their line in the transcript.

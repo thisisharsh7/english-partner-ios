@@ -581,6 +581,23 @@ struct SayBetter: Hashable {
         return false
     }
 
+    /// One of the learner's lines that came across clearly, to quote back (her "Is my English good?"
+    /// answer, and the recap when there's nothing to fix): the newest line of 4-14 words, 6+ if there
+    /// is one, fillers and end punctuation taken out, that isn't a question, a line a rule corrects, a
+    /// question about their English, a flirt or misheard. nil when there's none.
+    static func clearLine(_ lines: [String], isWord: (String) -> Bool = { _ in true }) -> String? {
+        let candidates = lines.reversed().map { line in
+            line.replacing(/(?i)\b(um+|uh+|erm+|hmm+|ah+)\b[,.]?\s*/, with: "")
+                .trimmingCharacters(in: CharacterSet(charactersIn: " ,.!?"))
+        }.filter { line in
+            let n = line.split(separator: " ").count
+            return (4...14).contains(n) && !line.contains("?") && SayBetter.ruleFix(line) == nil
+                && !Persona.asksAboutEnglish(line) && !Persona.flirting(line) && !garbled(line, isWord: isWord)
+        }
+        guard let best = candidates.first(where: { $0.split(separator: " ").count >= 6 }) ?? candidates.first else { return nil }
+        return best.replacing(/\bi\b/, with: "I")  // speech recognition writes i
+    }
+
     /// Common learner grammar patterns, fixed by code because the small models miss them or "fix" them
     /// wrongly. Each is narrow on purpose: a rule that can fire on correct English doesn't go here, and
     /// neither does valid Indian English (that is `globalRules`). Research notes: correction_quality.md.

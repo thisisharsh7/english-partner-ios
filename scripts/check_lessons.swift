@@ -510,6 +510,17 @@ struct CheckLessons {
         expect(Persona.englishCheck("Is my English good? Yesterday I went to Goa with my whole family and we ate fish.", recent: []) == nil,
                "a long turn goes to the brain (with the note)")
         expect(Persona.englishCheck("I like cricket.", recent: []) == nil, "other turns go to the brain")
+        // Nothing to fix (P7): say so, then quote a line that came across clearly.
+        expect(SayBetter.clearLine(["We, I tell you already, I enjoy building things.", "I enjoy building stuff that people actually use.", "No, all good."])
+               == "I enjoy building stuff that people actually use", "the newest clear line of 6+ words")
+        expect(SayBetter.clearLine(["this is the selfiest way to go"], isWord: { !$0.hasPrefix("selfi") }) == nil, "a misheard line is never quoted")
+        var empty = CallRecap(voiceId: "af_heart", name: "Maya", seconds: 90, spoken: 40)
+        empty.better = []
+        empty.clearLine = "I enjoy building stuff that people actually use"
+        expect(empty.emptyLines == ["No grammar fixes this time.", "This came across clearly: “I enjoy building stuff that people actually use.”"], "empty state: \(empty.emptyLines)")
+        empty.skipped = 2
+        empty.clearLine = nil
+        expect(empty.emptyLines == ["Some lines weren't heard clearly, so I left them out."], "lines left out")
         for (learner, reply) in Persona.boundaries + Persona.honest + Persona.examples {
             expect(reply.firstMatch(of: PraiseGate.filler) == nil, "example reply doesn't open with a filler: \(learner)")
             expect(!Brain.unsafe(reply), "example reply passes the filter: \(learner)")

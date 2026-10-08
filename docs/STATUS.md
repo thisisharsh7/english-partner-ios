@@ -26,6 +26,9 @@ Owner: "'Better' and what I hear are the same: no correction, nothing in the fee
 - P4: the free-talk recap shows with 3+ learner turns and 25+ transcript words (`ChatTips.minWords`) or the
   old 20 s. Each turn logs `turn: N s spoken (M s over 0.5), W words`; on the phone, compare W with the seconds
   to see whether the 0.85 s-a-turn calls were undercounted.
+- P7: nothing to fix shows `CallRecap.emptyLines`: "No grammar fixes this time." (or "Some lines weren't heard
+  clearly, so I left them out." when `skipped` > 0) and "This came across clearly: “...”" from
+  `SayBetter.clearLine` (englishCheck's picker, moved, now also skipping misheard lines), filled at hang-up.
 
 ## Short answers are heard and shown sooner (8 Oct; missed_first_words_2.md)
 
