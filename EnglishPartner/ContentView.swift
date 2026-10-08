@@ -25,6 +25,7 @@ struct ContentView: View {
     @State private var pulse = false  // the header capsule's one accent pulse (lesson switch, lesson done)
     @State private var offlineNote = false  // "works offline now", once after the first call (UserDefaults, so Reset clears it)
     private static let offlineNoteKey = "offlineNoteShown"
+    @State private var goalSheet = false  // the "Up next" card's pencil: the Welcome goal question again
     @AppStorage("captions") private var captions = true
     @AppStorage("holdToTalk") private var holdToTalk = false
     @AppStorage(CallEngine.autoPracticeKey) private var autoPractice = false
@@ -307,10 +308,25 @@ struct ContentView: View {
                         try? await Task.sleep(for: .seconds(6))
                         withAnimation(.easeInOut(duration: 0.3)) { offlineNote = false }
                     }
+            } else if !call.isLoading, let card = returnCard {
+                ReturnCardView(card: card, start: { startCall(practise: card.lesson) }, edit: { goalSheet = true })
+                    .padding(.horizontal, 16)
+                    .transition(.opacity)
             }
             callButton.padding(.horizontal, 16)
         }
         .padding(.bottom, 8)
+        .sheet(isPresented: $goalSheet) {
+            TuneView(call: call, askGoal: true, tuneAfter: false, title: "Your Goal") { goalSheet = false }
+                .presentationDetents([.large])
+        }
+    }
+
+    /// From the second visit: the learner's goal and the next lesson (returning_start_competitors.md).
+    /// Both stores are @Observable, so it updates after a call and after a goal change.
+    private var returnCard: ReturnCard? {
+        ReturnCard.make(ProgressStore.shared.progress, last: PracticeLogStore.shared.log.calls.last,
+                        catalog: LessonCatalog.shared)
     }
 
     /// An error on its own scrim (orange text straight on the room photo was hard to read).
@@ -324,6 +340,49 @@ struct ContentView: View {
         .multilineTextAlignment(.leading)
         .padding(.horizontal, 14).padding(.vertical, 8)
         .background(.black.opacity(0.55), in: .rect(cornerRadius: 20))
+    }
+
+    /// The "Up next" card: the whole card starts the lesson; the pencil reopens the goal question.
+    /// No accent colour, so Call stays the one prominent button.
+    private struct ReturnCardView: View {
+        let card: ReturnCard
+        let start: () -> Void
+        let edit: () -> Void
+
+        var body: some View {
+            HStack(spacing: 8) {
+                Button(action: start) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "play.fill").font(.footnote)
+                            .frame(width: 32, height: 32)
+                            .glassEffect(.regular.tint(.black.opacity(0.35)), in: .circle)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(card.title).font(.subheadline.weight(.semibold))
+                            Text(card.detail).font(.caption).foregroundStyle(.white.opacity(0.7))
+                        }
+                        .lineLimit(1).minimumScaleFactor(0.9)
+                        Spacer(minLength: 0)
+                    }
+                    .foregroundStyle(.white)
+                }
+                .buttonStyle(PressStyle())
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(card.retry ? "Try \(card.lesson.title) again"
+                                               : "Start lesson: \(card.lesson.title), \(card.lesson.minutes) minutes")
+                .accessibilityValue(card.title)
+                .accessibilityAddTraits(.isButton)
+                Button(action: edit) {
+                    Image(systemName: "pencil").font(.body.weight(.semibold)).foregroundStyle(.white)
+                        .frame(width: 44, height: 44)
+                        .padding(.vertical, -3)  // a 44 pt target inside a 62 pt card
+                }
+                .buttonStyle(PressStyle())
+                .accessibilityLabel("Change goal")
+            }
+            .fontDesign(.rounded)
+            .padding(12)
+            .background(.black.opacity(0.55), in: .rect(cornerRadius: 20))
+        }
     }
 
     private var accent: String { Persona.voices.first { $0.id == call.voiceId }?.label ?? "American" }

@@ -179,8 +179,9 @@ enum Persona {
     }
 
     /// Her opening line for a free-talk call: a random template, never the one used last call (`last`,
-    /// kept by CallEngine), so the same opener doesn't come back call after call.
-    static func greeting(name: String, voice: String = "", last: String? = nil) -> String {
+    /// kept by CallEngine), so the same opener doesn't come back call after call. `returning` (she has
+    /// talked to them before): no "I'm {name}" or "{name} here", she doesn't introduce herself again.
+    static func greeting(name: String, voice: String = "", last: String? = nil, returning: Bool = false) -> String {
         var options = [
             "Hi, I'm \(name)! How's your day going?",
             "Hey there, I'm \(name). What have you been up to today?",
@@ -196,6 +197,14 @@ enum Persona {
         case "Indian"?: options.append("Namaste, I'm \(name)! How has your day been?")
         case "American"?: options.append("Hey, \(name) here! What's new with you?")
         default: break
+        }
+        if returning {
+            options.removeAll { $0.contains("I'm \(name)") || $0.contains("\(name) here") }
+            options += ["Hi again! How's your day going?", "Hey, good to see you again! What have you been up to?",
+                        "Hi again! What's on your mind today?"]
+            if voices.first(where: { $0.id == voice })?.label == "Indian" {
+                options.append("Namaste! Good to see you again. How has your day been?")
+            }
         }
         return options.filter { $0 != last }.randomElement()!
     }

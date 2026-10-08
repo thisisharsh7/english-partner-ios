@@ -737,6 +737,67 @@ struct CheckLessons {
                    "goal and day saved")
             goalReloaded.reset()
             expect(ProgressStore(url: goalFile).progress == LearnerProgress() && goalReloaded.progress.goal == nil, "reset clears the goal")
+
+            // The start screen's "Up next" card (returning_start_competitors.md 6.6).
+            func card(_ goal: LearnerGoal?, _ days: Int?, done: [String] = [], last: [String]? = nil, called: Bool = true) -> ReturnCard? {
+                var q = LearnerProgress()
+                if called { q.callStarted(today, calendar: cal) }
+                if let goal { q.setGoal(goal, day: days.flatMap { cal.date(byAdding: .day, value: $0, to: today) }, calendar: cal) }
+                for id in done { q.lessons[id] = .init(attempts: 1, completedAt: today) }
+                return ReturnCard.make(q, last: last.map { CallLog(date: today, seconds: 60, lessons: $0) }, catalog: catalog,
+                                       today: today, calendar: cal)
+            }
+            expect(card(.jobInterview, 3, called: false) == nil, "first visit: no card")
+            let c3 = card(.jobInterview, 3)
+            expect(c3?.title == "Job interview · in 3 days" && c3?.detail == "Tell me about yourself · 6 min"
+                   && c3?.lesson.id == "b1-tell-me-about-yourself" && c3?.retry == false, "interview in 3 days: \(String(describing: c3))")
+            expect(card(.jobInterview, 1)?.title == "Job interview · tomorrow", "tomorrow")
+            expect(card(.exam, 0)?.title == "Exam · today", "exam today")
+            expect(card(.jobInterview, 20)?.title == "Job interview · in 3 weeks", "3 weeks")
+            expect(card(.jobInterview, 70)?.title == "Job interview", "far off: no date")
+            expect(Practice.whenShort(13) == "in 13 days" && Practice.whenShort(14) == "in 2 weeks" && Practice.whenShort(61) == nil
+                   && Practice.whenShort(-1) == nil, "whenShort")
+            let work = card(.workCalls, nil)
+            expect(work?.title == "Work calls" && work?.lesson.id == "b1-office-english", "work calls")
+            expect(card(nil, nil)?.title == "Next lesson", "no goal: Next lesson")
+            expect(card(.fun, nil) == nil, "just for fun: no card")
+            let funRetry = card(.fun, nil, last: ["b2-hr-round"])
+            expect(funRetry?.retry == true && funRetry?.detail == "Try again: HR round", "just for fun with a lesson left unfinished")
+            let retry = card(.jobInterview, 3, last: ["b2-hr-round"])
+            expect(retry?.detail == "Try again: HR round" && retry?.retry == true && retry?.lesson.id == "b2-hr-round", "unfinished: try again")
+            expect(card(.jobInterview, 3, done: ["b2-hr-round"], last: ["b2-hr-round"])?.lesson.id == "b1-tell-me-about-yourself",
+                   "finished earlier: the pick")
+            expect(card(.jobInterview, 3, last: ["gone-lesson"])?.lesson.id == "b1-tell-me-about-yourself", "unknown lesson id: the pick")
+            expect(card(.jobInterview, -1) == nil && card(.jobInterview, -1, last: ["b2-hr-round"]) == nil, "date passed: no card")
+            for g in [nil] + LearnerGoal.allCases.map(Optional.some) {
+                for d in -1...70 {
+                    for last in [nil] + catalog.lessons.map({ [$0.id] }) {
+                        guard let c = card(g, d, last: last) else { continue }
+                        expect(c.title.count <= 30 && c.detail.count <= 43, "fits 375 pt: \(c.title) / \(c.detail)")
+                        for word in ["Practi", "streak", "Welcome"] {
+                            expect(!c.title.contains(word) && !c.detail.contains(word), "no \(word): \(c.title) / \(c.detail)")
+                        }
+                    }
+                }
+            }
+            var kept = LearnerProgress()
+            kept.setGoal(.jobInterview, day: today, calendar: cal)
+            kept.lessons["b2-hr-round"] = .init(attempts: 2, completedAt: today)
+            kept.lessons["b1-ielts-part1"] = .init(attempts: 1)
+            let before = (kept.lessons, kept.completed)
+            kept.setGoal(.exam, day: nil, calendar: cal)
+            expect(kept.lessons == before.0 && kept.completed == before.1, "a goal change keeps finished lessons")
+
+            // She doesn't introduce herself to a returning learner.
+            for v in Persona.voices {
+                for _ in 0..<200 {
+                    let g = Persona.greeting(name: v.name, voice: v.id, returning: true)
+                    expect(!g.contains("I'm") && !g.contains("\(v.name) here"), "returning greeting: \(g)")
+                }
+            }
+            var fresh = Set<String>()
+            for _ in 0..<300 { fresh.insert(Persona.greeting(name: "Maya", voice: "af_heart")) }
+            expect(fresh.contains { $0.contains("I'm Maya") } && !fresh.contains { $0.contains("again") }, "first greetings unchanged")
         }
 
         // Safety (safety_policy_offline.md 5.7): crisis lines get a fixed reply, idioms never do.

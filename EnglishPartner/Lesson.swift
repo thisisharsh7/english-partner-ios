@@ -772,6 +772,17 @@ enum Practice {
         }
     }
 
+    /// `when` for the screen, in digits: "today", "tomorrow", "in 3 days", "in 3 weeks"; nil if 61+ days or past.
+    static func whenShort(_ days: Int) -> String? {
+        switch days {
+        case 0: "today"
+        case 1: "tomorrow"
+        case 2...13: "in \(days) days"
+        case 14...60: "in \((days + 3) / 7) weeks"
+        default: nil
+        }
+    }
+
     /// The goal sentence before the offer, or nil (Just for fun, which has no lead).
     static func lead(_ goal: LearnerGoal, days: Int?) -> String? {
         if let event = goal.event, let d = days, let w = when(d) { return "Your \(event) is \(w)." }

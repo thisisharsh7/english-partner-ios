@@ -313,7 +313,8 @@ final class CallEngine {
             let days = progress.goalDaysLeft()
             let pick = LessonCatalog.shared.pick(completed: progress.completed, goal: goal, daysLeft: days)
             let lastGreeting = UserDefaults.standard.string(forKey: "lastGreeting")
-            var greeting = Persona.greeting(name: name, voice: voiceId, last: lastGreeting)
+            var greeting = Persona.greeting(name: name, voice: voiceId, last: lastGreeting,
+                                            returning: progress.offers?.lastCallDay != nil)
             var autoLesson = practise
             var offerNow: Offer?
             var followedUp = false

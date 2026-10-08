@@ -197,6 +197,29 @@ final class ProgressStore {
     }
 }
 
+/// The start screen's "Up next" card for a returning learner (returning_start_competitors.md): their
+/// goal as the heading, the next lesson below; the card starts it. nil = no card.
+struct ReturnCard: Equatable {
+    let title: String      // "Job interview · in 3 days", "Work calls", "Next lesson"
+    let detail: String     // "Tell me about yourself · 6 min", "Try again: HR round"
+    let lesson: Lesson
+    let retry: Bool
+
+    static func make(_ p: LearnerProgress, last: CallLog?, catalog: LessonCatalog,
+                     today: Date = Date(), calendar: Calendar = .current) -> ReturnCard? {
+        guard p.offers?.lastCallDay != nil else { return nil }                   // first visit: the Welcome sheet
+        guard !p.goalFollowUpDue(today, calendar: calendar) else { return nil }  // her greeting asks how it went
+        let goal = p.learnerGoal
+        let days = p.goalDaysLeft(today, calendar: calendar)
+        let title = goal.map { g in days.flatMap(Practice.whenShort).map { "\(g.short) · \($0)" } ?? g.short } ?? "Next lesson"
+        if let id = last?.lessons.last, !p.completed.contains(id), let l = catalog.lesson(id) {
+            return ReturnCard(title: title, detail: "Try again: \(l.title)", lesson: l, retry: true)
+        }
+        guard goal != .fun, let l = catalog.pick(completed: p.completed, goal: goal, daysLeft: days) else { return nil }
+        return ReturnCard(title: title, detail: "\(l.title) · \(l.minutes) min", lesson: l, retry: false)
+    }
+}
+
 /// "Say it better" after a free-talk call (competitor_lessons_improvements.md 4): a light recap when
 /// the chat had enough of the learner in it, and the learner's choice about it, asked once on the
 /// first one (UserDefaults, so Reset clears it). Never in the call: free talk stays uninterrupted.

@@ -5,6 +5,11 @@ people would notice (the full list is `git log`).
 
 ## 8 Oct 2026
 
+- From your second visit, the start screen shows what you're working towards and what's next, for
+  example "Job interview · in 3 days" with "Tell me about yourself · 6 min".
+  Tap the card to start that lesson, or the pencil to change your goal; your finished lessons stay.
+  Nothing shows for "Just for fun" or once your interview day has passed.
+- She no longer introduces herself again ("I'm Maya", "Maya here") when you've talked before.
 - Answer the moment she finishes, even with her own words ("Do you like cricket?" "I like cricket"), and
   she hears you the first time. Before, a quick answer was sometimes ignored and you had to say it again,
   or thrown away as her own voice.

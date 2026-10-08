@@ -165,6 +165,8 @@ struct TuneView: View {
     var askGoal = false
     /// After the question, go on to tuning (false when tuning was offered before).
     var tuneAfter = true
+    /// The goal step's title: "Welcome" before the first call, "Your Goal" from the start screen's card.
+    var title = "Welcome"
     let finish: () -> Void
     @State private var tune = VoiceTune()
     @State private var goalAnswered = false
@@ -205,7 +207,11 @@ struct TuneView: View {
                             ForEach(LearnerGoal.allCases) { g in
                                 Button { g.hasDate ? (pendingGoal = g) : answerGoal(g, day: nil) } label: {
                                     Text(g.title).font(.headline).frame(maxWidth: .infinity, minHeight: 44)
+                                        .overlay(alignment: .trailing) {
+                                            if g == ProgressStore.shared.progress.learnerGoal { Image(systemName: "checkmark") }
+                                        }
                                 }
+                                .accessibilityAddTraits(g == ProgressStore.shared.progress.learnerGoal ? .isSelected : [])
                                 .buttonStyle(.glass)
                             }
                         }
@@ -213,12 +219,17 @@ struct TuneView: View {
                 }
                 .padding(20)
             }
-            .navigationTitle("Welcome")
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     // On the date part the learner did answer the main question: keep it, with no day.
-                    Button("Skip") { if let goal = pendingGoal { answerGoal(goal, day: nil) } else { skipGoal() } }
+                    // From the start screen it's Cancel: the goal stays as it was.
+                    if beforeCall {
+                        Button("Skip") { if let goal = pendingGoal { answerGoal(goal, day: nil) } else { skipGoal() } }
+                    } else {
+                        Button("Cancel") { finish() }
+                    }
                 }
             }
         }

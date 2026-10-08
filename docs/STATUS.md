@@ -4,7 +4,25 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 8 Oct 2026 (answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 8 Oct 2026 (up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## "Up next" card for a returning learner (8 Oct; returning_start_competitors.md 6)
+
+Owner: the second start "feels like something is missing". From the second visit (`offers.lastCallDay`
+set) the start screen shows one card in the dock's note slot, after the Basic-brain line, error and
+offline note: their goal as the heading ("Job interview · in 3 days", "Work calls", "Next lesson" with no
+goal) and one line ("Tell me about yourself · 6 min", or "Try again: HR round" when the last call's lesson
+wasn't finished). The whole card starts that lesson (`startCall(practise:)`); a 44 pt pencil opens the
+Welcome goal question as "Your Goal" (current answer ticked, Cancel keeps it). No card for Just for fun
+(unless a lesson was left unfinished), none after the date has passed (her greeting asks), no counts,
+streaks or promos; black 0.55, radius 20, no accent, so Call stays the one prominent button. Pure rule
+`ReturnCard.make` (Progress.swift) + `Practice.whenShort` (digits); asserts in check_lessons (titles,
+details, retry, fun, past date, every goal x date x lesson fits 30/43 characters, a goal change keeps
+finished lessons). Returning greetings (`Persona.greeting(returning:)`, from CallEngine when she's
+called before) never say "I'm {name}" or "{name} here". Card ~62 pt tall, so the dock grows ~76 pt.
+Static preview: scratchpad up_next_preview.html/.png. Not ported to the Mac app. On the
+phone: two calls in a day, start a lesson from the card, change the goal from the pencil, the offline
+note after the first call, the dock against her chin on the smallest phone.
 
 ## Answers right after her line (8 Oct; missed_first_words.md)
 
