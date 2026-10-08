@@ -36,6 +36,11 @@ that copy her question ("I like cricket", "Yes, I do") were dropped with no capt
 - Speech that starts in her echo window after her sound ended shows its live words ("I heard ...") at once,
   in the existing caption (no new element), and they're cleared if it's dropped. While she still plays,
   nothing shows until it's a real interruption, as before.
+- Level ratchet: `VoiceLevel.learn` compares a turn with the estimate (median), not the loudest turn, and
+  drops older turns only when the new one is 12 dB above all of them (a TV that spoke first). One turn close
+  to the phone no longer shuts out arm's-length turns; asserts in check_turn_gate. Margin unchanged. The call
+  log's first line now lists the samples: `learner level -NN.N dB (turns ...)` or `(tuned)`. A tune done close
+  to the phone still sets the level directly (unchanged).
 - Not on the phone yet: the 5-minute script in missed_first_words.md (step 2 should give `learner:` lines and
   no `barge-in: ignored` after she finished; hints repeated at once heard; collect `echo: tail peak`).
 

@@ -1123,7 +1123,11 @@ final class CallEngine {
         var turnStartedAt = Date()
         var tailPeak: Float?
         var gate = TurnGate(level: level, pacing: pacing)
-        if let level { print(String(format: "learner level %.1f dB", level)) }
+        if let level {
+            let samples = VoiceLevel.enrolled() != nil ? "tuned"
+                : "turns " + VoiceLevel.samples().map { String(format: "%.1f", $0) }.joined(separator: " ")
+            print(String(format: "learner level %.1f dB (%@)", level, samples))
+        }
         print(String(format: "pacing step %d: %.2f s after a finished sentence, up to %.2f s mid-thought",
                      pacing.step, TurnPacing.quick[pacing.step], TurnPacing.stuck[pacing.step]))
         await transcriber.prewarm()

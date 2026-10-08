@@ -422,15 +422,17 @@ struct VoiceLevel {
     }
 
     /// Adds a finished turn to the estimate if it was clearly the learner's. A turn more than the
-    /// margin below the loudest one collected is left out, and when a louder turn comes in, older
-    /// ones that far below it are dropped: a TV (quieter) can never pull the level down to itself,
-    /// even if it spoke before the learner did.
+    /// margin below the estimate (the loudest turn while there is none) is left out, and a turn more
+    /// than the margin above every collected one drops them all: a TV (quieter) can never pull the
+    /// level down to itself, even if it spoke before the learner did. Compared with the median, not the
+    /// loudest turn: one turn close to the phone used to shut out normal ones and ratchet the level up.
     static func learn(turnDb: Float, words: Int, seconds: Double, startedDuringMaya: Bool,
                       _ samples: [Float]) -> [Float] {
         guard words >= adaptiveWords, seconds >= adaptiveSecs, !startedDuringMaya else { return samples }
-        if let top = samples.max(), turnDb < top - TurnGate.marginDb { return samples }
+        if let ref = adaptive(samples) ?? samples.max(), turnDb < ref - TurnGate.marginDb { return samples }
         let floor = turnDb - TurnGate.marginDb
-        return Array((samples.filter { $0 >= floor } + [turnDb]).suffix(adaptiveKeep))
+        let kept = samples.allSatisfy { $0 < floor } ? [] : samples
+        return Array((kept + [turnDb]).suffix(adaptiveKeep))
     }
 
     /// `learn`, saved. Does nothing once the learner has tuned.

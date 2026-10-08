@@ -13,6 +13,8 @@ people would notice (the full list is `git log`).
 - When you start talking just as she finishes, your words show up under "I heard" straight away.
 - Repeat a hint straight after "Hear it" and your first words are heard; before, the mic was off until
   half a second after the hint ended.
+- One loud turn (laughing, or close to the phone) no longer makes Saybol ignore your normal voice later as
+  "too quiet".
 - The call log now says why an answer said right after her line was ignored.
 
 ## 6 Oct 2026

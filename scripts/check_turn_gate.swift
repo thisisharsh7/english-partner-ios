@@ -146,6 +146,16 @@ struct CheckTurnGate {
         s = VoiceLevel.learn(turnDb: learnerDb - 2, words: 5, seconds: 2, startedDuringMaya: false, s)
         s = VoiceLevel.learn(turnDb: learnerDb + 2, words: 5, seconds: 2, startedDuringMaya: false, s)
         check(VoiceLevel.adaptive(s) == learnerDb, "median of learner turns")
+        // No ratchet: one turn close to the phone (12 dB louder) neither drops the normal turns nor
+        // shuts out a quieter one at arm's length afterwards.
+        s = [-27, -26, -25, -25, -24, -25, -26, -23, -25]
+        s = VoiceLevel.learn(turnDb: -12, words: 5, seconds: 2, startedDuringMaya: false, s)
+        check(s.count == 9 && VoiceLevel.adaptive(s) == -25, "one loud turn keeps the estimate (got \(s))")
+        s = VoiceLevel.learn(turnDb: -30, words: 5, seconds: 2, startedDuringMaya: false, s)
+        check(s.last == -30, "a turn 5 dB under the estimate is still learned after a loud one")
+        for _ in 0..<3 { s = VoiceLevel.learn(turnDb: -31, words: 5, seconds: 2, startedDuringMaya: false, s) }
+        check(VoiceLevel.adaptive(s)! <= -25, "the estimate follows the learner down (got \(String(describing: VoiceLevel.adaptive(s))))")
+        check(VoiceLevel.learn(turnDb: -45, words: 5, seconds: 2, startedDuringMaya: false, s) == s, "a TV turn is still left out")
 
         // Tuned level wins and is saved; samples are ignored after tuning.
         let d = UserDefaults(suiteName: "check_turn_gate")!
