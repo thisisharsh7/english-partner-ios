@@ -960,6 +960,21 @@ struct CheckLessons {
                     expect(!g.contains("I'm") && !g.contains("\(v.name) here"), "returning greeting: \(g)")
                 }
             }
+            // Nor in a brain reply once she has greeted them (console_call2.log, a lesson started mid-call).
+            let intros: [(String, String)] = [
+                ("I'm Maya, and I'd love to get to know you better.", "I'd love to get to know you better."),
+                ("I'm Maya.", ""), ("Hi Hersh, I'm Maya.", "Hi Hersh."),
+                ("Nice to meet you, I'm Maya, your interviewer today.", "Nice to meet you."),
+                ("My name is Maya. Let's begin.", "Let's begin."), ("Maya is a nice name.", "Maya is a nice name."),
+                ("So, what kind of studies did you do?", "So, what kind of studies did you do?"),
+                ("I'm Mayank's friend.", "I'm Mayank's friend."),
+            ]
+            for (piece, want) in intros {
+                let got = Persona.withoutIntro(piece, name: "Maya", learner: "A software engineer.")
+                expect(got == want, "without intro: \(piece) -> \(got)")
+            }
+            expect(Persona.withoutIntro("I'm Maya.", name: "Maya", learner: "What's your name?") == "I'm Maya.",
+                   "asked her name: kept")
             var fresh = Set<String>()
             for _ in 0..<300 { fresh.insert(Persona.greeting(name: "Maya", voice: "af_heart")) }
             expect(fresh.contains { $0.contains("I'm Maya") } && !fresh.contains { $0.contains("again") }, "first greetings unchanged")

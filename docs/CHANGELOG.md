@@ -5,6 +5,7 @@ people would notice (the full list is `git log`).
 
 ## 8 Oct 2026
 
+- She no longer introduces herself again ("I'm Maya") partway through a call or in a lesson started mid-call.
 - If you pause mid-answer and go on just as she's about to reply, she waits for the rest and answers it all once.
 - A clear answer said a bit more quietly than usual (the phone further away) is no longer missed.
 - Tell me about yourself and HR round end with one tip on shaping an answer when there's nothing else to add.

@@ -170,6 +170,24 @@ enum Persona {
             .map { $0.isLetter || $0 == "'" ? $0 : " " }.split(separator: " ").joined(separator: " ") + " "
     }
 
+    /// A brain reply's piece without her introducing herself ("I'm Maya, and I'd love to..." -> "I'd love
+    /// to..."): every call opens with her greeting (or a lesson's opener), so the learner has met her, but a
+    /// new lesson session doesn't know it. Kept when the learner asked her name; "" if nothing else is left.
+    static func withoutIntro(_ piece: String, name: String, learner: String) -> String {
+        if learner.range(of: #"(?i)\b(your name|who are you|who is this|who's this)\b"#, options: .regularExpression) != nil {
+            return piece
+        }
+        let n = NSRegularExpression.escapedPattern(for: name)
+        let intro = #"(?i)(^|[,.!?]\s+)(?:and\s+)?(?:i'm|i’m|i am|my name is|this is|it's|it’s)\s+"# + n
+            + #"\b(?:\s*,?\s+your\s+[^,.!?]*)?(?:\s*,\s*and\s+|\s*[,.!?]+\s*|\s*$)"#
+        guard let re = try? NSRegularExpression(pattern: intro) else { return piece }
+        var out = re.stringByReplacingMatches(in: piece, range: NSRange(piece.startIndex..., in: piece), withTemplate: "$1")
+        out = out.trimmingCharacters(in: .whitespaces)
+        if out.hasSuffix(",") { out = String(out.dropLast()) + "." }
+        guard out != piece.trimmingCharacters(in: .whitespaces), let first = out.first else { return out }
+        return first.uppercased() + out.dropFirst()
+    }
+
     /// Her opening line for a free-talk call: a random template, never the one used last call (`last`,
     /// kept by CallEngine), so the same opener doesn't come back call after call. `returning` (she has
     /// talked to them before): no "I'm {name}" or "{name} here", she doesn't introduce herself again.

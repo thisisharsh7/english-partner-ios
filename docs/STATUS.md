@@ -21,6 +21,12 @@ Last updated: 8 Oct 2026 (call 2 fixes; recap feedback; short answers heard; goa
   within 1.5 s before her first word (`TurnPacing.resumes`) logs `turn: resumed N s after it ended` and
   waits one step longer (`pacing.resumed`) until it's answered. TurnPacing's tail rule is unchanged: a
   name or noun ending is most complete answers, so waiting longer after every one would slow all replies.
+- Reintroduction: in a lesson started mid-call the brain (a new session) said "Hi Hersh! I'm Maya, and I'd
+  love to get to know you better." Every brain reply piece now goes through `Persona.withoutIntro` in
+  CallEngine.respond (both brains; no prompt change): "I'm / my name is / this is {name}" is cut, kept when
+  the learner asked her name. Fixed lesson openers (in-role "I'm {name} from HR") are unchanged.
+- Not changed: FluidAudio's Kokoro warning (Apple BNNS bug, iOS 26.6). `voice failed on piece: Nice to meet
+  you,` was the barge-in cancelling synthesis (printed 9 ms after `she was cut off`), not a voice failure.
 
 ## Recap feedback that says something (8 Oct; recap_feedback_quality.md)
 

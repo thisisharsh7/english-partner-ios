@@ -1769,14 +1769,17 @@ final class CallEngine {
         showPartial = false
         // A1/A2: at most two short sentences, whatever the brain writes (ReplyCap); the level comes from
         // the lesson, else the learner's (the same one applyLevel uses).
+        let name = callName
         let cap = Self.capped(brain.reply(to: prompt, note: note), level: lesson?.level ?? ProgressStore.shared.progress.level)
         replyTask = Task { [weak self] in
             let askedAt = Date()
             var first = true
             var spokenPieces: [String] = []  // her whole reply, for the hints
             do {
-                for try await piece in cap.stream {
+                for try await raw in cap.stream {
                     if Task.isCancelled { break }
+                    // She has already greeted the learner (call greeting or lesson opener): no "I'm Maya" again.
+                    let piece = Persona.withoutIntro(raw, name: name, learner: text)
                     guard piece.contains(where: \.isLetter) else { continue }  // nothing to say aloud
                     print("maya: \(piece)")
                     let thinkSecs = Date().timeIntervalSince(askedAt)
