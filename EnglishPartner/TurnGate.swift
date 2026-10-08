@@ -95,6 +95,7 @@ struct TurnGate {
     /// The learner's speaking level in dB; nil = not known yet (no loudness check).
     var level: Float?
     private var run = 0  // learner speech chunks in a row, while idle
+    private var weak = false  // the last idle chunk was a weak one inside that run (see step)
     private(set) var silentChunks = 0
     private var quietChunks = 0
     private var loudChunks = 0
@@ -163,9 +164,16 @@ struct TurnGate {
             if c.mayaTalking { echoLevel = echoLevel == 0 ? c.rms : echoLevel * 0.9 + c.rms * 0.1 }
             if learner {
                 run += 1
+                weak = false
                 learnerDbs.append(c.db)
+            } else if run > 0 && !weak && !c.mayaTalking && c.prob >= Self.quietProb && atLevel(c.db) {
+                // One weak chunk (0.35-0.5) at the learner's level inside their speech is a soft syllable,
+                // not a pause: it keeps the run (it doesn't add to it). Two in a row, a quiet chunk, a
+                // quieter voice or anything while she talks (her echo) still resets it.
+                weak = true
             } else {
                 run = 0
+                weak = false
                 learnerDbs = []
             }
             if !c.mayaTalking && c.prob >= Self.quietProb && atLevel(c.db) { voiced.append((c.prob, c.db, c.now)) }
@@ -176,6 +184,7 @@ struct TurnGate {
             let need = c.mayaTalking ? Self.candidateRun : c.thinking ? Self.thinkingRun : Self.listenRun
             guard run >= need else { return .none }
             voiced = []
+            weak = false
             speechChunks = run
             learnerChunks = run
             tailBackground = 0
@@ -305,6 +314,7 @@ struct TurnGate {
     mutating func reset() {
         mode = .idle
         run = 0
+        weak = false
         silentChunks = 0
         quietChunks = 0
         loudChunks = 0

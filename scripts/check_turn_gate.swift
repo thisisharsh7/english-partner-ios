@@ -169,6 +169,7 @@ struct CheckTurnGate {
         checkInterruptWords()
         checkAnswersAfterHer()
         checkUnheard()
+        checkWobble()
         checkPacing()
         checkSilenceLadder()
 
@@ -380,6 +381,53 @@ struct CheckTurnGate {
         g = TurnGate(level: learnerDb)
         check(unheardReports(&g, [speech(learnerDb), speech(learnerDb)] + pad, thinking: true) == [2],
               "unheard: 2 chunks while she thinks are reported")
+    }
+
+    // MARK: One weak chunk doesn't reset the start (missed_first_words_2.md)
+
+    static func checkWobble() {
+        // A voice that wobbles around 0.5 at the learner's level starts a turn (soft "yes, I do").
+        var g = TurnGate(level: learnerDb)
+        check(run(&g, [C(prob: 0.6, db: learnerDb), C(prob: 0.45, db: learnerDb), C(prob: 0.7, db: learnerDb)]) == [.startTurn],
+              "wobbly speech starts a turn")
+        g = TurnGate()  // untuned: the same
+        check(run(&g, [C(prob: 0.6, db: learnerDb), C(prob: 0.4, db: learnerDb), C(prob: 0.55, db: learnerDb)]) == [.startTurn],
+              "wobbly speech starts a turn, untuned")
+        // A soft wobble at the floor still starts; just under the floor doesn't.
+        g = TurnGate(level: learnerDb)
+        check(run(&g, [C(prob: 0.6, db: learnerDb - 11), C(prob: 0.4, db: learnerDb - 11), C(prob: 0.6, db: learnerDb - 11)]) == [.startTurn],
+              "soft wobble at the floor starts a turn")
+        g = TurnGate(level: learnerDb)
+        check(run(&g, [C(prob: 0.6, db: learnerDb - 14), C(prob: 0.4, db: learnerDb - 14), C(prob: 0.6, db: learnerDb - 14)]).isEmpty,
+              "a voice 14 dB under the learner starts nothing")
+        // Still guarded: two weak chunks in a row, or a clearly quiet one, reset the run.
+        g = TurnGate(level: learnerDb)
+        check(run(&g, [C(prob: 0.6, db: learnerDb), C(prob: 0.4, db: learnerDb), C(prob: 0.4, db: learnerDb),
+                       C(prob: 0.6, db: learnerDb), quiet()]).isEmpty, "two weak chunks reset the run")
+        g = TurnGate(level: learnerDb)
+        check(run(&g, [C(prob: 0.6, db: learnerDb), C(prob: 0.2, db: learnerDb), C(prob: 0.6, db: learnerDb), quiet()]).isEmpty,
+              "a quiet chunk between two still resets")
+        // Weak chunks alone never start anything.
+        g = TurnGate(level: learnerDb)
+        check(run(&g, Array(repeating: C(prob: 0.45, db: learnerDb), count: 20)).isEmpty, "weak chunks alone start nothing")
+        // While she thinks, 0.6/0.45/0.7 is 2 high chunks, not 3: no turn yet.
+        g = TurnGate()
+        check(run(&g, [C(prob: 0.6, db: learnerDb), C(prob: 0.45, db: learnerDb), C(prob: 0.7, db: learnerDb)], thinking: true).isEmpty,
+              "wobble doesn't cancel her reply early")
+        // Her echo (while she talks or in her echo window) gets no slack: no candidate, no barge-in.
+        g = TurnGate(level: learnerDb)
+        check(run(&g, [C(prob: 0.6, db: learnerDb), C(prob: 0.45, db: learnerDb), C(prob: 0.7, db: learnerDb), quiet()],
+                  mayaTalking: true, mayaWords: ["hello"]).isEmpty, "a wobble while she talks starts no candidate")
+        g = TurnGate(level: learnerDb)
+        let echoWobble = (0..<40).map { i in C(prob: i % 2 == 0 ? 0.6 : 0.45, db: learnerDb - 6, words: ["your", "day"]) }
+        check(!run(&g, echoWobble, mayaTalking: true, mayaWords: ["how", "was", "your", "day"]).contains(.bargeIn),
+              "her wobbling echo never stops her")
+        // The TV wobbling 18 dB down starts nothing over 20 s, idle or while she thinks.
+        let tvWobble = (0..<80).map { i in C(prob: i % 2 == 0 ? 0.6 : 0.45, db: tv, words: ["the", "news"]) }
+        g = TurnGate(level: learnerDb)
+        check(run(&g, tvWobble).isEmpty, "a wobbling TV starts no turn")
+        g = TurnGate(level: learnerDb)
+        check(run(&g, tvWobble, thinking: true).isEmpty, "a wobbling TV never cancels her reply")
     }
 
     // MARK: Learner pacing

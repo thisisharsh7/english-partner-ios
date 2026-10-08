@@ -15,6 +15,9 @@ whose chunks wobbled around 0.5 never started a turn, with no log line.
   `listen: unheard N chunks, prob ..., dB ..., floor ...` (TurnGate `unheard`: 2+ chunks at the learner's
   level within 2 s, she isn't talking, that never became a turn), `listen: turn started`, `listen: first
   words`, `ignored a turn (no words from the recogniser)`.
+- One weak chunk (prob 0.35-0.5 at the learner's level) inside the learner's speech no longer resets the
+  2-chunk start (TurnGate `weak`): 0.6/0.45/0.7 starts a turn. Two weak in a row, a quiet chunk, a quieter
+  voice, or anything while she talks or echoes still resets it; 3 chunks are still needed while she thinks.
 
 ## The goal carries over to every call (8 Oct; goal_carryover.md)
 
