@@ -13,7 +13,7 @@ after her audio ended, speech started a barge-in candidate, which needed 2 words
 that copy her question ("I like cricket", "Yes, I do") were dropped with no caption.
 - Logs: `listen: candidate N s after she stopped` (negative = still playing), `barge-in: ignored (heard
   "..."; quiet|timeout, fresh=N, ownEcho, mayaTalking)`, `ignored a turn (her own words, heard "...")`,
-  `hint: mic off until +N s`.
+  `hint: playing N s, mic on` (was `hint: mic off until +N s`).
 - A candidate that is still at the learner's level after her echo window ends becomes the learner's turn
   (TurnGate `afterChunks`; log `barge-in: stop (...; answer after her line)`), whatever its words. While she
   is audible the old rules stand (2 fresh words, a stop phrase, loud speech; echo and backchannels never stop
@@ -28,6 +28,11 @@ that copy her question ("I like cricket", "Yes, I do") were dropped with no capt
   from a 100 ms poll of the scheduled end (~1.05-1.1 s). Not measured on the phone yet: the log prints
   `echo: tail peak -NN dB in the 1 s after her line (learner level ...)`; collect it on speaker and AirPods,
   and raise `CallEngine.echoWindow` if the peak is near the learner level after 0.6 s.
+- "Hear it" no longer turns the mic off (it did for the clip + latency + 0.5 s, so a quick repeat lost its
+  first words for good). The clip is guarded like her voice: it keeps `mayaTalking` true while it plays and
+  for the 0.6 s echo window after, and its words (spread over the clip) join her echo words for a candidate,
+  so its own echo can't become a turn; they're left out of the end-of-turn blank, so a repeat isn't thrown
+  away as her words. Talking over the clip stops it. Log: `hint: playing N s, mic on`.
 
 ## A1/A2 replies capped in code (5 Oct; hn_synthesis_mapping.md A5)
 

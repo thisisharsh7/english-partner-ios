@@ -316,6 +316,12 @@ struct CheckTurnGate {
         check(!TurnGate.herOwnWords(["i", "prefer", "football"], mayaWords: cricket, startedWhilePlaying: true),
               "new words over her voice are the learner's")
         check(!TurnGate.herOwnWords(["cricket"], mayaWords: cricket, startedWhilePlaying: true), "one word is never blanked")
+        // "Hear it": the clip's words are her echo words while it plays. A repeat begun as it ends is a
+        // turn; the clip's own echo inside the window isn't.
+        let hint: Set<String> = ["i", "usually", "play", "cricket"]
+        check(answerAfter(["i", "usually", "play", "cricket"], her: hint).last == .endTurn, "repeating a hint at once is a turn")
+        check(answerAfter(["usually", "play", "cricket"], her: hint, talking: 6) == [.startCandidate, .dropCandidate],
+              "the hint's own echo is dropped")
         // A TV 18 dB below the learner right after she stopped: nothing.
         check(answerAfter(["the", "weather", "today"], her: cricket, db: tv).isEmpty, "TV after her line starts nothing")
         check(answerAfter(["i", "like", "cricket"], her: cricket, db: tv).isEmpty, "TV saying her words starts nothing")

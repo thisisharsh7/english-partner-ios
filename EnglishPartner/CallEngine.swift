@@ -74,10 +74,11 @@ final class CallEngine {
     private var mutedCueAt = Date.distantPast
     /// In-call hints ("What could I say?"), for free talk and lessons.
     let hints = HintEngine()
-    /// A hint is playing (and for 0.5 s after): the mic is ignored, so the learner never hears it
-    /// back as their own turn and it never counts as her echo.
-    private(set) var hintPlaying = false { didSet { hintFlag.set(hintPlaying ? "1" : "") } }
-    private let hintFlag = LatestText()
+    /// A hint is playing. The mic stays on (the pre-roll keeps a repeat's first words) and the clip is
+    /// guarded like her voice: speech over it is a candidate, its words are her echo words.
+    private(set) var hintPlaying = false
+    /// The hint clip's words with when each is heard, for the echo check while it plays.
+    private var hintSchedule: [(word: String, at: Date)] = []
     private var hintTask: Task<Void, Never>?
     private var hintLevel: HintLevel = .b1
     var micLevel: Double = 0  // 0-1, for the level meter while the learner talks
@@ -430,9 +431,9 @@ final class CallEngine {
             micTipShown = false
             let audio = AudioIO()
             let (frames, sink) = AsyncStream<[Float]>.makeStream(bufferingPolicy: .unbounded)
-            let muteFlag = self.muteFlag, hintFlag = self.hintFlag
+            let muteFlag = self.muteFlag
             audio.onMic = { [weak self] samples in
-                guard muteFlag.get().isEmpty, hintFlag.get().isEmpty else { return }
+                guard muteFlag.get().isEmpty else { return }
                 sink.yield(samples)
                 let rms = sqrt(samples.reduce(0) { $0 + $1 * $1 } / Float(max(samples.count, 1)))
                 Task { @MainActor in self?.updateLevel(Double(rms)) }
@@ -1155,7 +1156,7 @@ final class CallEngine {
                 if gate.mode != .idle { turnAudio += chunk }
                 let text = gate.mode == .idle ? "" : heard.get()
                 let words = Self.words(text)
-                let mayaWords = gate.mode == .candidate ? await MainActor.run { self.mayaHeardWords(last: 3) } : []
+                let mayaWords = gate.mode == .candidate ? await MainActor.run { self.mayaHeardWords(last: 3, hint: true) } : []
                 let input = TurnGate.Chunk(prob: result.probability, rms: rms, mayaTalking: mayaTalking, thinking: thinking,
                                            words: words, text: text, mayaWords: mayaWords,
                                            held: hold ? !holdFlag.get().isEmpty : nil, now: Date().timeIntervalSinceReferenceDate)
@@ -1346,9 +1347,12 @@ final class CallEngine {
     private var showPartial = false  // only show live words once it's really the learner's turn
     /// Words Maya has actually said in the last few seconds, to recognise her own voice leaking into
     /// the mic. Not her whole queued reply: that made ordinary interruptions look like echo.
-    private func mayaHeardWords(last seconds: Double) -> Set<String> {
+    /// `hint`: the hint clip's words count too (while a candidate is checked; never for the end-of-turn
+    /// blank, since repeating the hint is the point).
+    private func mayaHeardWords(last seconds: Double, hint: Bool = false) -> Set<String> {
         let now = Date()
-        return Set(schedule.filter { $0.at <= now && $0.at > now.addingTimeInterval(-seconds) }
+        let heard = schedule + (hint ? hintSchedule : [])
+        return Set(heard.filter { $0.at <= now && $0.at > now.addingTimeInterval(-seconds) }
             .map { $0.word.lowercased().filter { $0.isLetter || $0 == "'" } })
     }
 
@@ -1396,6 +1400,13 @@ final class CallEngine {
         ladderHeld = waiting
         guard let audio else { return }
         showPartial = true
+        // Talking over the hint clip (repeating it): the clip stops, nothing of hers is cut.
+        if hintPlaying {
+            hintTask?.cancel()
+            hintTask = nil
+            hintPlaying = false
+            audio.stopPlayback()
+        }
         if !hints.isOpen { hints.cancel() }
         cutHer = false
         // Over a ladder line (optional, so it just stops): not a barge-in, so cutHer stays false and a
@@ -1907,11 +1918,16 @@ extension CallEngine {
                 if !Task.isCancelled { self?.hintPlaying = false }
                 return
             }
-            audio.play(samples)
-            let micOff = Double(samples.count) / Voice.sampleRate + audio.outputLatency + 0.5
-            print(String(format: "hint: mic off until +%.2f s", micOff))
-            try? await Task.sleep(for: .seconds(micOff))
-            if !Task.isCancelled { self.hintPlaying = false }
+            let start = audio.play(samples).addingTimeInterval(audio.outputLatency)
+            let secs = Double(samples.count) / Voice.sampleRate
+            let words = text.split(separator: " ").map(String.init)
+            self.hintSchedule = words.enumerated().map { (word: $1, at: start.addingTimeInterval(secs * Double($0) / Double(words.count))) }
+            print(String(format: "hint: playing %.2f s, mic on", secs))
+            try? await Task.sleep(for: .seconds(secs + audio.outputLatency))
+            if !Task.isCancelled {
+                self.hintPlaying = false
+                self.mayaStoppedAt = self.herAudioEnd  // its echo window, as after her lines
+            }
         }
     }
 }
