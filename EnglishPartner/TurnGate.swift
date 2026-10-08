@@ -37,6 +37,9 @@ struct TurnGate {
     static let candidateSecs = 3.0
     static let candidateQuiet = 4
     static let chunkSecs = 0.256
+    /// Audio kept from before a turn starts and fed to the recogniser with it (~2 s): the 2-3 chunks
+    /// it takes to start, a weak chunk among them, and a slow first syllable before (was 5, 1.28 s).
+    static let preRollChunks = 8
     /// Sound at the learner's level (prob >= quietProb, she isn't talking) adding up to this many chunks
     /// within `unheardSecs` that never became a turn is reported (`unheard`, the `listen: unheard` log):
     /// the one way speech used to be lost without a log line (missed_first_words_2.md).

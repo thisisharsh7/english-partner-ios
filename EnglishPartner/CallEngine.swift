@@ -1131,9 +1131,9 @@ final class CallEngine {
         let chunkSize = 4_096
         var pending: [Float] = []
         var state = await vad.makeStreamState()
-        // The 2-3 speech chunks it takes to start a turn plus ~0.5 s before them, so the learner's
+        // The 2-3 speech chunks it takes to start a turn plus ~1 s before them, so the learner's
         // first syllables aren't lost.
-        let preRollSize = chunkSize * (TurnGate.thinkingRun + 2)
+        let preRollSize = chunkSize * TurnGate.preRollChunks
         var preRoll: [Float] = []
         var turnAudio: [Float] = []
         var startedWhilePlaying = false  // her audio was still coming out when this turn began
@@ -1172,7 +1172,7 @@ final class CallEngine {
                     tailPeak = nil
                 }
                 if gate.pacing != pace { gate.pacing = pace }  // a lesson started or ended mid-call
-                // Always keep the last ~1.3 s, so a turn never starts with stale audio.
+                // Always keep the last ~2 s, so a turn never starts with stale audio.
                 if gate.mode != .turn { preRoll = Array((preRoll + chunk).suffix(preRollSize)) }
                 if gate.mode != .idle { turnAudio += chunk }
                 let text = gate.mode == .idle ? "" : heard.get()

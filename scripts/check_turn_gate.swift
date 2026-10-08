@@ -386,6 +386,9 @@ struct CheckTurnGate {
     // MARK: One weak chunk doesn't reset the start (missed_first_words_2.md)
 
     static func checkWobble() {
+        // The pre-roll covers the slowest start (3 chunks while she thinks, one weak chunk among them)
+        // plus ~1 s before it.
+        check(TurnGate.preRollChunks >= TurnGate.thinkingRun + 5, "pre-roll is at least 2 s")
         // A voice that wobbles around 0.5 at the learner's level starts a turn (soft "yes, I do").
         var g = TurnGate(level: learnerDb)
         check(run(&g, [C(prob: 0.6, db: learnerDb), C(prob: 0.45, db: learnerDb), C(prob: 0.7, db: learnerDb)]) == [.startTurn],

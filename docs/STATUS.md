@@ -18,6 +18,9 @@ whose chunks wobbled around 0.5 never started a turn, with no log line.
 - One weak chunk (prob 0.35-0.5 at the learner's level) inside the learner's speech no longer resets the
   2-chunk start (TurnGate `weak`): 0.6/0.45/0.7 starts a turn. Two weak in a row, a quiet chunk, a quieter
   voice, or anything while she talks or echoes still resets it; 3 chunks are still needed while she thinks.
+- Pre-roll 8 chunks (2.05 s, `TurnGate.preRollChunks`, was 5 / 1.28 s). Her last word can't reach a
+  turn's text through it in a quiet room (her tail is -120 dB); watch for her last word at the start of
+  `learner:` lines.
 
 ## The goal carries over to every call (8 Oct; goal_carryover.md)
 
