@@ -1120,6 +1120,7 @@ final class CallEngine {
         var turnAudio: [Float] = []
         var startedWhilePlaying = false  // her audio was still coming out when this turn began
         var turnStartedAt = Date()
+        var tailPeak: Float?
         var gate = TurnGate(level: level, pacing: pacing)
         if let level { print(String(format: "learner level %.1f dB", level)) }
         print(String(format: "pacing step %d: %.2f s after a finished sentence, up to %.2f s mid-thought",
@@ -1136,7 +1137,18 @@ final class CallEngine {
                     chunk, state: state, config: .default, returnSeconds: true, timeResolution: 2) else { continue }
                 state = result.state
                 let rms = sqrt(chunk.reduce(0) { $0 + $1 * $1 } / Float(chunk.count))
-                let (mayaTalking, thinking, pace) = await MainActor.run { (self.mayaTalking, self.replyTask != nil, self.pacing) }
+                let (mayaTalking, thinking, pace, sinceEnd) = await MainActor.run {
+                    (self.mayaTalking, self.replyTask != nil, self.pacing, self.sinceHerEnd)
+                }
+                // Her echo after her sound ends, for tuning echoWindow: the loudest chunk in the 1 s
+                // after it, while nobody has started talking.
+                if sinceEnd >= 0 && sinceEnd < 1 {
+                    if gate.mode == .idle { tailPeak = max(tailPeak ?? -120, TurnGate.db(rms: rms)) }
+                } else if let peak = tailPeak, sinceEnd >= 1 {
+                    print(String(format: "echo: tail peak %.1f dB in the 1 s after her line (learner level %@)",
+                                 peak, gate.level.map { String(format: "%.1f dB", $0) } ?? "unknown"))
+                    tailPeak = nil
+                }
                 if gate.pacing != pace { gate.pacing = pace }  // a lesson started or ended mid-call
                 // Always keep the last ~1.3 s, so a turn never starts with stale audio.
                 if gate.mode != .turn { preRoll = Array((preRoll + chunk).suffix(preRollSize)) }
@@ -1306,10 +1318,19 @@ final class CallEngine {
         }
     }
 
-    /// Maya's voice is playing, or stopped less than a second ago (it can still echo in the room).
-    /// Not while she's only thinking: then there's no echo, and talking just carries on the turn.
+    /// Maya's voice is playing, or its sound ended under `echoWindow` ago (it can still echo in the
+    /// room). Not while she's only thinking: then there's no echo, and talking just carries on the turn.
     private var mayaTalking: Bool {
-        (audio?.isSpeaking ?? false) || Date().timeIntervalSince(mayaStoppedAt) < 1.0
+        mayaPlaying || Date().timeIntervalSince(mayaStoppedAt) < Self.echoWindow
+    }
+    /// Voice processing leaves ~0.1-0.3 s of her echo after her sound ends; it was 1 s from a 100 ms
+    /// poll of the scheduled end, which made prompt answers barge-in candidates (missed_first_words.md).
+    /// Tune it with the `echo: tail peak` log on speaker and AirPods.
+    static let echoWindow = 0.6
+    /// When her sound actually stopped coming out: the end of the queued audio plus the output latency.
+    private var herAudioEnd: Date {
+        guard let audio, audio.playingUntil > .distantPast else { return Date() }
+        return audio.playingUntil.addingTimeInterval(audio.outputLatency)
     }
     private var mayaStoppedAt = Date.distantPast
     /// Her audio is still coming out of the speaker (queued audio plus the output latency).
@@ -1460,7 +1481,7 @@ final class CallEngine {
                 self.replyTask = nil
                 self.revealTask = nil
                 self.speaking = .other
-                self.mayaStoppedAt = Date()
+                self.mayaStoppedAt = self.herAudioEnd
                 self.phase = .listening
                 if hints { self.armLadder(after: said.joined(separator: " ")) }
                 then?()
@@ -1703,7 +1724,7 @@ final class CallEngine {
                 self.replyTask = nil
                 self.revealTask = nil
                 self.speaking = .other
-                self.mayaStoppedAt = Date()
+                self.mayaStoppedAt = self.herAudioEnd
                 self.phase = .listening
                 self.armLadder(after: spokenPieces.joined(separator: " "))
             }
@@ -1827,7 +1848,7 @@ extension CallEngine {
             guard !Task.isCancelled else { return }
             self.replyTask = nil
             self.ladderSpeaking = false
-            self.mayaStoppedAt = Date()
+            self.mayaStoppedAt = self.herAudioEnd
             self.phase = .listening  // the ladder stays armed; ladderElapsed carries on
             try? await Task.sleep(for: .seconds(1.5))
             if self.ladderCaption == text { self.ladderCaption = nil }

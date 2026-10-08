@@ -8,6 +8,8 @@ people would notice (the full list is `git log`).
 - Answer the moment she finishes, even with her own words ("Do you like cricket?" "I like cricket"), and
   she hears you the first time. Before, a quick answer was sometimes ignored and you had to say it again,
   or thrown away as her own voice.
+- She treats sound as her own echo for a shorter time after she stops (0.6 s from when her voice really
+  ends, was about 1 s), so a quick answer is treated like any other.
 - The call log now says why an answer said right after her line was ignored.
 
 ## 6 Oct 2026

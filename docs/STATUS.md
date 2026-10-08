@@ -24,6 +24,10 @@ that copy her question ("I like cricket", "Yes, I do") were dropped with no capt
   was still coming out (`mayaPlaying`: queued audio + output latency), against her words from 1.5 s before
   the turn to its end (was: any start in the 1 s window, her last 8 s). Pure rule `TurnGate.herOwnWords`,
   asserted in check_turn_gate.
+- Her echo window is 0.6 s from when her sound really ended (queued audio end + output latency), was 1 s
+  from a 100 ms poll of the scheduled end (~1.05-1.1 s). Not measured on the phone yet: the log prints
+  `echo: tail peak -NN dB in the 1 s after her line (learner level ...)`; collect it on speaker and AirPods,
+  and raise `CallEngine.echoWindow` if the peak is near the learner level after 0.6 s.
 
 ## A1/A2 replies capped in code (5 Oct; hn_synthesis_mapping.md A5)
 
