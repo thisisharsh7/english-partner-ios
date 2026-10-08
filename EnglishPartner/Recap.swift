@@ -109,7 +109,7 @@ struct CallRecap: Identifiable {
     var shownPairs: [SayBetter] { Array((better ?? []).prefix(2)) }
 
     /// The fix for one of the learner's lines, shown under it in the transcript.
-    func fix(for line: String) -> SayBetter? { better?.first { $0.said == line } }
+    func fix(for line: String) -> SayBetter? { better?.first { $0.line == line } }
 
     /// The one prominent button: Next lesson after a completed lesson (unless the learner said no to
     /// it in the call), Try again after an unfinished one, Done otherwise.

@@ -114,17 +114,20 @@ struct CallRecapView: View {
                 Text("Nothing to fix this time.").font(.body).foregroundStyle(.white.opacity(0.8))
             } else {
                 ForEach(recap.shownPairs, id: \.self) { pair in
+                    let marks = SayBetter.changes(said: pair.said, better: pair.better)
                     HStack(alignment: .center, spacing: 12) {
                         Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 10, verticalSpacing: 4) {
                             GridRow {
                                 Text("I heard").font(.caption).foregroundStyle(.secondary)
-                                Text(pair.said).font(.subheadline).foregroundStyle(.white.opacity(0.6))
+                                Text(Self.marked(pair.said, marks.removed, added: false)).font(.subheadline).foregroundStyle(.white.opacity(0.6))
                             }
                             GridRow {
                                 Text(pair.global ? "Global calls" : "Better").font(.caption).foregroundStyle(.secondary)
-                                Text(pair.better).font(.body.weight(.semibold))
+                                Text(Self.marked(pair.better, marks.added, added: true)).font(.body.weight(.semibold))
                             }
                         }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Self.spoken(pair))
                         Spacer(minLength: 0)
                         playButton(pair.better)
                     }
@@ -136,6 +139,29 @@ struct CallRecapView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .animation(.easeInOut(duration: 0.25), value: recap.better)
+    }
+
+    /// A pair's line with the changed words marked: new words in Better bold in the accent colour,
+    /// words taken out of I heard struck through (recap_feedback_quality.md P1).
+    static func marked(_ text: String, _ ranges: [Range<String.Index>], added: Bool) -> AttributedString {
+        var out = AttributedString(text)
+        for range in ranges {
+            guard let r = Range(range, in: out) else { continue }
+            if added {
+                out[r].foregroundColor = .accentColor
+                out[r].inlinePresentationIntent = .stronglyEmphasized
+            } else {
+                out[r].strikethroughStyle = .single
+            }
+        }
+        return out
+    }
+
+    /// VoiceOver: "I heard: ... Better: ... Changed: built."
+    static func spoken(_ pair: SayBetter) -> String {
+        let new = SayBetter.added(said: pair.said, better: pair.better)
+        let label = pair.global ? "Global calls" : "Better"
+        return "I heard: \(pair.said) \(label): \(pair.better)" + (new.isEmpty ? "" : " Changed: \(new.joined(separator: ", ")).")
     }
 
     private func phrases(_ lesson: Lesson) -> some View {

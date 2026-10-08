@@ -4,7 +4,14 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 8 Oct 2026 (short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 8 Oct 2026 (recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## Recap feedback that says something (8 Oct; recap_feedback_quality.md)
+
+Owner: "'Better' and what I hear are the same: no correction, nothing in the feedback page after the call."
+- P1: pairs are trimmed to the changed clause (`SayBetter.trimmed/clause`, word LCS over `tokens`), the
+  whole line kept in `full` for the transcript; the card marks new words (accent, bold) and struck-out ones
+  (`SayBetter.changes`, `CallRecapView.marked`); VoiceOver ends "Changed: built."
 
 ## Short answers are heard and shown sooner (8 Oct; missed_first_words_2.md)
 

@@ -122,6 +122,22 @@ struct CheckLessons {
                                      SayBetter(said: "It was good", better: "It was good."),
                                      SayBetter(said: "I am having fever", better: "I've got a fever")])
         expect(kept.count == 1, "rewords and repeats dropped, got \(kept.count)")
+        do {
+            // Only the changed clause shows, with the changed words marked (recap_feedback_quality.md P1).
+            let c = SayBetter.clause(said: "Yeah, I'm Harsh, and I'm a software engineer based in India, and I have worked with 5 startups and I have also build open source projects, and have contributed to several other orgs as well.",
+                                     better: "Yeah, I'm Harsh, and I'm a software engineer based in India, and I have worked with 5 startups and I have also built open source projects, and have contributed to several other orgs as well.")
+            expect(c?.said == "I have worked with 5 startups and I have also build open source projects", "clause trimmed: \(c?.said ?? "nil")")
+            expect(c?.better.contains("built") == true, "clause keeps the fix")
+            expect(SayBetter.added(said: c?.said ?? "", better: c?.better ?? "") == ["built"], "built is the highlighted word")
+            let sit = SayBetter.changes(said: "Would you like to be sit with me?", better: "Would you like to sit with me?")
+            expect(sit.added.isEmpty && sit.removed.map { "Would you like to be sit with me?"[$0] } == ["be"], "be is struck through")
+            let excited = SayBetter.useful([SayBetter(said: "And yeah, I wanted to ask, what is the excited thing about the college?",
+                                                      better: "And yeah, I wanted to ask, what is the exciting thing about the college?")])
+            expect(excited.map(\.better) == ["What is the exciting thing about the college?"], "one clause of a long line: \(excited.map(\.better))")
+            expect(excited.first?.line.hasPrefix("And yeah") == true, "the whole line is kept for the transcript")
+            expect(SayBetter.clause(said: "I like it.", better: "I like it") == nil, "punctuation only: no clause")
+            expect(SayBetter.clause(said: "Yes, I go there.", better: "Yes, I went there.")?.said == "Yes, I go there.", "a short clause takes its neighbour")
+        }
         expect(!SayBetter.isFix(said: "umm i wanna try the cake", better: "I want to try the cake."), "fillers, gonna/wanna, punctuation aren't fixes")
         expect(!SayBetter.isFix(said: "It's so cold today", better: "It is really cold today."), "contractions and tone words aren't fixes")
         expect(SayBetter.isFix(said: "I am engineer", better: "I am an engineer"), "a one-word fix counts")

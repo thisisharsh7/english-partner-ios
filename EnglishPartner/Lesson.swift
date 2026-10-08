@@ -232,12 +232,130 @@ extension Lesson {
     static let globalCalls: Set<String> = ["b1-office-english"]
 }
 
-/// One "say it better" pair for the recap.
+/// One "say it better" pair for the recap: the clause that changed, not the whole line
+/// (recap_feedback_quality.md P1).
 struct SayBetter: Hashable {
     let said: String
     let better: String
     /// Valid Indian English, shown only in the global-calls lesson as what to say on a global call.
     var global = false
+    /// The learner's whole line the clause came from ("" = `said` is the whole line), for the transcript.
+    var full = ""
+    var line: String { full.isEmpty ? said : full }
+
+    /// One word of a line: its key (lowercase, curly apostrophe made straight), where it is, which
+    /// clause it's in (clauses end at , . ? ! ; before a space), and where it ends with its . ? !.
+    struct Token {
+        let key: String
+        let range: Range<String.Index>
+        let clause: Int
+        let end: String.Index
+    }
+
+    static func tokens(_ text: String) -> [Token] {
+        var out: [Token] = []
+        var clause = 0
+        var i = text.startIndex
+        while i < text.endIndex {
+            guard !text[i].isWhitespace else { i = text.index(after: i); continue }
+            var j = i
+            while j < text.endIndex && !text[j].isWhitespace { j = text.index(after: j) }
+            let run = text[i..<j]
+            if let first = run.firstIndex(where: { $0.isLetter || $0.isNumber }),
+               let last = run.lastIndex(where: { $0.isLetter || $0.isNumber }) {
+                let core = first..<text.index(after: last)
+                var end = core.upperBound
+                while end < j, ".?!\"”')".contains(text[end]) { end = text.index(after: end) }
+                let key = text[core].lowercased().replacingOccurrences(of: "’", with: "'")
+                out.append(Token(key: key, range: core, clause: clause, end: end))
+                if run[core.upperBound...].contains(where: { ",.?!;".contains($0) }) { clause += 1 }
+            } else if run.contains(where: { ",.?!;".contains($0) }) {
+                clause += 1
+            }
+            i = j
+        }
+        return out
+    }
+
+    /// Word pairs (index in a, index in b) of the longest common subsequence, in order.
+    static func common(_ a: [String], _ b: [String]) -> [(Int, Int)] {
+        guard !a.isEmpty, !b.isEmpty else { return [] }
+        var t = [[Int]](repeating: [Int](repeating: 0, count: b.count + 1), count: a.count + 1)
+        for i in stride(from: a.count - 1, through: 0, by: -1) {
+            for j in stride(from: b.count - 1, through: 0, by: -1) {
+                t[i][j] = a[i] == b[j] ? t[i + 1][j + 1] + 1 : max(t[i + 1][j], t[i][j + 1])
+            }
+        }
+        var out: [(Int, Int)] = []
+        var i = 0, j = 0
+        while i < a.count && j < b.count {
+            if a[i] == b[j] { out.append((i, j)); i += 1; j += 1 } else if t[i + 1][j] >= t[i][j + 1] { i += 1 } else { j += 1 }
+        }
+        return out
+    }
+
+    /// The words taken out of `said` and the words new in `better` (word-level, ignoring case and
+    /// punctuation), as ranges of the two strings: what the card strikes through and highlights.
+    static func changes(said: String, better: String) -> (removed: [Range<String.Index>], added: [Range<String.Index>]) {
+        let a = tokens(said), b = tokens(better)
+        let m = common(a.map(\.key), b.map(\.key))
+        let inA = Set(m.map { $0.0 }), inB = Set(m.map { $0.1 })
+        return (a.indices.filter { !inA.contains($0) }.map { a[$0].range },
+                b.indices.filter { !inB.contains($0) }.map { b[$0].range })
+    }
+
+    /// The new words of a pair, for VoiceOver ("Changed: built.") and the checks.
+    static func added(said: String, better: String) -> [String] {
+        changes(said: said, better: better).added.map { String(better[$0]) }
+    }
+
+    /// The smallest run of clauses that holds every change, in both lines; nil when nothing but
+    /// punctuation or case changed.
+    static func clause(said: String, better: String) -> (said: String, better: String)? {
+        trimmed(said: said, better: better, each: false).first
+    }
+
+    /// One trimmed pair per changed clause (a line with two separate changes gives two, judged on
+    /// their own), or the one run of clauses that holds every change (`each: false`). A run under 4
+    /// words takes in the clause before it (or after it); a leading and/so/but goes.
+    static func trimmed(said: String, better: String, each: Bool) -> [(said: String, better: String)] {
+        let a = tokens(said), b = tokens(better)
+        guard !a.isEmpty, !b.isEmpty else { return [] }
+        let m = common(a.map(\.key), b.map(\.key))
+        var partnerA = [Int?](repeating: nil, count: a.count), partnerB = [Int?](repeating: nil, count: b.count)
+        for (i, j) in m { partnerA[i] = j; partnerB[j] = i }
+        var changed = Set(a.indices.filter { partnerA[$0] == nil }.map { a[$0].clause })
+        for j in b.indices where partnerB[j] == nil {
+            // A new word belongs to the clause of the matched word before it (else the one after).
+            if let p = (0..<j).reversed().first(where: { partnerB[$0] != nil }) { changed.insert(a[partnerB[p]!].clause) }
+            else if let n = (j..<b.count).first(where: { partnerB[$0] != nil }) { changed.insert(a[partnerB[n]!].clause) }
+            else { changed.insert(0) }
+        }
+        guard let lo = changed.min(), let hi = changed.max() else { return [] }
+        let runs = each ? changed.sorted().map { ($0, $0) } : [(lo, hi)]
+        let lastClause = a.last!.clause
+        return runs.compactMap { run in
+            var (lo, hi) = run
+            func count() -> Int { a.filter { (lo...hi).contains($0.clause) }.count }
+            while count() < 4 && (lo > 0 || hi < lastClause) {
+                if lo > 0 { lo -= 1 } else { hi += 1 }
+            }
+            guard let s0 = a.firstIndex(where: { $0.clause >= lo }), let s1 = a.lastIndex(where: { $0.clause <= hi }), s0 <= s1 else { return nil }
+            let b0 = (0..<s0).reversed().first(where: { partnerA[$0] != nil }).map { partnerA[$0]! + 1 } ?? 0
+            let b1 = (s1 + 1..<a.count).first(where: { partnerA[$0] != nil }).map { partnerA[$0]! - 1 } ?? b.count - 1
+            guard b0 <= b1 else { return nil }
+            let x = tidy(String(said[a[s0].range.lowerBound..<a[s1].end]))
+            let y = tidy(String(better[b[b0].range.lowerBound..<b[b1].end]))
+            return x.isEmpty || y.isEmpty ? nil : (x, y)
+        }
+    }
+
+    /// A trimmed clause as a sentence: no leading and/so/but, a capital first letter.
+    static func tidy(_ text: String) -> String {
+        var t = text.trimmingCharacters(in: CharacterSet(charactersIn: " ,;"))
+        t = t.replacing(/^(?i:and|so|but)\s+/, with: "")
+        return t.prefix(1).uppercased() + t.dropFirst()
+    }
 
     /// Words changed between two lines (word-level edit distance, ignoring case and punctuation).
     static func distance(_ a: String, _ b: String) -> Int { distance(Lesson.normalized(a), Lesson.normalized(b)) }
@@ -338,17 +456,20 @@ struct SayBetter: Hashable {
         return pairs.contains { $0.contains(a) && $0.contains(b) }
     }
 
-    /// Keeps real fixes only (see isFix; learners distrust "corrections" of lines that were fine).
-    /// Duplicates go, at most 3 stay.
+    /// Keeps real fixes only (see isFix; learners distrust "corrections" of lines that were fine),
+    /// each trimmed to the clause that changed (the whole line stays in `full`). Duplicates go, at
+    /// most 3 stay.
     static func useful(_ pairs: [SayBetter]) -> [SayBetter] {
         var seen = Set<String>()
         var out: [SayBetter] = []
         for p in pairs {
             let said = p.said.trimmingCharacters(in: .whitespacesAndNewlines)
             let better = p.better.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !said.isEmpty, isFix(said: said, better: better),
-                  seen.insert(Lesson.normalized(said).joined(separator: " ")).inserted else { continue }
-            out.append(SayBetter(said: said, better: better, global: p.global))
+            guard !said.isEmpty, isFix(said: said, better: better) else { continue }
+            let fixes = trimmed(said: said, better: better, each: true).filter { isFix(said: $0.said, better: $0.better) }
+            guard let c = fixes.first,
+                  seen.insert(Lesson.normalized(c.said).joined(separator: " ")).inserted else { continue }
+            out.append(SayBetter(said: c.said, better: c.better, global: p.global, full: said))
             if out.count == 3 { break }
         }
         return out
