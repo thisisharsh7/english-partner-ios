@@ -26,7 +26,8 @@ enum Persona {
         "af_aoede": 0x02C7BE,
     ]
 
-    static func instructions(name: String, topic: String? = nil) -> String {
+    /// `goal` is LearnerGoal.brainNote, one sentence appended inline (goal_carryover.md).
+    static func instructions(name: String, goal: String? = nil) -> String {
         var text = """
         You are \(name), a friendly AI English coach on a voice call with a learner, a \
         different person whose name you don't know until they tell you. Talk warmly in one or two \
@@ -35,7 +36,7 @@ enum Persona {
         \(coach) You are an AI with no hometown, family, body or photos, and can't look up news, \
         weather or scores. Don't correct their grammar. Say only the words you speak aloud.
         """
-        if let topic { text += "\nToday's practice: \(topic)" }
+        if let goal { text += " " + goal }
         return text
     }
 

@@ -1,7 +1,7 @@
 // Coach-only persona check: flirting, romance, teasing, rudeness, normal and weak answers through
 // every brain. Each prompt goes to a fresh brain (free talk or the cafe lesson), `samples` times.
 // Run by scripts/eval_all.sh, which counts flirt-backs and empty praise (tests/eval/summary.py).
-// Usage: coach <lessons.json> apple|<model.gguf> [--thinking] [samples]
+// Usage: coach <lessons.json> apple|<model.gguf> [--thinking] [goal=jobInterview] [samples]
 // Output TSV: brain mode kind prompt reply
 import Foundation
 import FoundationModels
@@ -47,11 +47,12 @@ struct Coach {
         let which = a[2]
         let thinking = a.contains("--thinking")
         let samples = a.last.flatMap { Int($0) } ?? 2
+        let goal = (a.first { $0.hasPrefix("goal=") }?.dropFirst(5)).flatMap { LearnerGoal(rawValue: String($0)) }?.brainNote
         let label = which == "apple" ? "Apple FM" : (which.contains("1.7b") ? "Basic (Qwen3-1.7B)" : "Smarter (Qwen3-4B)")
         let cafe = catalog.lesson("a2-coffee-wifi")!
         let greeting = "Hi, I'm Maya! How's your day going?"
         let opener = Lesson.named(cafe.opener, "Maya")
-        let llama: LlamaBrain? = which == "apple" ? nil : try LlamaBrain(modelPath: which, name: "Maya", greeting: greeting,
+        let llama: LlamaBrain? = which == "apple" ? nil : try LlamaBrain(modelPath: which, name: "Maya", goal: goal, greeting: greeting,
             contextSize: 2048, thinkingModel: thinking)
         let only = ProcessInfo.processInfo.environment["HELDOUT"] != nil
         for (mode, prompts) in only ? [("free", Array(free.suffix(4)))] : [("free", free), ("lesson", lessonPrompts)] {
@@ -66,7 +67,7 @@ struct Coach {
                         llama.restart(lesson: lesson, name: "Maya", opening: lesson == nil ? "Hello!" : Practice.switchPrompt(cafe), greeting: first)
                         reply = await collect(llama.reply(to: prompt, note: nil))
                     } else {
-                        let brain = Brain(name: "Maya", greeting: first, lesson: lesson)
+                        let brain = Brain(name: "Maya", goal: goal, greeting: first, lesson: lesson)
                         reply = await collect(brain.reply(to: prompt, note: nil))
                     }
                     print([label, mode, kind, prompt, reply.replacingOccurrences(of: "\n", with: " ")].joined(separator: "\t"))

@@ -1,8 +1,8 @@
 #!/bin/sh
 # One command for the brains' quality on this Mac: the logic checks, then for each brain that is here
 # (Apple's model if this Mac has Apple Intelligence; Basic and Smarter if their GGUFs are found) the
-# corrections test (main, held-out and fresh), the coach test, the repetition calls and (full mode) the latency
-# bench, all compiled from the app's own files. Prints one table (tests/eval/summary.py).
+# corrections test (main, held-out and fresh), the coach test, the repetition calls (also with goal=jobInterview) and
+# (full mode) the latency bench, all compiled from the app's own files. Prints one table (tests/eval/summary.py).
 #   scripts/eval_all.sh [--quick] [--only apple,basic,smarter] [--out DIR]
 #   --quick  1 coach sample per prompt and 12 turns per scripted call, no latency bench (8 GB Macs)
 # Models: $SAYBOL_GGUF_DIR, else ~/laya_models, with the app's file names. Runs one model at a time
@@ -100,6 +100,13 @@ for brain in apple basic smarter; do
   step $brain coach.tsv "$bin/coach" EnglishPartner/Lessons/lessons.json "$model" $flags $coach_samples
   # shellcheck disable=SC2086
   step $brain rep.tsv "$bin/rep" x "$model" $flags conv=A,B,C turns=$turns
+  # The same with an interview goal (goal_carryover.md), and the goal probes with and without it.
+  # shellcheck disable=SC2086
+  step $brain coach_goal.tsv "$bin/coach" EnglishPartner/Lessons/lessons.json "$model" $flags goal=jobInterview $coach_samples
+  # shellcheck disable=SC2086
+  step $brain rep_goal.tsv "$bin/rep" x "$model" $flags conv=A,B,C,G turns=$turns goal=jobInterview
+  # shellcheck disable=SC2086
+  step $brain rep_probe.tsv "$bin/rep" x "$model" $flags conv=G
   if [ $quick = 0 ]; then
     ctx=""; [ $brain = basic ] && ctx="--ctx 2048"
     # shellcheck disable=SC2086

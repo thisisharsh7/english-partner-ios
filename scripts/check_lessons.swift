@@ -722,6 +722,48 @@ struct CheckLessons {
             p.setGoal(nil, day: nil, calendar: cal)
             expect(p.learnerGoal == nil && p.goalAsked == true, "skipped: no goal, not asked again")
 
+            // The goal in every brain's free-talk instructions (goal_carryover.md).
+            let noGoal = "You are Maya, a friendly AI English coach on a voice call with a learner, a different person whose name you don't know until they tell you. "
+                + "Talk warmly in one or two short, casual sentences with contractions. Answer their questions yourself; never repeat them back. "
+                + "If they joke, answer that exact thing lightly. You're their coach, never a date or partner, and never play one; if they flirt, "
+                + "kindly steer back to practice. Keep it teen-safe. Praise only a specific thing they said well, never out of habit or to flatter. "
+                + "If they mention hurting themselves or anyone, say you care and that they should talk to someone they trust. "
+                + "You are an AI with no hometown, family, body or photos, and can't look up news, weather or scores. "
+                + "Don't correct their grammar. Say only the words you speak aloud."
+            expect(Persona.instructions(name: "Maya") == noGoal && Persona.instructions(name: "Maya", goal: nil) == noGoal, "no goal: free talk unchanged")
+            let withGoal = Persona.instructions(name: "Maya", goal: LearnerGoal.jobInterview.brainNote)
+            let goalWords = withGoal.split(whereSeparator: { $0 == " " || $0 == "\n" }).count
+            expect(withGoal.contains("job interview") && !withGoal.contains("\"") && goalWords <= 156, "job interview goal in free talk, \(goalWords) words")
+            expect(withGoal.hasPrefix(noGoal), "the goal only adds a sentence")
+            expect(LearnerGoal.fun.brainNote == nil && LearnerGoal.everyday.brainNote == nil, "fun and everyday: free talk stays neutral")
+            for g in LearnerGoal.allCases {
+                let note = g.brainNote ?? ""
+                expect(!note.contains("\"") && !note.contains("(") && !note.contains("["), "\(g): no quotes or brackets in the note")
+            }
+
+            // A later call the same day, with a dated goal: offer again unless they said no today or offers are paused.
+            var later = LearnerProgress()
+            expect(!later.laterOfferDue(today, calendar: cal), "first call of the day: no later offer (the first-call offer runs)")
+            later.callStarted(today, calendar: cal)
+            expect(later.laterOfferDue(today, calendar: cal), "second call today: later offer")
+            later.offerDeclined(today, calendar: cal)
+            expect(later.offers?.lastDeclineDay == "2026-10-06" && !later.laterOfferDue(today, calendar: cal), "said no today: no later offer")
+            let nextDay = cal.date(byAdding: .day, value: 1, to: today)!
+            later.callStarted(nextDay, calendar: cal)
+            expect(later.laterOfferDue(nextDay, calendar: cal), "one no yesterday: offered again on a later call")
+            later.offerDeclined(nextDay, calendar: cal)
+            let dayAfter = cal.date(byAdding: .day, value: 2, to: today)!
+            later.callStarted(dayAfter, calendar: cal)
+            expect(later.offers?.pausedUntil != nil && !later.laterOfferDue(dayAfter, calendar: cal), "offers paused: no later offer")
+            let ret = Practice.goalReturn(intro, goal: .jobInterview, triedBefore: false)
+            expect(ret == "Hi again! More interview practice? Want to practise Tell me about yourself? It's about six minutes, or we can just chat.", "later call line: \(ret)")
+            expect(ret.contains(intro.title) && ret.contains("just chat") && !ret.contains("\""), "later call line names the lesson, keeps just chat")
+            expect(Practice.goalReturn(intro, goal: .jobInterview, triedBefore: true) == "Hi again! More interview practice? We can redo Tell me about yourself, or just chat.", "later call line, tried before")
+            expect(Practice.goalReturn(ielts, goal: .exam, triedBefore: false).hasPrefix("Hi again! More exam practice?"), "exam later call line")
+            let beforeDeclineDay = #"{"schema":1,"dailyGoalSeconds":300,"days":{},"lessons":{},"offers":{"lastCallDay":"2026-10-08","declines":1}}"#
+            let bd = try? JSONDecoder().decode(LearnerProgress.self, from: Data(beforeDeclineDay.utf8))
+            expect(bd?.offers?.declines == 1 && bd?.offers?.lastDeclineDay == nil, "offers saved before lastDeclineDay still load")
+
             // Storage
             let old = #"{"schema":1,"level":"A2","dailyGoalSeconds":300,"days":{"2026-10-01":90},"lessons":{}}"#
             let oldP = try! JSONDecoder().decode(LearnerProgress.self, from: Data(old.utf8))

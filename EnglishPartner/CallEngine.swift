@@ -306,7 +306,7 @@ final class CallEngine {
             let name = Persona.voices.first { $0.id == voiceId }?.name ?? "Maya"
             if voice?.isFallback == true { notice = "\(name)'s voice didn't load. Using an iPhone voice for now." }
             // Her greeting: an offer on the first call of the day (not after two declines in a row,
-            // for 3 days), or the lesson straight away with Start Practice Automatically.
+            // for 3 days; later calls too with an interview or exam goal), or the lesson straight away with Start Practice Automatically.
             let progress = ProgressStore.shared.progress
             let firstEver = progress.days.isEmpty && progress.lessons.isEmpty
             let goal = progress.learnerGoal
@@ -336,6 +336,12 @@ final class CallEngine {
                         ?? Practice.offer(pick, name: name, firstEver: firstEver, triedBefore: tried)
                     offerNow = Offer(lesson: pick, kind: .start)
                 }
+            } else if let goal, goal.event != nil, let pick, progress.laterOfferDue() {
+                // A later call today with an interview or exam ahead: offer its next lesson again,
+                // unless they said no today or offers are paused (goal_carryover.md).
+                let tried = (ProgressStore.shared.record(pick.id)?.attempts ?? 0) > 0
+                greeting = Practice.goalReturn(pick, goal: goal, triedBefore: tried)
+                offerNow = Offer(lesson: pick, kind: .start)
             }
             if autoLesson == nil, offerNow == nil {
                 UserDefaults.standard.set(greeting, forKey: "lastGreeting")  // never the same opener two calls running
@@ -355,7 +361,7 @@ final class CallEngine {
                     phase = .loading("Loading the Smarter brain…")
                     let path = ModelStore.shared.fileURL.path
                     llamaBrain = nil
-                    llamaBrain = try await Task.detached { try LlamaBrain(modelPath: path, name: name, greeting: greeting) }.value
+                    llamaBrain = try await Task.detached { try LlamaBrain(modelPath: path, name: name, goal: goal?.brainNote, greeting: greeting) }.value
                     brain = llamaBrain
                     usingSmarter = true
                 } else {
@@ -369,7 +375,7 @@ final class CallEngine {
                 let path = ModelStore.basic.fileURL.path
                 llamaBrain = nil
                 llamaBrain = try await Task.detached {
-                    try LlamaBrain(modelPath: path, name: name, greeting: greeting, contextSize: 2048, thinkingModel: true)
+                    try LlamaBrain(modelPath: path, name: name, goal: goal?.brainNote, greeting: greeting, contextSize: 2048, thinkingModel: true)
                 }.value
                 brain = llamaBrain
             }
@@ -378,7 +384,7 @@ final class CallEngine {
                     phase = .failed("Apple Intelligence is off.")
                     return
                 }
-                brain = Brain(name: name, greeting: greeting)
+                brain = Brain(name: name, goal: goal?.brainNote, greeting: greeting)
             }
             hints.backend = brain is LlamaBrain ? .canned : .apple
             self.lesson = nil

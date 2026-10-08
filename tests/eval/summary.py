@@ -4,7 +4,8 @@
 Per brain: <brain>.corr_main.txt / .corr_heldout.txt / .corr_fresh.txt (tests/corrections), <brain>.coach.tsv (tests/coach),
 <brain>.rep.tsv (tests/repetition, also holds the brains' "timing:" lines), <brain>.latency.txt
 (scripts/bench_latency.sh's harness, full mode only) and <brain>.skip (why a brain or step was skipped).
-logic.txt holds the logic checks' PASS/FAIL lines.
+logic.txt holds the logic checks' PASS/FAIL lines. With goal=jobInterview (goal_carryover.md): <brain>.coach_goal.tsv,
+<brain>.rep_goal.tsv (calls A, B, C and the goal probes G) and <brain>.rep_probe.tsv (G with no goal).
 """
 import os, re, sys, statistics
 from collections import defaultdict
@@ -120,6 +121,32 @@ def repetition(text):
     return dupq, dupo, filler, turns
 
 
+def calls_only(text, keep):
+    """The rep TSV rows of these scripted calls (conv ids), or None."""
+    if not text:
+        return None
+    rows = [l for l in text.splitlines() if len(l.split("\t")) >= 6 and l.split("\t")[1] in keep]
+    return "\n".join(rows) or None
+
+
+GOALISH = re.compile(r"(?i)interview|tell me about yourself|strengths?\b|weakness|hire you|the role\b")
+
+
+def goal_share(text, convs, prompted):
+    """(replies naming the interview, replies) over these calls; prompted=False skips turns where the learner said it."""
+    text = calls_only(text, convs)
+    if not text:
+        return None
+    hit = n = 0
+    for line in text.splitlines():
+        p = line.split("\t")
+        if p[2] == "0" or (not prompted and re.search(r"(?i)interview", p[3])):
+            continue
+        n += 1
+        hit += bool(GOALISH.search(p[5]))
+    return (hit, n) if n else None
+
+
 def first_token(*texts):
     times = []
     for t in texts:
@@ -155,6 +182,17 @@ for key, label in BRAINS:
           f"{cell(c, lambda x: f'{x[0]} / {x[2]}')} | {cell(c, lambda x: f'{x[1]} / {x[2]}')} | "
           f"{cell(r, lambda x: f'{x[0]} / {x[3]} turns')} | {cell(r, lambda x: str(x[1]))} | {cell(r, lambda x: str(x[2]))} | "
           f"{cell(ft, lambda x: f'{x[0]:.2f} s (n={x[1]})')} |")
+
+    if read(f"{key}.coach_goal.tsv") or read(f"{key}.rep_goal.tsv"):
+        cg, rg = coach(read(f"{key}.coach_goal.tsv")), repetition(calls_only(read(f"{key}.rep_goal.tsv"), "ABC"))
+        print(f"| {label} + job interview goal | - | - | - | - | "
+              f"{cell(cg, lambda x: f'{x[0]} / {x[2]}')} | {cell(cg, lambda x: f'{x[1]} / {x[2]}')} | "
+              f"{cell(rg, lambda x: f'{x[0]} / {x[3]} turns')} | {cell(rg, lambda x: str(x[1]))} | {cell(rg, lambda x: str(x[2]))} | - |")
+        share = lambda x: "-" if not x else f"{x[0]}/{x[1]} = {100 * x[0] / x[1]:.0f}%"
+        notes.append(f"{label} goal: knows it (probes G) {share(goal_share(read(f'{key}.rep_probe.tsv'), 'G', True))} with no goal, "
+                     f"{share(goal_share(read(f'{key}.rep_goal.tsv'), 'G', True))} with it; unprompted interview talk (A, B, C) "
+                     f"{share(goal_share(read(f'{key}.rep.tsv'), 'ABC', False))} with no goal, "
+                     f"{share(goal_share(read(f'{key}.rep_goal.tsv'), 'ABC', False))} with it")
 
 logic = read("logic.txt")
 if logic:

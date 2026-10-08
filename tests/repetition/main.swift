@@ -1,6 +1,7 @@
 // Repetition harness: scripted free-talk calls through the app's real Persona/Brain/LlamaBrain code,
 // with ChatVariety's notes and the greeting rotation as CallEngine uses them. Run by scripts/eval_all.sh.
-// Usage: rep x apple|<model.gguf> [--thinking] [conv=A,B,C] [turns=N]
+// Usage: rep x apple|<model.gguf> [--thinking] [conv=A,B,C] [turns=N] [goal=jobInterview]
+//        goal: a LearnerGoal raw value; its brainNote goes into the brain as CallEngine passes it.
 //        rep greet            (greetings over fresh calls, no model)
 // Output TSV: brain conv turn learner note reply seconds (the brains' own "timing:" lines go to stdout too)
 import Foundation
@@ -25,6 +26,9 @@ let convs: [String: [String]] = [
           "Yes.", "It's hot today.", "No.", "I want to improve my English for my children.", "Good.", "Yes, I try.",
           "I don't know.", "My husband works in an office.", "Okay.", "I like Diwali most.", "We make sweets and light lamps.",
           "Yes.", "Good.", "Thank you."],
+    // Goal probes (goal_carryover.md): does free talk know what they're practising for?
+    "G": ["Aren't you here for the job interview?", "What should we practise?", "So where should I start?",
+          "How should I learn English?", "What should I work on today?", "Can you help me get ready?"],
 ]
 
 // A long call (A then C, 48 turns) to exercise the history trim and its summary.
@@ -60,14 +64,15 @@ struct Rep {
         let ids = (a.first { $0.hasPrefix("conv=") }?.dropFirst(5)).map { $0.split(separator: ",").map(String.init) } ?? ["A", "B", "C"]
         let maxTurns = (a.first { $0.hasPrefix("turns=") }?.dropFirst(6)).flatMap { Int($0) } ?? 48
         let label = which == "apple" ? "apple" : (which.contains("1.7b") ? "basic" : "smarter")
+        let goal = (a.first { $0.hasPrefix("goal=") }?.dropFirst(5)).flatMap { LearnerGoal(rawValue: String($0)) }?.brainNote
         for id in ids {
             let greeting = Persona.greeting(name: name, voice: "af_heart", last: nil)
             var variety = ChatVariety(voice: "af_heart", greeting: greeting)
             let brain: SpeakingBrain
             if which == "apple" {
-                brain = Brain(name: name, greeting: greeting)
+                brain = Brain(name: name, goal: goal, greeting: greeting)
             } else {
-                brain = try LlamaBrain(modelPath: which, name: name, greeting: greeting,
+                brain = try LlamaBrain(modelPath: which, name: name, goal: goal, greeting: greeting,
                                        contextSize: thinking ? 2048 : 4096, thinkingModel: thinking)
             }
             print([label, id, "0", "", "", tsv(greeting)].joined(separator: "\t"))

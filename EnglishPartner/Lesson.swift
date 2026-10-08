@@ -55,6 +55,17 @@ enum LearnerGoal: String, CaseIterable, Identifiable {
 
     var isInterview: Bool { self == .jobInterview || self == .admissionInterview }
 
+    /// One sentence for every brain's free-talk instructions (goal_carryover.md). nil: free talk stays neutral.
+    var brainNote: String? {
+        switch self {
+        case .jobInterview: "They're preparing for a job interview; help them practise it whenever they like."
+        case .admissionInterview: "They're preparing for a college interview; help them practise it whenever they like."
+        case .exam: "They're preparing for an English speaking exam; help them practise it whenever they like."
+        case .workCalls: "They want to speak well on work calls."
+        case .everyday, .fun: nil
+        }
+    }
+
     /// Lessons offered first, in this order. Each key is a lesson id or a category. The rest of the
     /// catalogue follows in its default order.
     var firsts: [String] {
@@ -813,6 +824,13 @@ enum Practice {
             return "\(hello) \(lead) Let's warm up with \(titled(l)) Or we can just chat."
         }
         return "\(hello) \(lead) \(ask(l))"
+    }
+
+    /// A later call the same day, with a dated goal: short, no hello-again filler.
+    static func goalReturn(_ l: Lesson, goal: LearnerGoal, triedBefore: Bool) -> String {
+        let event = goal.event ?? "interview"
+        if triedBefore { return "Hi again! More \(event) practice? We can redo \(l.title), or just chat." }
+        return "Hi again! More \(event) practice? \(ask(l))"
     }
 
     /// The day after the interview or exam (or later): asked once, then the date is cleared. No offer.

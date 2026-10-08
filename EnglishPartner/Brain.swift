@@ -61,6 +61,8 @@ struct PraiseGate {
 final class Brain {
     private var instructions: String
     private var name: String
+    /// LearnerGoal.brainNote, kept for restarts back to free talk.
+    private let goal: String?
     /// How many entries after the instructions are example turns (0 in a lesson or after a trim).
     private var seeded = 0
     private var session: LanguageModelSession
@@ -88,10 +90,11 @@ final class Brain {
 
     /// `greeting` is what Maya already said to open the call. In a lesson she plays its scene with
     /// no generic example turns (they pull her out of the role), and the greeting is its opener.
-    init(name: String, topic: String? = nil, greeting: String, lesson: Lesson? = nil) {
-        let (text, entries) = Self.seed(name: name, topic: topic, lesson: lesson, opening: "Hello!", greeting: greeting)
+    init(name: String, goal: String? = nil, greeting: String, lesson: Lesson? = nil) {
+        let (text, entries) = Self.seed(name: name, goal: goal, lesson: lesson, opening: "Hello!", greeting: greeting)
         instructions = text
         self.name = name
+        self.goal = goal
         seeded = lesson == nil ? entries.count - 3 : 0
         session = LanguageModelSession(transcript: Transcript(entries: entries))
         session.prewarm()
@@ -102,10 +105,10 @@ final class Brain {
     }
 
     /// Instructions, example turns (free talk only) and her opening line as the answer to `opening`.
-    private static func seed(name: String, topic: String?, lesson: Lesson?, opening: String,
+    private static func seed(name: String, goal: String?, lesson: Lesson?, opening: String,
                              greeting: String) -> (String, [Transcript.Entry]) {
         let instructions = lesson.map { Persona.lessonInstructions(name: name, lesson: $0) }
-            ?? Persona.instructions(name: name, topic: topic)
+            ?? Persona.instructions(name: name, goal: goal)
         var entries: [Transcript.Entry] = [.instructions(Transcript.Instructions(
             segments: [.text(.init(content: instructions))], toolDefinitions: []))]
         if lesson == nil { entries += examples(name: name) }
@@ -136,7 +139,7 @@ final class Brain {
     /// (instructions can't change in a session), as `interrupted` does. Nothing said before carries
     /// over. Waits for a cancelled reply or a pending cut first; the next reply waits for this.
     func restart(lesson: Lesson?, name: String, opening: String, greeting: String) {
-        let (text, entries) = Self.seed(name: name, topic: nil, lesson: lesson, opening: opening, greeting: greeting)
+        let (text, entries) = Self.seed(name: name, goal: lesson == nil ? goal : nil, lesson: lesson, opening: opening, greeting: greeting)
         aside = nil
         lastLine = nil
         log = []

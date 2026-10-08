@@ -4,7 +4,28 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 8 Oct 2026 (up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 8 Oct 2026 (goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## The goal carries over to every call (8 Oct; goal_carryover.md)
+
+Owner chose "Job interview"; later free-talk calls were identical to no goal ("Aren't you here for the job
+interview?" got "I'm here to help you practice English."). Now:
+- `LearnerGoal.brainNote` (one sentence, nil for everyday/fun) is appended to `Persona.instructions(name:goal:)`
+  for every brain (Brain, LlamaBrain; CallEngine passes `goal?.brainNote`) and kept on `restart` back to free
+  talk. Free talk with no goal is byte for byte unchanged (asserted); with jobInterview it's 154 words.
+- Dated goals (interview, exam): a later call the same day opens with `Practice.goalReturn` ("Hi again! More
+  interview practice? Want to practise Tell me about yourself? ...", or "We can redo X, or just chat." if tried)
+  as a start offer, unless `Offers.lastDeclineDay` is today or offers are paused (`laterOfferDue`). Asserts in
+  check_lessons. Ported to the Mac app.
+- Eval: tests/coach and tests/repetition take `goal=jobInterview`; eval_all.sh runs coach and rep with it plus
+  the goal probes (conv G) with and without, and summary.py prints a goal row and the knows-the-goal /
+  unprompted-interview shares. Baseline (Apple, quick, before): false corrections 1/92, recall 100/100/91%,
+  repeated questions 0/32 turns, openers 4, filler 0, first token 6.93 s; coach lost (FoundationModels hung
+  87 min) and rep incomplete (a 35 min stall, killed). The after run wasn't done (Apple's model stalled for
+  minutes at a time on this 8 GB Mac); no GGUFs here for Basic/Smarter. **To do:** run
+  `scripts/eval_all.sh --quick` on a Mac with room and check knows-goal ≥80%, unprompted interview ≤15%.
+- On the phone (not installed: a console log was being recorded): a second call the same day should open
+  with "More interview practice?"; a no gives free talk with no more offers that day.
 
 ## "Up next" card for a returning learner (8 Oct; returning_start_competitors.md 6)
 

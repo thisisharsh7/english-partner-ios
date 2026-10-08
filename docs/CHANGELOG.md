@@ -5,6 +5,10 @@ people would notice (the full list is `git log`).
 
 ## 8 Oct 2026
 
+- She now remembers what you're practising for in every chat, not just the first call of the day. Ask
+  "aren't you here for my job interview?" or "what should we practise?" and she knows.
+- With an interview or exam coming up, later calls the same day open with "Hi again! More interview
+  practice?" and the next lesson. Say no and she won't ask again that day.
 - From your second visit, the start screen shows what you're working towards and what's next, for
   example "Job interview · in 3 days" with "Tell me about yourself · 6 min".
   Tap the card to start that lesson, or the pencil to change your goal; your finished lessons stay.

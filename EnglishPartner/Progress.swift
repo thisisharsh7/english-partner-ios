@@ -32,6 +32,7 @@ struct LearnerProgress: Codable, Equatable {
         var lastCallDay: String?               // day key of the last call placed
         var declines = 0                       // offers declined in a row
         var pausedUntil: String?               // no offers before this day key
+        var lastDeclineDay: String?            // day key of the last no (optional: older files lack it)
     }
     static let declinesToPause = 2
     static let pauseDays = 3
@@ -48,6 +49,13 @@ struct LearnerProgress: Codable, Equatable {
         return Self.dayKey(date, calendar: calendar) >= until
     }
 
+    /// A later call today, with a dated goal: offer again unless they said no today or offers are paused.
+    func laterOfferDue(_ date: Date = Date(), calendar: Calendar = .current) -> Bool {
+        let today = Self.dayKey(date, calendar: calendar)
+        guard !firstCallToday(date, calendar: calendar), offers?.lastDeclineDay != today else { return false }
+        return offers?.pausedUntil.map { today >= $0 } ?? true
+    }
+
     mutating func callStarted(_ date: Date = Date(), calendar: Calendar = .current) {
         var o = offers ?? Offers()
         o.lastCallDay = Self.dayKey(date, calendar: calendar)
@@ -58,6 +66,7 @@ struct LearnerProgress: Codable, Equatable {
     mutating func offerDeclined(_ date: Date = Date(), calendar: Calendar = .current) {
         var o = offers ?? Offers()
         o.declines += 1
+        o.lastDeclineDay = Self.dayKey(date, calendar: calendar)
         if o.declines >= Self.declinesToPause {
             o.declines = 0
             let resume = calendar.date(byAdding: .day, value: Self.pauseDays + 1, to: calendar.startOfDay(for: date))!

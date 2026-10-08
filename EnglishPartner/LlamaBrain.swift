@@ -39,6 +39,8 @@ final class LlamaBrain: SpeakingBrain, @unchecked Sendable {
     /// The whole call as (learner, her reply), for a summary of the turns a rebuild drops.
     private var log: [(learner: String, reply: String)] = []
     private let contextSize: Int32
+    /// LearnerGoal.brainNote in free talk, kept for restarts back to it.
+    private let goal: String?
     /// Where Maya's reply starts. Qwen3 small models think out loud unless given an empty thinking
     /// block (what their chat template does with thinking off).
     private let replyStart: String
@@ -51,9 +53,10 @@ final class LlamaBrain: SpeakingBrain, @unchecked Sendable {
     /// the defaults are the Smarter brain (Qwen3-4B-Instruct-2507, no thinking mode).
     /// In a `lesson` she plays its scene: lesson instructions, no generic example turns, and the
     /// lesson's opener as `greeting`.
-    init(modelPath: String, name: String, greeting: String, lesson: Lesson? = nil, contextSize: Int32 = 4096,
+    init(modelPath: String, name: String, goal: String? = nil, greeting: String, lesson: Lesson? = nil, contextSize: Int32 = 4096,
          thinkingModel: Bool = false) throws {
         self.contextSize = contextSize
+        self.goal = goal
         replyStart = "<|im_start|>assistant\n" + (thinkingModel ? "<think>\n\n</think>\n\n" : "")
         llama_backend_init()
         var mparams = llama_model_default_params()
@@ -77,15 +80,15 @@ final class LlamaBrain: SpeakingBrain, @unchecked Sendable {
         llama_sampler_chain_add(sampler, llama_sampler_init_dist(UInt32.random(in: 0...UInt32.max)))
         plainSampler = llama_sampler_init_greedy()
 
-        prefix = Self.seed(name: name, lesson: lesson, opening: "Hello!", greeting: greeting)
+        prefix = Self.seed(name: name, goal: goal, lesson: lesson, opening: "Hello!", greeting: greeting)
         try queue.sync { try decode(tokenize(prefix)) }
     }
 
     /// Instructions, example turns (free talk only) and her opening line as the answer to `opening`.
-    private static func seed(name: String, lesson: Lesson?, opening: String, greeting: String) -> String {
+    private static func seed(name: String, goal: String?, lesson: Lesson?, opening: String, greeting: String) -> String {
         var text = chatml("system", lesson.map {
             Persona.lessonInstructions(name: name, lesson: $0) + "\n" + Persona.safety + " " + Persona.lessonSafety
-        } ?? (Persona.instructions(name: name) + "\n" + Persona.safety))
+        } ?? (Persona.instructions(name: name, goal: goal) + "\n" + Persona.safety))
         for (learner, reply) in lesson == nil ? Persona.exampleTurns() : [] {
             text += chatml("user", learner) + chatml("assistant", reply.replacingOccurrences(of: "{name}", with: name))
         }
@@ -95,7 +98,7 @@ final class LlamaBrain: SpeakingBrain, @unchecked Sendable {
     /// Clears the KV cache and prefills the new scene on the queue, after any cancelled generation
     /// has stopped, while she speaks the bridge line and opener (a few seconds of audio).
     func restart(lesson: Lesson?, name: String, opening: String, greeting: String) {
-        let text = Self.seed(name: name, lesson: lesson, opening: opening, greeting: greeting)
+        let text = Self.seed(name: name, goal: goal, lesson: lesson, opening: opening, greeting: greeting)
         queue.async {
             let start = Date()
             self.prefix = text
