@@ -4,7 +4,7 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 8 Oct 2026 (up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 8 Oct 2026 (up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
 
 ## "Up next" card for a returning learner (8 Oct; returning_start_competitors.md 6)
 
@@ -74,7 +74,7 @@ brain's, in order ("That's nice. I also like cricket. Do you play it?" -> "That'
 when it left words out, the brain's history is rolled back to what she said with `interrupted(heard:)`
 once her audio ends (a barge-in does this already). Log: `brain: reply capped for the level`. Level:
 `lesson?.level ?? progress.level`, as `applyLevel` uses. Partial: `progress.level` is never set on the
-committed tree, so today it fires only in A1/A2 lessons; the uncommitted "How comfortable are you speaking
+committed tree, so today it fires only in A1/A2 lessons; the "How comfortable are you speaking
 English?" sheet stores its answer as `progress.level` (Just starting = A2), so it applies to free talk with
 no further wiring. B1/B2 replies are untouched. Checks: check_lessons (13 cap asserts), all others, compile.
 Eval: Basic can't run on this Mac (no GGUF); the eval is free talk at B1, where the cap never fires. Not on
@@ -132,7 +132,7 @@ fired on macOS 26.6), offsets in bytes; each word's letters map to the avatar's 
 letter. The call shows "<Name>'s voice didn't load. Using an iPhone voice for now." (notice slot) and the next
 call tries Kokoro again. `-forceSystemVoice YES` skips Kokoro for testing. Mac test (compact voices only):
 Samantha / Daniel / Rishi rendered with word timings, ~0.25 s a line after a ~1 s first one (warmed in
-load). The Mac has no female en-IN voice, so Priya got Samantha. Not on the phone yet. Mac port not done.
+load). The Mac has no female en-IN voice, so Priya got Samantha. Not on the phone yet. Ported to the Mac (6 Oct).
 
 ## Apple's token count decides when the Standard brain trims (6 Oct; audit switch 3)
 
@@ -162,7 +162,7 @@ rebuilt whatever `.shouldResume` says; if that isn't allowed yet (app in the bac
 ends (`audioLost`) with "The call stopped because the phone needed its audio. Start a new one any time." on
 the start screen. Logs: `audio: ...`. Checks: all logic checks, compile. Not on the phone yet: take a phone call
 mid-call (answer and decline), Siri, an alarm, AirPods in and out mid-reply, Control Center route switch; watch
-the learner level with AirPods (the tuned level is from the phone's mic). Mac port not done.
+the learner level with AirPods (the tuned level is from the phone's mic). Ported to the Mac (6 Oct).
 
 ## Safety replies and helpline card (5 Oct; spec: safety_policy_offline.md, "before TestFlight" items)
 
@@ -189,7 +189,7 @@ regions, lines pass Brain.unsafe, recap filter, no violent lesson), all others, 
 live in check_lessons, not a new check_safety script (it already compiles Brain, Lesson and the catalogue);
 Safety keeps its own `padded`. Not done (spec, not before-TestFlight or owner work): site FAQ entry,
 testflight.md reviewer note, "Report" menu label, Settings > About > Safety, AASRA/CA/AU numbers. Not on
-the phone yet: say the 12 trigger lines and 10 idioms on each brain (spec 5.7); Mac port not done.
+the phone yet: say the 12 trigger lines and 10 idioms on each brain (spec 5.7); ported to the Mac (6 Oct).
 
 ## Silence ladder (5 Oct; spec: spec_silence_ladder.md)
 
@@ -210,7 +210,7 @@ from code. No = "Okay, no rush." and only the last rung. Free talk "something el
 Dropped turns: "umm" restarts the count (fired rungs stay), a TV changes nothing. `avatar.nudge()` (soft
 nod, or blink and tilt at level 2). Auto-opened hints aren't counted as hints used until a chip tap or a
 played hint. Logs: `silence: ...`. Checks: check_turn_gate (20 ladder asserts), all others, compile; prompts
-unchanged except the rephrase note. Not on the phone yet: device test list in the spec section 10; Mac port not done.
+unchanged except the rephrase note. Not on the phone yet: device test list in the spec section 10; Ported to the Mac (6 Oct).
 
 ## "What are you practising for?" (4 Oct; spec: spec_practice_goal.md)
 
@@ -225,7 +225,7 @@ toggle). Greeting and offers are fixed lines (`Practice.lead`, `goalOffer`, `fol
 `nextOffer(_:goal:)`), no Persona change: "Your interview is in three days. Want to practise Tell me about
 yourself? ...", interview today/tomorrow = Tell me about yourself again (quick mode), a past date gets "How
 did it go?" once and the date is cleared. Offer order by goal (`LessonCatalog.ordered(for:)`, `pick`,
-`next`); the in-call lesson menu is unchanged. When the level question (uncommitted "any learner" work)
+`next`); the in-call lesson menu is unchanged. When the level question ("any learner" work)
 lands, the sheet order is level, goal, tune and the Settings row goes right after My Level. privacy.html
 bullet added. Checks: check_lessons (order, wording, past date, storage), compile. Not on the phone yet; Mac
 port not done.
@@ -242,7 +242,7 @@ Practice Stats opens a preview (header, footer, Copy, Share in the toolbar); Res
 the practice log. privacy.html and testflight.md updated (label stays Data Not Collected). Accent in the
 summary comes from the speech locale (en-IN = Indian) until My Accent lands. Checks: check_lessons (exact
 summary, cap, key allowlist, old/bad files, reset, first-use fallback), compile. No in-app day-7 nudge
-(spec section 5, build 2 only). Not on the phone yet; Mac port not done.
+(spec section 5, build 2 only). Not on the phone yet; Ported to the Mac (6 Oct).
 
 ## Times spoken in the recap, streak out (4 Oct; spec: spec_spoken_turns_recap.md)
 
@@ -256,6 +256,29 @@ The daily streak is gone: `LearnerProgress.streak` removed, `streakSeconds` -> `
 progress.json unchanged (old files load; assert). Checks: check_lessons (new turns-line, days-spoken and
 old-file asserts), compile. Not on the phone yet; Mac app port not done (spec section 7). Open point:
 "you spoke 2:40" then "You spoke 14 times" repeats "spoke" (owner: keep as is).
+
+## Any learner (3 Oct, NOT committed; tracking: scratchpad tracking/any_learner.md)
+
+Owner-approved queue items 1-3. Persona (free talk + lessons) and the hint prompt say "a learner", not
+"a learner from India"; Indian characters keep Namaste and their topics; recap popover says regional
+English like Indian English is fine. Speech locale: `SpeechAccent` (SpeechLocale.swift, pure, asserts in
+check_lessons) picks the override (Settings > Listening > My Accent: Automatic / Indian / American /
+British / Australian, shown only if the recogniser supports it; UserDefaults `speechAccent`), else
+en-<region> if supported (en-IN, en-GB, en-AU, en-CA...), else an English preferred language, else en-US.
+`Transcriber.prepare` picks it per call, checks installedLocales for it and downloads that asset
+(releases an old reserved locale if at the limit). Level: before the first call the tune sheet opens
+with "How comfortable are you speaking English?" (Just starting / Getting there / Pretty comfortable ->
+A2 / B1 / B2 via `SpeakingComfort`, Progress.swift); Skip or swipe stores B1 so it's asked once; then
+the one-time tuning as before. Settings > Listening > My Level changes it; Reset clears both (progress
+file, UserDefaults). CallEngine.applyLevel already reads progress.level (A2 = beginner pacing, hint
+level). Quick eval, Basic (Qwen3-1.7B), before -> after: flirt-backs 0 -> 0 /22, empty praise 3 -> 3 /22,
+repeated questions 2 -> 3 /36 turns, repeated openers 5 -> 4, corrections main/held-out unchanged 100%
+(after-run fresh step hung and was skipped; corrections don't use the persona). Logic checks and compile
+pass. Not on the phone yet (unavailable); not ported to the Mac app. Lesson scenes still set in India (Mumbai airport,
+"colleague from the India office" in Office English) were left as scenes.
+With the 4-5 Oct features on top (committed 8 Oct): the sheet is level, then goal, then tuning
+(`TuneView` askLevel / askGoal / tuneAfter); Settings > Listening order is Tune, My Accent, My Level,
+What I'm Practising For; Copy My Practice Stats shows `SpeechAccent.current().title` as the accent.
 
 ## She watches you (3 Oct; spec: character_watching_presence.md items 1-4)
 

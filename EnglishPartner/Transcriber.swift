@@ -1,14 +1,15 @@
 import AVFoundation
 import Speech
 
-/// Live speech-to-text with Apple's on-device SpeechAnalyzer, Indian English.
+/// Live speech-to-text with Apple's on-device SpeechAnalyzer, in the learner's English (SpeechAccent).
 /// Ported from the Mac app's asr/apple_stream.swift: one analyzer per learner turn,
 /// word-by-word partials, and the final text ~0.1-0.3 s after the turn ends. The next turn's
 /// analyzer is built and prepared as soon as one ends, so the first words of an interruption
 /// don't wait for a cold start.
 /// Chosen after testing on the learner's voice: it keeps their real mistakes.
 final class Transcriber {
-    static let locale = Locale(identifier: "en-IN")
+    /// Chosen by `prepare` at the start of each call (Settings > My Accent, else the phone's region).
+    private(set) static var locale = Locale(identifier: "en-US")
 
     private var transcriber: SpeechTranscriber?
     private var analyzer: SpeechAnalyzer?
@@ -19,12 +20,28 @@ final class Transcriber {
     private var outFormat: AVAudioFormat?
     var onPartial: ((String) -> Void)?
 
-    /// Download the language model once (needs internet the first time).
+    /// The English variants this phone's recogniser supports (BCP-47), for the locale and Settings.
+    static func supported() async -> Set<String> {
+        Set(await SpeechTranscriber.supportedLocales.map { $0.identifier(.bcp47) }.filter { $0.hasPrefix("en-") })
+    }
+
+    /// Pick the locale for this call and download its language model once (needs internet the first time).
     static func prepare() async throws {
+        let id = SpeechAccent.choose(.current(), region: Locale.current.region?.identifier,
+                                     preferred: Locale.preferredLanguages, supported: await supported())
+        locale = Locale(identifier: id)
+        print("speech locale \(id)")
         let probe = SpeechTranscriber(locale: locale, preset: .progressiveTranscription)
-        if !(await SpeechTranscriber.installedLocales).contains(where: { $0.identifier(.bcp47) == "en-IN" }),
-           let request = try await AssetInventory.assetInstallationRequest(supporting: [probe]) {
-            try await request.downloadAndInstall()
+        if !(await SpeechTranscriber.installedLocales).contains(where: { $0.identifier(.bcp47) == id }) {
+            // A few locales can be reserved per app; free one we no longer use rather than fail.
+            let reserved = await AssetInventory.reservedLocales
+            if reserved.count >= AssetInventory.maximumReservedLocales,
+               let old = reserved.first(where: { $0.identifier(.bcp47) != id }) {
+                _ = await AssetInventory.release(reservedLocale: old)
+            }
+            if let request = try await AssetInventory.assetInstallationRequest(supporting: [probe]) {
+                try await request.downloadAndInstall()
+            }
         }
     }
 

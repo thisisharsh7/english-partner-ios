@@ -893,6 +893,28 @@ struct CheckLessons {
             expect(cap.pass("Yes, I see,") == ["Yes, I see,"], "first piece out at once")
         }
 
+        // The level question: three answers to A2 / B1 / B2, and back for Settings (unset reads as B1).
+        expect(SpeakingComfort.starting.level == .a2 && SpeakingComfort.gettingThere.level == .b1
+               && SpeakingComfort.comfortable.level == .b2, "comfort answers map to A2 / B1 / B2")
+        for c in SpeakingComfort.allCases { expect(SpeakingComfort(c.level) == c, "comfort round trip: \(c)") }
+        expect(SpeakingComfort(nil) == .gettingThere && SpeakingComfort(.a1) == .starting, "unset is B1, A1 is starting")
+
+        // The speech locale: override, then region, then preferred languages, else en-US.
+        let speech: Set<String> = ["en-AU", "en-CA", "en-GB", "en-IN", "en-US"]
+        expect(SpeechAccent.choose(.automatic, region: "IN", preferred: ["en-US"], supported: speech) == "en-IN", "India: en-IN")
+        expect(SpeechAccent.choose(.automatic, region: "GB", preferred: ["en-GB"], supported: speech) == "en-GB", "UK: en-GB")
+        expect(SpeechAccent.choose(.automatic, region: "AU", preferred: [], supported: speech) == "en-AU", "Australia: en-AU")
+        expect(SpeechAccent.choose(.automatic, region: "US", preferred: ["en-US"], supported: speech) == "en-US", "US: en-US")
+        expect(SpeechAccent.choose(.automatic, region: "DE", preferred: ["de-DE"], supported: speech) == "en-US", "unknown: en-US")
+        expect(SpeechAccent.choose(.automatic, region: nil, preferred: [], supported: speech) == "en-US", "no region: en-US")
+        expect(SpeechAccent.choose(.automatic, region: "DE", preferred: ["de-DE", "en-GB"], supported: speech) == "en-GB",
+               "English in the preferred languages when the region has none")
+        expect(SpeechAccent.choose(.british, region: "IN", preferred: ["en-IN"], supported: speech) == "en-GB", "override wins")
+        expect(SpeechAccent.choose(.indian, region: "US", preferred: ["en-US"], supported: speech) == "en-IN", "override wins (Indian)")
+        expect(SpeechAccent.choose(.australian, region: "IN", preferred: [], supported: ["en-IN", "en-US"]) == "en-IN",
+               "an unsupported override falls back to automatic")
+        expect(SpeechAccent.choose(.automatic, region: "IN", preferred: [], supported: []) == "en-US", "nothing supported: en-US")
+
         print(failures == 0 ? "All lesson checks passed." : "\(failures) check(s) failed.")
         exit(failures == 0 ? 0 : 1)
     }

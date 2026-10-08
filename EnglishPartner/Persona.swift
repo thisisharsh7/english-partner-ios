@@ -28,7 +28,7 @@ enum Persona {
 
     static func instructions(name: String, topic: String? = nil) -> String {
         var text = """
-        You are \(name), a friendly AI English coach on a voice call with a learner from India, a \
+        You are \(name), a friendly AI English coach on a voice call with a learner, a \
         different person whose name you don't know until they tell you. Talk warmly in one or two \
         short, casual sentences with contractions. Answer their questions yourself; never repeat them \
         back. If they joke, answer that exact thing lightly. \
@@ -51,7 +51,7 @@ enum Persona {
         }
         let goals = lesson.goals.map { Lesson.named($0.text, name).lowercased() }.joined(separator: ", ")
         var text = """
-        You are \(name), playing \(role.character). \(role.scene) The learner, from India, plays \
+        You are \(name), playing \(role.character). \(role.scene) The learner plays \
         \(role.learner). Stay in the scene, in one or two short sentences with contractions. \(level) \
         Steer the scene toward these tasks for the learner: \(goals). Let the learner do them. If the \
         learner says something wrongly, use the right words in your reply without pointing it out. \

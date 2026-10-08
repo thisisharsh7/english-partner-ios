@@ -147,6 +147,39 @@ struct LearnerProgress: Codable, Equatable {
     }
 }
 
+/// The one-time question before the first call, "How comfortable are you speaking English?", and
+/// Settings > My Level: sets `LearnerProgress.level`, which free talk uses for hints and pacing.
+/// Skipping stores B1 (the default), so it's asked once; Reset clears it with the progress file.
+enum SpeakingComfort: String, CaseIterable, Identifiable {
+    case starting, gettingThere, comfortable
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .starting: "Just starting"
+        case .gettingThere: "Getting there"
+        case .comfortable: "Pretty comfortable"
+        }
+    }
+
+    var level: Level {
+        switch self {
+        case .starting: .a2
+        case .gettingThere: .b1
+        case .comfortable: .b2
+        }
+    }
+
+    /// For Settings: the stored level as one of the three answers (unset counts as B1).
+    init(_ level: Level?) {
+        switch level {
+        case .a1?, .a2?: self = .starting
+        case .b2?: self = .comfortable
+        default: self = .gettingThere
+        }
+    }
+}
+
 /// Loads progress.json at launch and writes it after every change (a few KB, atomic writes).
 @MainActor @Observable
 final class ProgressStore {

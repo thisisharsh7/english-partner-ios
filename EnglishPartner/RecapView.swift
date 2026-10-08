@@ -99,7 +99,7 @@ struct CallRecapView: View {
                 .padding(.vertical, -12)  // 44 pt to tap without making the row taller
                 .accessibilityLabel("About these suggestions")
                 .popover(isPresented: $showInfo) {
-                    Text("Suggestions, not the only right way. Indian English forms are fine.")
+                    Text("Suggestions, not the only right way. Regional English, like Indian English, is fine.")
                         .font(.subheadline).padding(16).frame(width: 260)
                         .presentationCompactAdaptation(.popover)
                 }

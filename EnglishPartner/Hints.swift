@@ -304,7 +304,7 @@ enum Hints {
     /// Short, direct, no quoted phrases (Apple's model copies them), under ~120 words.
     static func instructions(level: HintLevel) -> String {
         """
-        You help an English learner from India who is on a voice call with a friendly tutor. Suggest \
+        You help an English learner who is on a voice call with a friendly tutor. Suggest \
         short replies the learner could say next, in the learner's own voice. The learner is \
         \(level.describe). Use simple, everyday words and keep each reply under ten words. Contractions \
         are fine. Don't invent names, places or facts about the learner; use general words like my city \

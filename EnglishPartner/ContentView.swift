@@ -34,8 +34,11 @@ struct ContentView: View {
     @AppStorage(SpeakingSpeed.key) private var speakingSpeed = SpeakingSpeed.normal.rawValue
     @AppStorage(VoiceLevel.enrolledKey) private var tunedLevel: Double?
     @State private var tuneBeforeCall = false  // the one-time "Tune to your voice" before the first call
-    @State private var askGoal = false  // that sheet starts with the one-time "What are you practising for?"
+    @State private var askLevel = false  // that sheet starts with the one-time level question
+    @State private var askGoal = false  // then the one-time "What are you practising for?"
     @State private var tuneAfter = true  // and goes on to tuning (not when that was offered before)
+    @AppStorage(SpeechAccent.key) private var speechAccent = SpeechAccent.automatic
+    @State private var speechLocales: Set<String> = []  // the recogniser's English variants, for My Accent
     @State private var pendingCall: (() -> Void)?
     @State private var tuneInSettings = false
     @State private var micMode = MicMode.name
@@ -94,7 +97,7 @@ struct ContentView: View {
             pendingCall = nil
             go?()  // the call starts whether they tuned or skipped
         }) {
-            TuneView(call: call, beforeCall: true, askGoal: askGoal, tuneAfter: tuneAfter) { tuneBeforeCall = false }
+            TuneView(call: call, beforeCall: true, askLevel: askLevel, askGoal: askGoal, tuneAfter: tuneAfter) { tuneBeforeCall = false }
                 .presentationDetents([.large])
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
@@ -191,17 +194,19 @@ struct ContentView: View {
     }
 
     /// Every call opens as a video call with the chosen character; `practise` (from the recap) starts
-    /// that lesson right after her greeting. Before the first call, one sheet asks what the learner is
-    /// practising for and then offers "Tune to your voice", each once and skippable.
+    /// that lesson right after her greeting. Before the first call, one sheet asks the learner's level and
+    /// what they're practising for, then offers "Tune to your voice", each once and skippable.
     private func startCall(practise: Lesson? = nil) {
         call.recap = nil
         videoMode = true
         let go = { Task { await call.start(practise: practise) } }
         let defaults = UserDefaults.standard
+        let needsLevel = ProgressStore.shared.progress.level == nil
         let needsGoal = ProgressStore.shared.progress.goalAsked != true
         let needsTune = !defaults.bool(forKey: VoiceLevel.offeredKey) && VoiceLevel.enrolled() == nil
-        guard needsGoal || needsTune else { _ = go(); return }
+        guard needsLevel || needsGoal || needsTune else { _ = go(); return }
         if needsTune { defaults.set(true, forKey: VoiceLevel.offeredKey) }
+        askLevel = needsLevel
         askGoal = needsGoal
         tuneAfter = needsTune
         pendingCall = { _ = go() }
@@ -533,6 +538,26 @@ struct ContentView: View {
                 Text("\(name) only answers a voice as loud as yours.")
             }
             Section {
+                Picker("My Accent", selection: $speechAccent) {
+                    ForEach(SpeechAccent.allCases.filter { a in
+                        a == speechAccent || a.locale.map { speechLocales.contains($0) } ?? true
+                    }) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.menu)
+            } footer: {
+                Text("Helps \(name) understand you, from the next call.")
+            }
+            Section {
+                Picker("My Level", selection: Binding(
+                    get: { SpeakingComfort(ProgressStore.shared.progress.level) },
+                    set: { c in ProgressStore.shared.update { $0.level = c.level } })) {
+                    ForEach(SpeakingComfort.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.menu)
+            } footer: {
+                Text("Sets the hints and how long \(name) waits.")
+            }
+            Section {
                 NavigationLink { GoalSettingsView() } label: {
                     LabeledContent("What I'm Practising For", value: ProgressStore.shared.progress.learnerGoal?.short ?? "Not set")
                 }
@@ -570,6 +595,7 @@ struct ContentView: View {
             }
         }
         .onAppear { micMode = MicMode.name }
+        .task { speechLocales = await Transcriber.supported() }
         .navigationTitle("Listening")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -1160,7 +1186,7 @@ extension PracticeSummary.Env {
         }
         let brain = call.brainChoice == .smarter ? "Smarter" : (CallEngine.appleBrainAvailable ? "Standard" : "Basic")
         let level = ProgressStore.shared.progress.level?.rawValue ?? "B1 (not set)"
-        let accent = Transcriber.locale.identifier(.bcp47) == "en-IN" ? "Indian" : Transcriber.locale.identifier(.bcp47)
+        let accent = SpeechAccent.current().title
         return Self(version: info?["CFBundleShortVersionString"] as? String ?? "?",
                     build: info?["CFBundleVersion"] as? String ?? "?",
                     model: model, os: UIDevice.current.systemVersion, brain: brain, level: level,

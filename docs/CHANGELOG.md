@@ -75,6 +75,11 @@ people would notice (the full list is `git log`).
 
 ## 3 Oct 2026
 
+- Saybol for any learner (uncommitted). She no longer assumes you're from India. Speech recognition
+  listens for the English of your phone's region (Indian in India, British in the UK, Australian,
+  Canadian and more, American otherwise), or the accent you pick in Settings > Listening > My Accent.
+  Before your first call one quick question, "How comfortable are you speaking English?", sets the
+  hints and how long she waits; change it any time in Settings > Listening > My Level.
 - Better "say it better" tips (uncommitted). The recap now catches many more everyday mistakes on every
   brain, Basic most of all (two breads, I am engineer, Where you are going?, I have sent it yesterday,
   He can speaks, There is two cars), and never "corrects" Indian English like prepone, revert back or

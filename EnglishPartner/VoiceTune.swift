@@ -161,20 +161,55 @@ struct TuneView: View {
     let call: CallEngine
     /// Before the first call: "Skip" and "Start the call" instead of "Cancel" and "Done".
     var beforeCall = false
-    /// Before a call: "What are you practising for?" first (once, skippable).
+    /// Before the first call: "How comfortable are you speaking English?" comes first (once, skippable).
+    var askLevel = false
+    /// Then "What are you practising for?" (once, skippable).
     var askGoal = false
-    /// After the question, go on to tuning (false when tuning was offered before).
+    /// After the questions, go on to tuning (false when tuning was offered before).
     var tuneAfter = true
     /// The goal step's title: "Welcome" before the first call, "Your Goal" from the start screen's card.
     var title = "Welcome"
     let finish: () -> Void
     @State private var tune = VoiceTune()
+    @State private var levelAnswered = false
     @State private var goalAnswered = false
     @State private var pendingGoal: LearnerGoal?  // tapped, waiting for "When is it?"
     @State private var goalDate = Calendar.current.date(byAdding: .day, value: 3, to: Date()) ?? Date()
 
     var body: some View {
-        if askGoal && !goalAnswered { goalStep } else { tuneStep }
+        if askLevel && !levelAnswered { levelStep } else if askGoal && !goalAnswered { goalStep } else { tuneStep }
+    }
+
+    /// Three answers, no test: sets the level for hints and pacing. Skip keeps the default (B1).
+    private var levelStep: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 18) {
+                Text("How comfortable are you speaking English?").font(.title2.bold())
+                Text("\(name) will match your pace. You can change this in Settings.").foregroundStyle(.secondary)
+                VStack(spacing: 12) {
+                    ForEach(SpeakingComfort.allCases) { c in
+                        Button { answer(c) } label: {
+                            Text(c.title).font(.headline).frame(maxWidth: .infinity, minHeight: 44)
+                        }
+                        .buttonStyle(.glass)
+                    }
+                }
+                Spacer()
+            }
+            .padding(20)
+            .navigationTitle("Welcome")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Skip") { answer(.gettingThere) } }
+            }
+        }
+        // Swiped away: the default, so the question doesn't come back.
+        .onDisappear { if ProgressStore.shared.progress.level == nil { ProgressStore.shared.update { $0.level = .b1 } } }
+    }
+
+    private func answer(_ c: SpeakingComfort) {
+        ProgressStore.shared.update { $0.level = c.level }
+        if askGoal || tuneAfter { levelAnswered = true } else { finish() }
     }
 
     /// Six answers; the interview and exam ones ask for the date next (same view, no push). Skip or a
