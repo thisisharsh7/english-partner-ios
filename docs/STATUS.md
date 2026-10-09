@@ -4,7 +4,32 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 9 Oct 2026 (n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 9 Oct 2026 (accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## Accent WER on the Mac (9 Oct; accents_narrowing_raw_text.md P1, section 8)
+
+- Harness in the Mac repo: `uv run asr_accents.py fetch|run|check` (`asr/apple_asr --app` = this app's
+  SpeechTranscriber options). 174 clips, ~30 MB in ~/saybol_eval/accents, manifest committed. Mean WER per
+  clip (share over 30%):
+
+| Accent (set)               | Clips | en-IN       | en-US       | en-GB       |
+|----------------------------|-------|-------------|-------------|-------------|
+| Indian (Svarah)            |    20 | 10.8% (10%) | 9.8% (5%)   | 10.4% (5%)  |
+| Indian (EdAcc)             |     7 | 9.6% (14%)  | 9.6% (14%)  | 9.6% (14%)  |
+| Nigerian (EdAcc)           |    19 | 33.6% (53%) | 32.5% (53%) | 32.5% (53%) |
+| Kenyan (EdAcc)             |     8 | 41.4% (88%) | 38.4% (62%) | 41.1% (88%) |
+| British (VCTK)             |    20 | 2.1% (0%)   | 2.1% (0%)   | 2.1% (0%)   |
+| Scottish/Irish (VCTK)      |    20 | 2.0% (5%)   | 2.0% (5%)   | 2.0% (5%)   |
+| Southern British (EdAcc)   |     8 | 14.2% (12%) | 13.7% (12%) | 14.2% (12%) |
+| Heavy L2 (EdAcc)           |    20 | 28.1% (30%) | 27.9% (25%) | 28.1% (30%) |
+| US control (EdAcc)         |    19 | 26.2% (32%) | 25.7% (37%) | 26.4% (37%) |
+| US control (VCTK)          |    20 | 1.4% (0%)   | 1.4% (0%)   | 1.4% (0%)   |
+| Nigerian (AfriSpeech)      |    13 | 33.2% (54%) | 31.7% (46%) | 30.9% (46%) |
+
+- Locale barely matters. Conversation is the big cost (EdAcc US 26% vs VCTK US 1.4%); Nigerian (33%),
+  Kenyan (38-41%) and heavy L2 (28%) have half or more clips over 30%. Next: make the recap say less for
+  them (garble strictness, one pair), and measure `--context Harsh` and the mistakes-kept count.
+- Missing: Filipino and Common Voice (viewer filter failed), AfriSpeech Hausa (viewer 500).
 
 ## n-best for intent turns (9 Oct; accents_narrowing_raw_text.md P3)
 
