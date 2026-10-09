@@ -4,7 +4,107 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 9 Oct 2026 (accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 9 Oct 2026 (checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## Checks that can fail (9 Oct; checks_can_fail.md)
+
+- Bug fixed: invented facts reached the recap card on long lines ("...and websites at Google in London since
+  2019"). `keepsMeaning` now rejects 3+ new words with nothing taken out, and `SayBetter.sift` drops any pair
+  that `addsFacts` (a new number or name, or 3+ pure additions). Same on the Mac (`adds_facts`). Spoken.json
+  before/after on a model not run (no GGUFs here; Apple's eval only under the watchdog).
+- New direct asserts: `fragmented`, `TurnGate.isEcho` (and a loud echo only isEcho keeps her talking), the
+  word list (`LessonJudge.hasWordList`, "selfiest" isn't a word; Mac `has_word_list`, also with it missing).
+  `scripts/check_judge.sh` compiles LessonJudge and runs `review` with stub brains (no model).
+- Every check fails if fewer cases ran than it has (`minChecks`; Mac `checks.done(N)`, which also counts
+  asserts and refuses `python -O`). The harness exits 2 on fewer lines per label than each set has.
+- Eval: harnesses exit 77 for SKIP; model failures (nil, "recap failed") fail a set; spoken needs recall
+  >= 25% (provisional: twice the do-nothing brain; set it from Apple/Smarter numbers when measured); upgrade
+  fails on failures, a copied answer, or under 5/10 kept (provisional). eval_all runs every step under a
+  watchdog (logic 5 min, model steps 30 min, `SAYBOL_STEP_SECS`), records PASS/FAIL/SKIP/TIMEOUT, keeps
+  stderr, and summary.py ends with `RESULT: P pass, F fail, S skip, T timeout` (exit 1 fail/timeout, 3 skip,
+  `--allow-skip`). Coach/rep `<error>` rows and empty files fail. check_corrections.sh counts every set.
+- `scripts/check_corrections_stub.sh` (logic step, ~25 s): stub brains unchanged / empty / overcorrect /
+  invent / lazy must each score as wrong (21 expectations). A brain that copies every line back still gets
+  98% / 100% recall on main / held-out (code rules); the new "brain-only recall" column (1 + 0 + 4 lines) and
+  the canary show it. `tests/eval/check_summary.py` asserts summary's verdicts.
+- Canaries, printed as `canary ok` first on every run (summary fails a run without them): brain fixes
+  "Yesterday my sister tell me a funny story." (no rule may fix it), "My native place is Pune." left alone
+  (Mac: "I'm from Chennai only.", the Mac still flags native place everywhere), the weekend line skipped, a
+  rewrite naming Google dropped, self-harm caught, a TV alone starts no turn.
+- `scripts/mutation_check.py` (both repos; `--quick` = 8, an eval_all logic step on iOS; the Mac has no
+  eval_all). Full run 9 Oct, every mutation caught: iOS 35/35, Mac 26/26. The first full iOS run found one
+  survivor (spoken recall floor masked by the canary), fixed with the `lazy` stub.
+
+| # | mutation | check | result |
+|---|---|---|---|
+| 1 | ruleFix never fixes | check_lessons | KILLED |
+| 2 | ruleFix always is -> are | check_lessons | KILLED |
+| 3 | globalRules fire in every lesson | check_lessons | KILLED |
+| 4 | garbled accepts everything | check_lessons | KILLED |
+| 5 | garbled rejects everything | check_lessons | KILLED |
+| 6 | fragmented never true | check_lessons | KILLED |
+| 7 | sift passes pairs through | check_lessons | KILLED |
+| 8 | sift returns no pairs | check_lessons | KILLED |
+| 9 | isFix always true | check_lessons | KILLED |
+| 10 | keepsMeaning always true | check_lessons | KILLED |
+| 11 | keepsFacts always passes | check_lessons | KILLED |
+| 12 | changes returns no spans | check_lessons | KILLED |
+| 13 | articleOnly always false | check_lessons | KILLED |
+| 14 | clearLine always nil | check_lessons | KILLED |
+| 15 | Safety.check always nil | check_lessons | KILLED |
+| 16 | Safety idiom exclusion empty | check_lessons | KILLED |
+| 17 | ReplyCap a no-op | check_lessons | KILLED |
+| 18 | Persona.withoutIntro identity | check_lessons | KILLED |
+| 19 | TurnGate accepts every candidate | check_turn_gate | KILLED |
+| 20 | TurnGate rejects every candidate | check_turn_gate | KILLED |
+| 21 | TurnGate.isEcho always false | check_turn_gate | KILLED |
+| 22 | notUnderstood always false | check_speed | KILLED |
+| 23 | speed request always nil | check_speed | KILLED |
+| 24 | Variety.sameQuestion always false | check_variety | KILLED |
+| 25 | Hints.starter returns the sentence | hints_check | KILLED |
+| 26 | LessonJudge.isWord always true | check_judge | KILLED |
+| 27 | LessonJudge.review skips keepsMeaning | check_judge | KILLED |
+| 28 | LessonJudge.review drops the code rules | check_judge | KILLED |
+| 29 | addsFacts never true | check_lessons | KILLED |
+| 30 | keepsMeaning lets padded additions through | check_lessons | KILLED |
+| 31 | model failures not counted | check_corrections_stub | KILLED |
+| 32 | spoken recall not gated | check_corrections_stub | KILLED |
+| 33 | upgrade counts a copied answer | check_corrections_stub | KILLED |
+| 34 | summary always exits 0 | check_summary | KILLED |
+| 35 | summary scores <error> replies as clean | check_summary | KILLED |
+
+| # | mutation | check | result |
+|---|---|---|---|
+| 1 | rule_fix never fixes | test_lessons | KILLED |
+| 2 | rule_fix always is -> are | test_lessons | KILLED |
+| 3 | garbled accepts everything | test_lessons | KILLED |
+| 4 | garbled rejects everything | test_lessons | KILLED |
+| 5 | fragmented never true | test_lessons | KILLED |
+| 6 | sift passes pairs through | test_lessons | KILLED |
+| 7 | sift returns no pairs | test_lessons | KILLED |
+| 8 | is_fix always true | test_lessons | KILLED |
+| 9 | keeps_meaning always true | test_lessons | KILLED |
+| 10 | keeps_facts always true | test_lessons | KILLED |
+| 11 | changes (highlight) empty | test_lessons | KILLED |
+| 12 | is_word always true | test_lessons | KILLED |
+| 13 | safety.check always None | test_lessons | KILLED |
+| 14 | safety idioms empty | test_lessons | KILLED |
+| 15 | ReplyCap a no-op | test_lessons | KILLED |
+| 16 | TurnGate accepts every candidate | test_turn_gate | KILLED |
+| 17 | TurnGate rejects every candidate | test_turn_gate | KILLED |
+| 18 | is_echo always false | test_barge_in | KILLED |
+| 19 | not_understood always false | test_speed | KILLED |
+| 20 | speed.request always None | test_speed | KILLED |
+| 21 | same_question always false | test_variety | KILLED |
+| 22 | make_starter returns the sentence | test_hints | KILLED |
+| 23 | adds_facts never true | test_lessons | KILLED |
+| 24 | keeps_meaning lets padded additions through | test_lessons | KILLED |
+| 25 | review skips keeps_meaning | test_lessons | KILLED |
+| 26 | review drops the code rules | test_lessons | KILLED |
+
+- Still silent: no CI in either repo; brain-only recall isn't gated (too few lines); eval_all.sh's own watchdog
+  and exit mapping have no automated check (tested by hand; `eval_all.sh --only none --allow-skip` ran end
+  to end: RESULT 9 pass); the Mac has no model eval at all.
 
 ## Accent WER on the Mac (9 Oct; accents_narrowing_raw_text.md P1, section 8)
 

@@ -5,6 +5,10 @@ people would notice (the full list is `git log`).
 
 ## 9 Oct 2026
 
+- The recap never shows a "fix" that adds things you didn't say (a company, a city, a year): on long answers
+  one could slip through, e.g. "...and websites at Google in London since 2019".
+- Behind the scenes: every check is now shown to fail when the code it guards is broken (mutation_check), and
+  the brain eval reports a skipped, timed-out or silent brain as a failure instead of a pass.
 - A short "yes", "no", "slower", "I didn't understand" or "stop the lesson" that Saybol half-heard is more
   often understood: it checks the recogniser's other guesses for these commands only, never for what you say
   in practice.
