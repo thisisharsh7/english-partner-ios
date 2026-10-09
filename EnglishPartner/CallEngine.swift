@@ -327,7 +327,9 @@ final class CallEngine {
                 smartTurn = try await SmartTurn.load()
             }
             let modelSecs = lap()
-            if voice == nil || voice?.name != voiceId || voice?.isFallback == true {
+            if let v = voice, !v.isFallback, v.name != voiceId {
+                v.name = voiceId  // Kokoro already holds every voice (Voice.load preloads them all): no reload
+            } else if voice == nil || voice?.name != voiceId || voice?.isFallback == true {
                 let who = Persona.voices.first { $0.id == voiceId }?.name ?? "Maya"
                 phase = .loading("Step 4 of 4: \(who)'s voice (first time only)…")
                 voice = try await Voice.load(voice: voiceId)

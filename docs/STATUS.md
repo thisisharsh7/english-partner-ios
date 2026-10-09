@@ -15,6 +15,7 @@ Last updated: 9 Oct 2026 (instant call and hidden extras; checks can fail; accen
   Smart Turn and Kokoro plus one synthesis; `start()` awaits it. Skipped before the first download, without a
   brain (needsBasic) and at thermal state serious. Never loads Qwen early (8 GB phone; note fix 7 not done).
   Logs `timing: warm-up X s, free memory A -> B MB`. Target < 2 s tap to first word: not yet measured on the phone.
+- A character change sets `voice.name` (Kokoro preloads all 13 voices) instead of `Voice.load` (~10 s before).
 
 ## Checks that can fail (9 Oct; checks_can_fail.md)
 

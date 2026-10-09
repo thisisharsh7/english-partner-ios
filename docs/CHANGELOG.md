@@ -5,6 +5,7 @@ people would notice (the full list is `git log`).
 
 ## 9 Oct 2026
 
+- Calling a different character no longer waits ~10 s to reload the voices.
 - Calls start much sooner: Saybol loads her voice and listening while the start screen is up, instead of
   after you tap Call (it took ~13 s on a fresh launch).
 - The recap never shows a "fix" that adds things you didn't say (a company, a city, a year): on long answers
