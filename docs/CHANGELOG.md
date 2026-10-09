@@ -5,6 +5,8 @@ people would notice (the full list is `git log`).
 
 ## 9 Oct 2026
 
+- Saybol remembers the character you picked, and her first words come sooner: she starts speaking after the
+  first sentence of her greeting is ready, not the whole greeting.
 - First launch: the voices download while you answer the Welcome questions, and the last step's main button
   is Start the Call (tuning to your voice is the smaller button above it).
 - Calling a different character no longer waits ~10 s to reload the voices.

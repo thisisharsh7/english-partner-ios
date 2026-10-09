@@ -228,6 +228,21 @@ enum Persona {
         return options.filter { $0 != last }.randomElement()!
     }
 
+    /// A fixed line (a greeting or an offer) in sentence pieces, split after . ! or ?, so her first word waits
+    /// only for the first sentence to be synthesised. The pieces joined with spaces are the line again.
+    static func pieces(_ line: String) -> [String] {
+        var out: [String] = [], current = ""
+        for word in line.split(separator: " ") {
+            current += (current.isEmpty ? "" : " ") + word
+            if let last = word.last, ".!?".contains(last) {
+                out.append(current)
+                current = ""
+            }
+        }
+        if !current.isEmpty { out.append(current) }
+        return out
+    }
+
     /// Light, teen-safe things each character likes to ask about, from their accent and look. When the
     /// learner's answers go short, ChatVariety suggests one (then `sharedTopics`), never twice a call.
     static func topics(voice: String) -> [String] {

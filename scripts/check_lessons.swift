@@ -8,7 +8,7 @@ import Foundation
 @main
 struct CheckLessons {
     static var failures = 0, checks = 0
-    static let minChecks = 29466  // the cases this file has today; raise it when adding some
+    static let minChecks = 32324  // the cases this file has today; raise it when adding some
 
     static func expect(_ ok: Bool, _ what: String, line: Int = #line) {
         checks += 1
@@ -1258,6 +1258,40 @@ struct CheckLessons {
         expect(named.learnerName == nil && said(named).isEmpty, "removing the name")
         let older = try! JSONDecoder().decode(LearnerProgress.self, from: Data(#"{"schema":1,"dailyGoalSeconds":300,"days":{},"lessons":{}}"#.utf8))
         expect(older.learnerName == nil && older.nameAsked == nil, "older progress files load with no name")
+
+        // Her greeting is spoken a sentence at a time (delight_without_friction.md 5.3): every fixed greeting and
+        // offer line splits into pieces that rejoin to the line, and an offer's first piece is 8 words or fewer.
+        expect(Persona.pieces("Hey, good to see you! Want to do a short lesson today? Tell me about yourself? It's about six minutes. Or we can just chat.")
+               == ["Hey, good to see you!", "Want to do a short lesson today?", "Tell me about yourself?", "It's about six minutes.", "Or we can just chat."],
+               "pieces split after . ! ?")
+        expect(Persona.pieces("Hi") == ["Hi"] && Persona.pieces("") == [], "pieces: no end mark, empty")
+        var fixedLines: [String] = []
+        for v in Persona.voices {
+            for returning in [false, true] {
+                for _ in 0..<12 { fixedLines.append(Persona.greeting(name: v.name, voice: v.id, returning: returning)) }
+            }
+        }
+        var offerLines: [String] = []
+        for l in lessons {
+            for first in [false, true] {
+                for tried in [false, true] {
+                    offerLines.append(Practice.offer(l, name: "Maya", firstEver: first, triedBefore: tried))
+                    for goal in [LearnerGoal.jobInterview, .exam, .workCalls, .everyday, .fun] {
+                        for days in [nil, 0, 1, 3, 20] as [Int?] {
+                            offerLines.append(Practice.goalOffer(l, goal: goal, days: days, name: "Maya", firstEver: first, triedBefore: tried))
+                        }
+                    }
+                }
+                offerLines.append(Practice.again(l, retry: first))
+            }
+        }
+        for line in fixedLines + offerLines {
+            let p = Persona.pieces(line)
+            expect(!p.isEmpty && p.joined(separator: " ") == line, "pieces rejoin to the line: \(line)")
+        }
+        for line in offerLines {
+            expect((Persona.pieces(line).first?.split(separator: " ").count ?? 99) <= 8, "an offer's first piece is 8 words or fewer: \(line)")
+        }
 
         // A check that ran fewer cases than it has (an emptied list, a skipped block) fails.
         print("\(checks) checks")

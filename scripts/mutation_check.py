@@ -108,6 +108,9 @@ MUTATIONS = [
      "check_summary", False),
     ("summary scores <error> replies as clean", "tests/eval/summary.py", "readable = good and not bad", "readable = good",
      "check_summary", False),
+    # Added with the instant call (delight_without_friction.md): her greeting in sentence pieces.
+    ("Persona.pieces returns the whole line", "EnglishPartner/Persona.swift",
+     *early("static func pieces(_ line: String) -> [String] {", "[line]"), "check_lessons", False),
 ]
 
 # Mutations a check can't catch yet: name -> "reason (date)". Empty since 9 Oct 2026.

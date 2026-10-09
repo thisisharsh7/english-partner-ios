@@ -19,6 +19,10 @@ Last updated: 9 Oct 2026 (instant call and hidden extras; checks can fail; accen
 - First launch: `warmUp(download: true)` starts the ~150 MB download when the Welcome sheet opens (the tune
   step shows "Getting Maya ready · N MB" while it runs; `voiceDetector()` waits for it so VAD isn't fetched
   twice). The tune step's primary button is now "Start the Call" (green), "Tune to My Voice first" glass above.
+- The chosen character is remembered (`voiceId` in UserDefaults; Reset clears it, Forget keeps it) and is the
+  first one the avatar page loads. Her greeting is spoken in sentence pieces (`Persona.pieces`, asserts: every
+  greeting/offer line rejoins, an offer's first piece is <= 8 words; mutation row "Persona.pieces returns the
+  whole line" KILLED).
 
 ## Checks that can fail (9 Oct; checks_can_fail.md)
 

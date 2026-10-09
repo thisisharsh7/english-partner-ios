@@ -28,7 +28,14 @@ final class CallEngine {
     var downloadedMB = 0  // grows while first-time models download, so the learner sees progress
     var lines: [Line] = []
     var partial = ""
-    var voiceId = "af_heart" { didSet { avatar.voice = voiceId } }
+    /// The character on screen, remembered across launches (a setting: Reset clears it, Forget keeps it).
+    var voiceId = UserDefaults.standard.string(forKey: "voiceId").flatMap { id in Persona.voices.contains { $0.id == id } ? id : nil }
+        ?? "af_heart" {
+        didSet {
+            avatar.voice = voiceId
+            UserDefaults.standard.set(voiceId, forKey: "voiceId")
+        }
+    }
     enum BrainChoice: String { case standard, smarter }
     /// Remembered across launches (it used to reset to Standard every time the app restarted).
     var brainChoice = BrainChoice(rawValue: UserDefaults.standard.string(forKey: "brain") ?? "") ?? .standard {
@@ -164,6 +171,8 @@ final class CallEngine {
     private(set) var captionSkip = 0
 
     var inCall: Bool { audio != nil }
+
+    init() { avatar.voice = voiceId }  // the remembered character is the first one the page shows
 
     // MARK: Lesson state (research notes: lessons_implementation.md, seamless_lessons_flow.md)
 
@@ -514,7 +523,7 @@ final class CallEngine {
                 startLesson(autoLesson, lead: greeting, great: false)
                 if practise == nil { show(Offer(lesson: autoLesson, kind: .auto)) }
             } else {
-                speakGreeting([greeting])
+                speakGreeting(Persona.pieces(greeting))  // her first word waits only for the first sentence
                 if let offerNow { show(offerNow) }
             }
         } catch {
