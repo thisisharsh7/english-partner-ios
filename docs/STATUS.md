@@ -940,6 +940,18 @@ Other candidates from research on 29 Sep (owner to choose):
 
 - No hosted services in the app: everything runs on the phone; only model downloads use the network.
 - Free only: no paid tools, artists or assets.
+- Saybol stays free: no trial, no ads, no tracking (9 Oct; pocketty_learnings.md 5). Why: interview prep is
+  episodic, so a learner with an interview in ten days gets all the value inside any trial and leaves
+  (Pocketty's 14-day trial got zero known conversions); the audience is price-sensitive (price is the top
+  Duolingo complaint, 17.8% of ~8,100 reviews); a paid app turns every beta bug into "what am I paying for";
+  running costs are near zero (no servers). If it ever needs money: an optional one-time StoreKit tip in
+  Settings > About (no account, no server receipt check; check it keeps Data Not Collected first), never a
+  paywall on lessons or calls, and not before the App Store launch.
+- The planned interview reminder (not built) must be a local notification (scheduled on the iPhone, no server,
+  no push), off by default, one per interview date, with neutral lock-screen text: title "Saybol", body "Time
+  for a quick practice?". It never mentions the interview, a job, a date or a lesson: an employer, family or
+  classmate can read the lock screen. No badge, not time-sensitive, no repeat; cancelled when the date
+  changes or passes, on Forget and on Reset; listed in What Maya Remembers.
 - Characters look 18-24, friendly, modestly dressed; no school uniforms.
 - Keep the app small: ship only what is used (app is ~48 MB before model downloads).
 - Characters are English coaches, never romantic, flirty or sexual, on every brain (Apple FM, Basic,
