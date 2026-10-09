@@ -3,20 +3,26 @@
 # (Apple's model if this Mac has Apple Intelligence; Basic and Smarter if their GGUFs are found) the
 # corrections test (main, held-out, fresh and spoken), the coach test, the repetition calls (also with goal=jobInterview) and
 # (full mode) the latency bench, all compiled from the app's own files. Prints one table (tests/eval/summary.py).
-#   scripts/eval_all.sh [--quick] [--only apple,basic,smarter] [--out DIR]
+#   scripts/eval_all.sh [--quick] [--only apple,basic,smarter] [--out DIR] [--allow-skip]
 #   --quick  1 coach sample per prompt and 12 turns per scripted call, no latency bench (8 GB Macs)
+#   --allow-skip  skipped steps don't make the run fail (exit 3); for a Mac without the GGUFs
+# Every step runs under a watchdog (logic 5 min, model steps $SAYBOL_STEP_SECS, default 30 min) and gets
+# PASS / FAIL / SKIP / TIMEOUT from its exit code (0 / other / 77 / killed), in logic.txt and steps.txt;
+# stderr is kept next to the output (.err). summary.py ends with a RESULT line; this script exits with its
+# code: 0 all passed, 1 anything failed or timed out, 3 something was skipped (a skip is not a pass).
 # Models: $SAYBOL_GGUF_DIR, else ~/laya_models, with the app's file names. Runs one model at a time
 # and waits for memory_pressure to show 20% free before each run (skips the step after 10 minutes).
 # Takes ~30 min quick, over an hour full, mostly Apple's model (slow on a Mac).
 set -e
 cd "$(dirname "$0")/.."
-quick=0; only=apple,basic,smarter; out=""
+quick=0; only=apple,basic,smarter; out=""; allow=""
 while [ $# -gt 0 ]; do
   case $1 in
     --quick) quick=1 ;;
     --only) only=$2; shift ;;
     --out) out=$2; shift ;;
-    *) echo "usage: scripts/eval_all.sh [--quick] [--only apple,basic,smarter] [--out DIR]"; exit 2 ;;
+    --allow-skip) allow=--allow-skip ;;
+    *) echo "usage: scripts/eval_all.sh [--quick] [--only apple,basic,smarter] [--out DIR] [--allow-skip]"; exit 2 ;;
   esac
   shift
 done
@@ -27,11 +33,23 @@ fw=vendor/llama.xcframework/macos-arm64_x86_64
 app="EnglishPartner/Lesson.swift EnglishPartner/LlamaBrain.swift EnglishPartner/Persona.swift EnglishPartner/Brain.swift EnglishPartner/Variety.swift EnglishPartner/Safety.swift"
 echo "results: $out"
 
+# watch <seconds> <command...>: runs the command in its own process group and kills the whole group after
+# <seconds> (exit 124); macOS has no timeout(1), and the Apple model's steps can hang for an hour.
+watch() {
+  perl -e 'my $t = shift; my $pid = fork; if ($pid == 0) { setpgrp(0, 0); exec @ARGV or exit 127 }
+    $SIG{ALRM} = sub { kill "KILL", -$pid; waitpid $pid, 0; exit 124 }; alarm $t; waitpid $pid, 0;
+    exit($? & 127 ? 128 + ($? & 127) : $? >> 8)' "$@"
+}
+verdict() {  # verdict <exit code>
+  case $1 in 0) echo PASS ;; 77) echo SKIP ;; 124) echo TIMEOUT ;; *) echo FAIL ;; esac
+}
+
 # Logic checks (no model).
-: > "$out/logic.txt"
+: > "$out/logic.txt"; : > "$out/steps.txt"
 logic() {  # logic <name> <command...>
   name=$1; shift
-  if "$@" > "$out/logic.$name.log" 2>&1; then echo "$name PASS" >> "$out/logic.txt"; else echo "$name FAIL" >> "$out/logic.txt"; fi
+  watch 300 "$@" > "$out/logic.$name.log" 2>&1 && rc=0 || rc=$?
+  echo "$name $(verdict $rc)" >> "$out/logic.txt"
 }
 logic check_lessons scripts/check_lessons.sh
 logic check_turn_gate scripts/check_turn_gate.sh
@@ -68,11 +86,17 @@ roomy() {
   done
   return 1
 }
-step() {  # step <brain> <label> <command...>: one model run, output to $out/<brain>.<label>
+secs=${SAYBOL_STEP_SECS:-1800}
+step() {  # step <brain> <label> <command...>: one model run, output to $out/<brain>.<label>, stderr to .err
   brain=$1; label=$2; shift 2
-  if ! roomy; then echo "$label: not enough free memory" >> "$out/$brain.skip"; echo "  SKIP $label (memory)"; return; fi
+  if grep -q "^$brain .* TIMEOUT" "$out/steps.txt"; then
+    echo "$brain $label SKIP" >> "$out/steps.txt"; echo "  SKIP $label (an earlier step timed out)"; return
+  fi
+  if ! roomy; then echo "$label: not enough free memory" >> "$out/$brain.skip"; echo "$brain $label SKIP" >> "$out/steps.txt"; echo "  SKIP $label (memory)"; return; fi
   echo "  $label"
-  "$@" > "$out/$brain.$label" 2>/dev/null || true
+  watch "$secs" "$@" > "$out/$brain.$label" 2> "$out/$brain.$label.err" && rc=0 || rc=$?
+  r=$(verdict $rc); echo "$brain $label $r" >> "$out/steps.txt"
+  [ "$r" = PASS ] || echo "  $r $label (exit $rc)"
 }
 
 coach_samples=2; turns=24
@@ -85,13 +109,14 @@ for brain in apple basic smarter; do
     smarter) model="$gguf/qwen3-4b-instruct-2507-q4_k_m.gguf"; flags="" ;;
   esac
   if [ $brain != apple ] && [ ! -f "$model" ]; then
-    echo "no GGUF (set SAYBOL_GGUF_DIR)" > "$out/$brain.skip"; echo "== $brain: SKIP (no GGUF)"; continue
+    echo "no GGUF (set SAYBOL_GGUF_DIR)" > "$out/$brain.skip"; echo "$brain all SKIP" >> "$out/steps.txt"
+    echo "== $brain: SKIP (no GGUF)"; continue
   fi
   echo "== $brain"
   # shellcheck disable=SC2086
   step $brain corr_main.txt "$bin/corrections" tests/corrections/sentences.json "$model" $flags --verbose
-  if grep -q "^SKIP" "$out/$brain.corr_main.txt" 2>/dev/null; then
-    head -1 "$out/$brain.corr_main.txt" > "$out/$brain.skip"; rm -f "$out/$brain.corr_main.txt"; echo "  SKIP (not available)"; continue
+  if grep -q "^$brain corr_main.txt SKIP" "$out/steps.txt"; then
+    head -1 "$out/$brain.corr_main.txt" > "$out/$brain.skip"; echo "  SKIP (not available)"; continue
   fi
   # shellcheck disable=SC2086
   step $brain corr_heldout.txt "$bin/corrections" tests/corrections/heldout.json "$model" $flags --verbose
@@ -119,4 +144,6 @@ for brain in apple basic smarter; do
   fi
 done
 
-python3 tests/eval/summary.py "$out" | tee "$out/summary.md"
+python3 tests/eval/summary.py "$out" $allow > "$out/summary.md" && rc=0 || rc=$?
+cat "$out/summary.md"
+exit $rc

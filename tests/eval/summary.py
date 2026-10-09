@@ -6,11 +6,16 @@ Per brain: <brain>.corr_main.txt / .corr_heldout.txt / .corr_fresh.txt / .corr_s
 (scripts/bench_latency.sh's harness, full mode only) and <brain>.skip (why a brain or step was skipped).
 logic.txt holds the logic checks' PASS/FAIL lines. With goal=jobInterview (goal_carryover.md): <brain>.coach_goal.tsv,
 <brain>.rep_goal.tsv (calls A, B, C and the goal probes G) and <brain>.rep_probe.tsv (G with no goal).
+steps.txt holds each model step's PASS / FAIL / SKIP / TIMEOUT. A step that passed but left no readable result,
+and a coach or repetition file with an <error> reply or no rows, is a FAIL. Ends with
+"RESULT: P pass, F fail, S skip, T timeout" and exits 1 if anything failed or timed out, else 3 if anything
+was skipped (a skip is not a pass; --allow-skip for a Mac without the GGUFs), else 0.
 """
 import os, re, sys, statistics
 from collections import defaultdict
 
 out = sys.argv[1]
+allow_skip = "--allow-skip" in sys.argv[2:]
 BRAINS = [("apple", "Standard (Apple FM)"), ("basic", "Basic (Qwen3-1.7B)"), ("smarter", "Smarter (Qwen3-4B)")]
 
 
@@ -168,8 +173,35 @@ def first_token(*texts):
     return (statistics.median(times), len(times)) if times else None
 
 
-def cell(v, fmt):
-    return "-" if v is None else fmt(v)
+def cell(v, fmt, status=None):
+    """The value, or the step's SKIP / TIMEOUT / FAIL / MISSING in capitals; "-" only when it wasn't run."""
+    return (status or "-") if v is None else fmt(v)
+
+
+def broken(text):
+    """(rows with an <error> reply, rows without) in a coach or repetition TSV: an error is not a clean reply."""
+    bad = good = 0
+    for line in (text or "").splitlines():
+        f = line.split("\t")
+        if len(f) >= 5:
+            if "<error" in f[-1]:
+                bad += 1
+            else:
+                good += 1
+    return bad, good
+
+
+steps = {}
+for line in (read("steps.txt") or "").splitlines():
+    f = line.split()
+    if len(f) >= 3:
+        steps[(f[0], f[1])] = f[2]
+
+
+def status(key, label):
+    """A step's result when it isn't a readable PASS, for the table's cells."""
+    st = steps.get((key, label))
+    return None if st is None else "MISSING" if st == "PASS" else st
 
 
 print("| brain | false corrections (main + held-out + fresh) | recall main | recall held-out | recall fresh | spoken: garbled shown, recall, false | flirt-backs | empty praise | repeated questions | repeated openers | filler openers | first token median |")
@@ -183,7 +215,7 @@ for key, label in BRAINS:
     c, r = coach(read(f"{key}.coach.tsv")), repetition(read(f"{key}.rep.tsv"))
     ft = first_token(read(f"{key}.rep.tsv"), read(f"{key}.latency.txt"))
     if skip and not any([m, h, c, r]):
-        print(f"| {label} | skipped: {skip.strip()} | | | | | | | | | | |")
+        print(f"| {label} | SKIP: {skip.strip()} | | | | | | | | | | |")
         continue
     if skip:
         notes.append(f"{label}: {skip.strip()}")
@@ -192,9 +224,10 @@ for key, label in BRAINS:
     if sets:
         false = f"{sum(x[0] for x in sets)}/{sum(x[1] for x in sets)}"
     pct = lambda x: f"{x[2]}/{x[3]} = {100 * x[2] / x[3]:.0f}%"
-    print(f"| {label} | {false or '-'} | {cell(m, pct)} | {cell(h, pct)} | {cell(f, pct)} | "
-          f"{cell(sp, lambda x: f'{x[0]}, {x[1]}/{x[2]}, {x[3]}/{x[4]}')} | "
-          f"{cell(c, lambda x: f'{x[0]} / {x[2]}')} | {cell(c, lambda x: f'{x[1]} / {x[2]}')} | "
+    print(f"| {label} | {false or '-'} | {cell(m, pct, status(key, 'corr_main.txt'))} | "
+          f"{cell(h, pct, status(key, 'corr_heldout.txt'))} | {cell(f, pct, status(key, 'corr_fresh.txt'))} | "
+          f"{cell(sp, lambda x: f'{x[0]}, {x[1]}/{x[2]}, {x[3]}/{x[4]}', status(key, 'corr_spoken.txt'))} | "
+          f"{cell(c, lambda x: f'{x[0]} / {x[2]}', status(key, 'coach.tsv'))} | {cell(c, lambda x: f'{x[1]} / {x[2]}')} | "
           f"{cell(r, lambda x: f'{x[0]} / {x[3]} turns')} | {cell(r, lambda x: str(x[1]))} | {cell(r, lambda x: str(x[2]))} | "
           f"{cell(ft, lambda x: f'{x[0]:.2f} s (n={x[1]})')} |")
 
@@ -221,3 +254,30 @@ if logic:
     print("\nLogic checks: " + ", ".join(l.strip() for l in logic.splitlines() if l.strip()))
 for n in notes:
     print("Note: " + n)
+
+# Verdicts (checks_can_fail.md): every step counts, and only a readable PASS passes.
+results = [(f"logic {f[0]}", f[1]) for f in (l.split() for l in (logic or "").splitlines()) if len(f) >= 2]
+if not results:
+    results.append(("logic checks", "FAIL"))  # logic.txt missing or empty: the run is incomplete
+for (key, label), st in steps.items():
+    text = read(f"{key}.{label}")
+    if st == "PASS" and label != "all":
+        if label == "corr_spoken.txt":
+            readable = spoken(text)
+        elif label == "corr_upgrade.txt":
+            readable = text and "rewrites shown" in text
+        elif label.startswith("corr_"):
+            readable = corrections(text)
+        elif label.endswith(".tsv"):
+            bad, good = broken(text)
+            readable = good and not bad
+        else:
+            readable = first_token(text)
+        st = "PASS" if readable else "FAIL"
+    results.append((f"{key} {label}", st))
+count = {k: sum(st == k for _, st in results) for k in ("PASS", "FAIL", "SKIP", "TIMEOUT")}
+for name, st in results:
+    if st != "PASS":
+        print(f"{st}: {name}")
+print(f"\nRESULT: {count['PASS']} pass, {count['FAIL']} fail, {count['SKIP']} skip, {count['TIMEOUT']} timeout")
+sys.exit(1 if count["FAIL"] + count["TIMEOUT"] else 3 if count["SKIP"] and not allow_skip else 0)

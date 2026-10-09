@@ -8,6 +8,8 @@
 // A set labelled skip / fix / fine (spoken.json: run-on, misheard phone lines) is scored as the recap
 // shows it, through SayBetter.sift with the app's word list: garbled pairs shown, pairs whose changed
 // words are under 10% of the text, recall on fix lines and false corrections on fine lines.
+// Exit: 0 PASS, 1 FAIL, 2 bad input (fewer lines than the set has), 77 SKIP (no model, Apple's model not
+// available). A model call that gives nothing back counts as a failure: a dead brain is not a clean one.
 import Foundation
 import FoundationModels
 
@@ -189,11 +191,11 @@ struct CheckCorrections {
         let brainName: String
         if args[2] == "apple" {
             guard case .available = SystemLanguageModel.default.availability else {
-                print("SKIP apple: \(SystemLanguageModel.default.availability)"); exit(0)
+                print("SKIP apple: \(SystemLanguageModel.default.availability)"); exit(77)
             }
             brainName = "Apple FM"
         } else {
-            guard FileManager.default.fileExists(atPath: args[2]) else { print("SKIP: no model at \(args[2])"); exit(0) }
+            guard FileManager.default.fileExists(atPath: args[2]) else { print("SKIP: no model at \(args[2])"); exit(77) }
             let thinking = args.contains("--thinking")
             llama = try! LlamaBrain(modelPath: args[2], name: "Maya", greeting: "Hi!", contextSize: thinking ? 2048 : 4096,
                                     thinkingModel: thinking)
@@ -203,7 +205,7 @@ struct CheckCorrections {
 
         // upgrade.json: the "Try saying it like this" rewrites, before and after the code filters.
         if items.allSatisfy({ $0.label == "upgrade" }) {
-            var kept = 0, invented = 0, length = 0, failed = 0
+            var kept = 0, invented = 0, length = 0, failed = 0, copied = 0
             var sizes: [Int] = []
             let start = Date()
             for it in items {
@@ -211,6 +213,8 @@ struct CheckCorrections {
                 let text = Brain.spokenOnly(raw).trimmingCharacters(in: CharacterSet(charactersIn: " \n\"“”"))
                 let n = text.split(separator: " ").count
                 sizes.append(n)
+                // The answer handed back is not a rewrite (it would always keep its facts).
+                if Lesson.normalized(text) == Lesson.normalized(it.text) { copied += 1; continue }
                 let facts = LessonJudge.keepsFacts(text, from: [it.text])
                 if !facts { invented += 1 }
                 if !(30...60).contains(n) { length += 1 }
@@ -225,9 +229,13 @@ struct CheckCorrections {
             print("| dropped for new facts | \(invented) | - |")
             print("| dropped for length | \(length) | - |")
             print("| median length (words) | \(sizes.isEmpty ? 0 : sizes[sizes.count / 2]) | 30-60 |")
+            print("| answers copied back (not a rewrite) | \(copied) | 0 |")
             print("| model failures | \(failed) | 0 |")
+            // Kept at least half: provisional until a model run sets it (none measured on 9 Oct).
+            let pass = failed == 0 && copied == 0 && kept * 2 >= items.count
+            print(pass ? "\nPASS" : "\nFAIL")
             llama = nil
-            exit(0)
+            exit(pass ? 0 : 1)
         }
 
         // One "call" per lesson context, its lines mixed (errors and correct ones interleaved).
@@ -308,9 +316,12 @@ struct CheckCorrections {
             print("| shown pairs with changes under 10% of the text | \(tiny)/\(shown) | 0 |")
             print("| recall on fix lines | \(valid)/\(fixes) = \(pct(valid, fixes)) | - |")
             print("| false corrections on fine lines (shown) | \(falseFine)/\(fines) | <= 1 |")
+            print("| model failures | \(LessonJudge.modelFailures) | 0 |")
             print("\nfailures:")
             for f in failures { print("  " + f) }
-            let pass = garbled == 0 && tiny == 0 && falseFine <= 1
+            // Recall floor: twice what a brain that does nothing gets (code alone: 2/16 = 12%); provisional
+            // until an Apple/Smarter spoken run sets it from their numbers minus a margin.
+            let pass = garbled == 0 && tiny == 0 && falseFine <= 1 && valid * 4 >= fixes && LessonJudge.modelFailures == 0
             print(pass ? "\nPASS" : "\nFAIL")
             llama = nil
             exit(pass ? 0 : 1)
@@ -356,10 +367,11 @@ struct CheckCorrections {
         print("| correction validity (valid / flagged) | \(s.valid)/\(s.flaggedFinal) = \(pct(s.valid, s.flaggedFinal)) | high |")
         print("| invented content (3+ new words) | \(s.invented) | 0 |")
         print("| filler/punctuation-only corrections (raw -> shown) | \(s.fillerRaw) -> \(s.fillerFinal) | 0 shown |")
+        print("| model failures | \(LessonJudge.modelFailures) | 0 |")
         print("\nrecall by error type: " + byType.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value.0)/\($0.value.1)" }.joined(separator: ", "))
         print("\nfailures:")
         for f in s.failures { print("  " + f) }
-        let pass = s.falseFinal <= 1 && Double(s.valid) >= 0.85 * Double(s.errors)
+        let pass = s.falseFinal <= 1 && Double(s.valid) >= 0.85 * Double(s.errors) && LessonJudge.modelFailures == 0
         print(pass ? "\nPASS" : "\nFAIL")
         llama = nil  // free llama.cpp before exit (Metal aborts on exit otherwise)
         exit(pass ? 0 : 1)
