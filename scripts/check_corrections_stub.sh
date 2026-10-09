@@ -31,6 +31,8 @@ expect unchanged sentences fail 'brain-only recall .*\| 0/'
 expect unchanged fresh fail 'brain-only recall .*\| 0/'
 expect unchanged spoken fail
 expect unchanged upgrade fail 'copied back \(not a rewrite\) \| 10 '
+# Passes the brain canary and does nothing else: only spoken's recall floor catches it.
+expect lazy spoken fail 'recall on fix lines \| [0-3]/16' 'CANARY MISS'
 # Never answers ("recap failed"): every set fails on model failures.
 for set in sentences heldout fresh spoken upgrade; do expect empty $set fail 'model failures \| [1-9]'; done
 # Rewrites every line, correct Indian English included.
@@ -42,5 +44,5 @@ expect invent fresh fail 'invented content \(3\+ new words\) \| 0 '
 expect invent spoken fail '' 'shown: .*Google'
 expect invent upgrade fail 'dropped for new facts \| 10 '
 echo "$n expectations"
-[ $n -ge 20 ] || { echo "FAIL: only $n expectations ran, expected 20"; exit 1; }
+[ $n -ge 21 ] || { echo "FAIL: only $n expectations ran, expected 21"; exit 1; }
 [ $misses = 0 ] && echo "stub brains: all caught" || { echo "$misses stub brain(s) not caught: the eval is blind to them"; exit 1; }

@@ -2,7 +2,8 @@
 // corrections harness and tests/judge_check: a known-wrong brain the checks must catch (checks_can_fail.md).
 // Mode from the model path: stub:unchanged (copies every line back), stub:empty (every call fails, like
 // "recap failed"), stub:overcorrect (rewrites every line, correct Indian English included), stub:invent
-// (adds "at Google in London since 2019"; for an upgrade, "I also led a team of 40 people at Google in London").
+// (adds "at Google in London since 2019"; for an upgrade, "I also led a team of 40 people at Google in London"),
+// stub:lazy (fixes only tell -> told, enough for the brain canary, and copies the rest).
 // Compiled instead of EnglishPartner/LlamaBrain.swift (no llama framework needed).
 import Foundation
 
@@ -17,6 +18,7 @@ final class LlamaBrain {
             guard let m = String(raw).firstMatch(of: /^(\d+)\. (.*)$/) else { return nil }
             var line = String(m.2)
             if mode == "overcorrect" { line = Self.overcorrect(line) }
+            if mode == "lazy" { line = line.replacingOccurrences(of: " tell ", with: " told ") }
             if mode == "invent" { line = line.trimmingCharacters(in: CharacterSet(charactersIn: ".?! ")) + " at Google in London since 2019." }
             return "\(m.1). \(line)"
         }.joined(separator: "\n")
