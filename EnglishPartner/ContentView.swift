@@ -13,6 +13,8 @@ struct ContentView: View {
     @State private var models = ModelStore.shared
     @State private var showSettings = false
     @State private var confirmReset = false
+    @State private var confirmForget = false  // What {name} Remembers > Forget Everything About Me
+    @State private var rememberedTick = 0  // redraws that page after a removal (UserDefaults isn't observed)
     @State private var storageBytes: Int64 = 0
     @State private var cacheBytes: Int64 = 0
     @State private var chatStill: UIImage?  // blurred room + character behind the chat
@@ -478,8 +480,8 @@ struct ContentView: View {
     private var loadingText: String { firstTimeDownload ? "Getting \(name) ready…" : "Calling \(name)…" }
     private var firstTimeDownload: Bool { call.downloadedMB > 5 }
 
-    /// Set-once options, behind the gear: six rows that fit the half-height sheet without scrolling;
-    /// Listening and About are one level down.
+    /// Set-once options, behind the gear: seven rows; Listening, About and What {name} Remembers are one
+    /// level down.
     private var settingsSheet: some View {
         NavigationStack {
             Form {
@@ -514,6 +516,7 @@ struct ContentView: View {
                 Section {
                     NavigationLink("Listening") { listeningSettings }
                     NavigationLink("About") { aboutSettings }
+                    NavigationLink("What \(name) Remembers") { rememberedSettings }
                 }
             }
             .onAppear { micMode = MicMode.name }
@@ -618,7 +621,7 @@ struct ContentView: View {
                 Text("Storage")
             } footer: {
                 VStack(spacing: 16) {
-                    Text("Reset deletes downloads, settings, lesson progress and your practice log.")
+                    Text("Reset deletes everything, downloads included. To keep the downloads, use What \(name) Remembers > Forget Everything About Me.")
                         .frame(maxWidth: .infinity, alignment: .leading)
                     // Testers can say exactly which build they're on.
                     Text(appVersion).frame(maxWidth: .infinity).textSelection(.enabled)
@@ -636,6 +639,88 @@ struct ContentView: View {
         }
         .navigationTitle("About")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// Everything kept about the learner, in plain sentences (spec_what_maya_remembers.md). Each line opens
+    /// its picker where there is one and swipes away; Forget deletes it all but keeps the downloads.
+    private var rememberedSettings: some View {
+        let _ = (rememberedTick, tunedLevel, speechAccent)
+        let lines = Remembered.lines(ProgressStore.shared.progress, log: PracticeLogStore.shared.log,
+                                     facts: .current(), name: name, title: { LessonCatalog.shared.lesson($0)?.title })
+        return Form {
+            Section {
+                Text("All of this stays on this iPhone. Nothing is sent anywhere, and \(name) can't send messages, call anyone or do anything outside Saybol.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            Section {
+                if lines.isEmpty {
+                    Text("Nothing yet. After your first call, what \(name) keeps shows here.").foregroundStyle(.secondary)
+                }
+                ForEach(lines) { line in
+                    rememberedRow(line)
+                        .swipeActions { Button("Remove", role: .destructive) { forget(line.kind) } }
+                        .accessibilityAction(named: "Remove") { forget(line.kind) }
+                }
+            } footer: {
+                if !lines.isEmpty { Text("Tap a line to change it. Swipe left to remove it.") }
+            }
+            Section {
+                Button("Forget Everything About Me", role: .destructive) { confirmForget = true }
+                    .disabled(call.inCall || lines.isEmpty)
+            } footer: {
+                Text("Deletes everything above. Keeps the downloaded brains and voices, so calls still work offline.")
+            }
+        }
+        .task { speechLocales = await Transcriber.supported() }
+        .confirmationDialog("Forget everything about you?", isPresented: $confirmForget, titleVisibility: .visible) {
+            Button("Forget Everything", role: .destructive) {
+                call.forgetLearner()
+                rememberedTick += 1
+            }
+        } message: {
+            Text("Your goal, level, accent, voice level, lessons, days spoken and practice log are deleted. Downloads stay.")
+        }
+        .navigationTitle("What \(name) Remembers")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// One remembered line: the goal, level, accent and voice lines open what changes them.
+    @ViewBuilder private func rememberedRow(_ line: Remembered.Line) -> some View {
+        switch line.kind {
+        case .goal:
+            NavigationLink { GoalSettingsView() } label: { Text(line.text) }
+        case .level:
+            Menu {
+                Picker("My Level", selection: Binding(
+                    get: { SpeakingComfort(ProgressStore.shared.progress.level) },
+                    set: { c in ProgressStore.shared.update { $0.level = c.level } })) {
+                    ForEach(SpeakingComfort.allCases) { Text($0.title).tag($0) }
+                }
+            } label: { Text(line.text).foregroundStyle(.primary).multilineTextAlignment(.leading) }
+        case .accent:
+            Menu {
+                Picker("My Accent", selection: Binding(get: { speechAccent }, set: { speechAccent = $0; rememberedTick += 1 })) {
+                    ForEach(SpeechAccent.allCases.filter { a in
+                        a == speechAccent || a.locale.map { speechLocales.contains($0) } ?? true
+                    }) { Text($0.title).tag($0) }
+                }
+            } label: { Text(line.text).foregroundStyle(.primary).multilineTextAlignment(.leading) }
+        case .voice:
+            Button { tuneInSettings = true } label: { Text(line.text).multilineTextAlignment(.leading) }
+                .foregroundStyle(.primary)
+        default:
+            Text(line.text)
+        }
+    }
+
+    private func forget(_ kind: Remembered.Kind) {
+        if kind == .log {
+            PracticeLogStore.shared.reset()
+        } else {
+            ProgressStore.shared.update { Remembered.remove(kind, from: &$0, defaults: .standard) }
+        }
+        rememberedTick += 1
     }
 
     private var apple: Bool { CallEngine.appleBrainAvailable }

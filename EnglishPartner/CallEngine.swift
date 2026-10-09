@@ -558,6 +558,16 @@ final class CallEngine {
         phase = .idle
     }
 
+    /// Settings > What {name} Remembers > Forget Everything About Me: the learner's files and personal
+    /// settings go (Remembered.forgetFiles / forgetKeys); the downloaded models and other settings stay.
+    func forgetLearner() {
+        guard !inCall else { return }
+        Remembered.forget(root: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first,
+                          defaults: .standard)
+        ProgressStore.shared.reset()
+        PracticeLogStore.shared.reset()
+    }
+
     /// The voices and speech tools (~140 MB, from Hugging Face) aren't on the phone yet, so the next
     /// call downloads them first. Checked by folder, not by name: FluidAudio picks its own file names.
     static var firstDownloadNeeded: Bool {

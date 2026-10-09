@@ -3,6 +3,14 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 9 Oct 2026
+
+- Settings > What Maya Remembers shows everything Saybol keeps about you in plain sentences: your goal and
+  date, level, accent, voice level, lessons, last fixes, days spoken and practice log. Tap a line to change
+  it, swipe to remove it.
+- Forget Everything About Me (on that page) deletes all of it but keeps the downloaded brains and voices,
+  so calls still work offline. Reset Saybol still deletes everything, downloads included.
+
 ## 8 Oct 2026
 
 - She no longer introduces herself again ("I'm Maya") partway through a call or in a lesson started mid-call.

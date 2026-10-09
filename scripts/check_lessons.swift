@@ -1095,6 +1095,79 @@ struct CheckLessons {
                "an unsupported override falls back to automatic")
         expect(SpeechAccent.choose(.automatic, region: "IN", preferred: [], supported: []) == "en-US", "nothing supported: en-US")
 
+        // What Maya Remembers (Remembered.swift): plain sentences, removal, Forget keeps the models.
+        var rcal = Calendar(identifier: .gregorian)
+        rcal.timeZone = TimeZone(identifier: "UTC")!
+        func on(_ key: String) -> Date { LearnerProgress.date(fromKey: key, calendar: rcal)! }
+        func said(_ p: LearnerProgress, log: PracticeLog = PracticeLog(), facts: Remembered.Facts = .init()) -> [String] {
+            Remembered.lines(p, log: log, facts: facts, name: "Maya", title: { catalog.lesson($0)?.title }, calendar: rcal).map(\.text)
+        }
+        expect(said(LearnerProgress()).isEmpty, "nothing stored: no lines")
+        var mem = LearnerProgress()
+        mem.setGoal(.jobInterview, day: on("2026-10-12"), calendar: rcal)
+        expect(said(mem) == ["You're practising for a job interview on 12 Oct."], "goal with a date: \(said(mem))")
+        mem.setGoal(.workCalls, day: on("2026-10-12"), calendar: rcal)
+        expect(said(mem) == ["You're practising for work calls and meetings."], "goal without a date")
+        mem.setGoal(.fun, day: nil, calendar: rcal)
+        expect(said(mem) == ["You're practising just for fun."], "fun")
+        mem = LearnerProgress()
+        mem.level = .b1
+        expect(said(mem) == ["You said your English is getting there (B1)."], "level B1")
+        mem.level = .a2
+        expect(said(mem) == ["You said your English is just starting (A2)."], "level A2")
+        mem.level = nil
+        expect(said(mem, facts: .init(accent: .indian)) == ["Maya listens for Indian English."], "accent")
+        expect(said(mem, facts: .init(accent: .automatic)) == ["Maya listens for the English of your iPhone's region."], "accent automatic")
+        expect(said(mem, facts: .init(tunedLevel: -34.2)) == ["Your voice level is tuned (-34 dB)."], "tuned level")
+        expect(said(mem, facts: .init(samples: 5)) == ["Your voice level was learnt from 5 of your turns."], "learnt level")
+        expect(said(mem, facts: .init(lastGreeting: "Hey, good to see you!")) == ["Maya's last greeting, so it isn't repeated: “Hey, good to see you!”"], "greeting")
+        mem.lessons[tmay.id] = .init(attempts: 2, completedAt: on("2026-10-03"), lastBetter: [["I am knowing Python", "I know Python"]])
+        expect(said(mem) == ["Tell me about yourself: finished 3 Oct, tried 2 times.",
+                             "Last fixes in Tell me about yourself: 1, like “I am knowing Python” → “I know Python”."], "lesson lines: \(said(mem))")
+        mem.lessons["gone"] = .init(attempts: 1)
+        expect(said(mem).contains("A lesson no longer in Saybol: tried once."), "removed lesson")
+        Remembered.remove(.better(tmay.id), from: &mem, defaults: UserDefaults(suiteName: "check.remembered")!)
+        expect(mem.lessons[tmay.id]?.attempts == 2 && mem.lessons[tmay.id]?.lastBetter.isEmpty == true, "removing fixes keeps the record")
+        Remembered.remove(.lesson("gone"), from: &mem, defaults: UserDefaults(suiteName: "check.remembered")!)
+        expect(mem.lessons["gone"] == nil && mem.lessons[tmay.id] != nil, "removing a lesson drops only it")
+        mem = LearnerProgress()
+        mem.days = ["2026-10-01": 70, "2026-10-02": 70, "2026-10-03": 70, "2026-10-04": 20]
+        expect(said(mem) == ["You've spoken on 3 days, 4 min in all."], "days: \(said(mem))")
+        mem.days = ["2026-10-01": 20]
+        expect(said(mem) == ["You've spoken for under a minute so far."], "under a day")
+        mem.days = [:]
+        var plog = PracticeLog()
+        for i in 0..<14 { plog.append(CallLog(date: on("2026-10-01").addingTimeInterval(Double(i) * 3600), seconds: 60)) }
+        expect(said(mem, log: plog) == ["Practice log: 14 calls since 1 Oct, numbers only."], "practice log")
+        mem.offers = .init(lastCallDay: "2026-10-08", declines: 0, pausedUntil: "2026-10-12", lastDeclineDay: "2026-10-08")
+        expect(said(mem) == ["Your last call was on 8 Oct. Lesson offers are paused until 12 Oct."], "offers paused")
+        mem.setGoal(.exam, day: on("2026-11-02"), calendar: rcal)
+        Remembered.remove(.goal, from: &mem, defaults: UserDefaults(suiteName: "check.remembered")!)
+        expect(mem.goal == nil && mem.goalDay == nil && mem.goalAsked == true, "removing the goal keeps it asked")
+        // Forget keeps the models: only the learner's files, in a temp dir, and only the learner's keys.
+        expect(Remembered.toForget(["models", "fluidaudio", "smart-turn", "progress.json", "practice_log.json", "x.gguf"])
+               == ["progress.json", "practice_log.json"], "forget list")
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("check-forget-\(UUID().uuidString)")
+        for dir in ["models", "fluidaudio/Models", "smart-turn/smart_turn.mlmodelc"] {
+            try? fm.createDirectory(at: root.appendingPathComponent(dir), withIntermediateDirectories: true)
+        }
+        for file in ["models/q.gguf", "progress.json", "practice_log.json"] { fm.createFile(atPath: root.appendingPathComponent(file).path, contents: Data("x".utf8)) }
+        let defs = UserDefaults(suiteName: "check.forget")!
+        for k in Remembered.forgetKeys { defs.set("x", forKey: k) }
+        defs.set("smarter", forKey: "brain")
+        defs.set(true, forKey: "captions")
+        Remembered.forget(root: root, defaults: defs)
+        expect(fm.fileExists(atPath: root.appendingPathComponent("models/q.gguf").path)
+               && fm.fileExists(atPath: root.appendingPathComponent("fluidaudio/Models").path)
+               && fm.fileExists(atPath: root.appendingPathComponent("smart-turn/smart_turn.mlmodelc").path), "forget keeps the models")
+        expect(!fm.fileExists(atPath: root.appendingPathComponent("progress.json").path)
+               && !fm.fileExists(atPath: root.appendingPathComponent("practice_log.json").path), "forget deletes the learner's files")
+        expect(Remembered.forgetKeys.allSatisfy { defs.object(forKey: $0) == nil }, "forget clears the learner's keys")
+        expect(defs.string(forKey: "brain") == "smarter" && defs.bool(forKey: "captions"), "forget keeps settings")
+        defs.removePersistentDomain(forName: "check.forget")
+        try? fm.removeItem(at: root)
+
         print(failures == 0 ? "All lesson checks passed." : "\(failures) check(s) failed.")
         exit(failures == 0 ? 0 : 1)
     }

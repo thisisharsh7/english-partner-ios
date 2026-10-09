@@ -4,7 +4,23 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 8 Oct 2026 (call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 9 Oct 2026 (what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## What Maya Remembers (9 Oct; spec_what_maya_remembers.md)
+
+- Settings > What {name} Remembers lists everything kept about the learner as plain sentences
+  (`Remembered.lines`, pure): goal and date, level, accent (once chosen), voice level (tuned or learnt),
+  each lesson tried/finished, each lesson's last fixes, days spoken, the practice log, the last call and
+  offer pause, her last greeting. Goal opens the goal picker, level and accent a menu, voice the tune
+  sheet; every line swipes away (`Remembered.remove`; the log through `PracticeLogStore.reset`). Top line:
+  all of it stays on the iPhone, nothing is sent, she can't act outside Saybol.
+- Forget Everything About Me (`CallEngine.forgetLearner`, `Remembered.forget`) deletes progress.json,
+  practice_log.json and the speechAccent / voiceLevel / voiceLevelSamples / voiceTuneOffered /
+  lastGreeting keys; models/, fluidaudio/, smart-turn/, Caches and other settings stay. Reset Saybol is
+  still the full wipe (footer says so). Asserts in check_lessons (sentences, removal, a temp-dir forget).
+- Not shown on purpose: app flags (offlineNoteShown, tipsAfterChats) and plain settings.
+- On the phone: open the page with a goal set, change the level from it, swipe a lesson away, Forget, and
+  check a call still starts offline (models kept) with the Welcome questions again.
 
 ## Call 2 fixes (8 Oct; scratchpad device/console_call2.log)
 
