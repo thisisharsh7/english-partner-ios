@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+"""Can the checks fail? (checks_can_fail.md) Each mutation below breaks one piece of the app (or of the eval)
+in a temp copy of the repo; its check must then FAIL. A check that still passes is blind to that break.
+
+    python3 scripts/mutation_check.py [--quick] [--only name,name] [--list]
+
+--quick runs 8 (rules, garbled x2, sift, keepsFacts, Safety, TurnGate x2), as eval_all's logic step; the full
+run takes ~10 min (one swiftc build per mutation). Per mutation: KILLED (the check failed or timed out),
+SURVIVED (it passed: blind), INVALID (the mutated code didn't compile), STALE (its `old` text isn't in the file
+exactly once, so a refactor can't retire it silently). Exit 0 when every mutation is killed, 1 on a survivor
+or an invalid one not in KNOWN_BLIND, 2 on a stale mutation or a check that fails before any mutation.
+The real tree is never touched: the copy is in $TMPDIR and deleted at the end.
+"""
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LIMIT = 120  # seconds per check run
+
+APP = "EnglishPartner/Hints.swift EnglishPartner/Safety.swift EnglishPartner/Brain.swift EnglishPartner/Persona.swift " \
+      "EnglishPartner/Lesson.swift EnglishPartner/Variety.swift"
+CHECKS = {
+    "check_lessons": ["sh", "scripts/check_lessons.sh"],
+    "check_turn_gate": ["sh", "scripts/check_turn_gate.sh"],
+    "check_speed": ["sh", "scripts/check_speed.sh"],
+    "check_variety": ["sh", "scripts/check_variety.sh"],
+    "hints_check": ["sh", "-c", f'xcrun swiftc -swift-version 5 -enable-bare-slash-regex -parse-as-library -o "$TMPDIR/hints_check" '
+                                f'tests/hints_check/main.swift {APP} && "$TMPDIR/hints_check"'],
+    "check_judge": ["sh", "scripts/check_judge.sh"],
+    "check_corrections_stub": ["sh", "scripts/check_corrections_stub.sh"],
+    "check_summary": ["python3", "tests/eval/check_summary.py"],
+}
+
+L, J, T = "EnglishPartner/Lesson.swift", "EnglishPartner/LessonJudge.swift", "EnglishPartner/TurnGate.swift"
+
+
+def early(signature, value):
+    """Make a function return `value` before its body runs."""
+    return signature, f"{signature} if true {{ return {value} }}"
+
+
+# (name, file, old, new, check, quick). The first 28 are the note's iOS table, in its order.
+MUTATIONS = [
+    ("ruleFix never fixes", L, *early("static func ruleFix(_ line: String, global: Bool = false) -> String? {", "nil"), "check_lessons", True),
+    ("ruleFix always is -> are", L, "static func ruleFix(_ line: String, global: Bool = false) -> String? {",
+     'static func ruleFix(_ line: String, global: Bool = false) -> String? { if line.contains(" is ") '
+     '{ return line.replacingOccurrences(of: " is ", with: " are ") }', "check_lessons", False),
+    ("globalRules fire in every lesson", L, "for (regex, template) in rules + (global ? globalRules : []) {",
+     "for (regex, template) in rules + globalRules {", "check_lessons", False),
+    ("garbled accepts everything", L, *early("static func garbled(_ clause: String, isWord: (String) -> Bool) -> Bool {", "false"), "check_lessons", True),
+    ("garbled rejects everything", L, *early("static func garbled(_ clause: String, isWord: (String) -> Bool) -> Bool {", "true"), "check_lessons", True),
+    ("fragmented never true", L, *early("static func fragmented(_ text: String) -> Bool {", "false"), "check_lessons", False),
+    ("sift passes pairs through", L, *early("static func sift(_ pairs: [SayBetter], isWord: (String) -> Bool = { _ in true }) -> (pairs: [SayBetter], skipped: Int) {",
+                                            "(pairs, 0)"), "check_lessons", True),
+    ("sift returns no pairs", L, *early("static func sift(_ pairs: [SayBetter], isWord: (String) -> Bool = { _ in true }) -> (pairs: [SayBetter], skipped: Int) {",
+                                        "([], 0)"), "check_lessons", False),
+    ("isFix always true", L, *early("static func isFix(said: String, better: String) -> Bool {", "true"), "check_lessons", False),
+    ("keepsMeaning always true", L, *early("static func keepsMeaning(from line: String, to fixed: String) -> Bool {", "true"), "check_lessons", False),
+    ("keepsFacts always passes", L, *early("static func keepsFacts(_ rewrite: String, from lines: [String]) -> Bool {", "true"), "check_lessons", True),
+    ("changes returns no spans", L, *early("static func changes(said: String, better: String) -> (removed: [Range<String.Index>], added: [Range<String.Index>]) {",
+                                           "([], [])"), "check_lessons", False),
+    ("articleOnly always false", L, *early("static func articleOnly(said: String, better: String) -> Bool {", "false"), "check_lessons", False),
+    ("clearLine always nil", L, *early("static func clearLine(_ lines: [String], isWord: (String) -> Bool = { _ in true }) -> String? {", "nil"),
+     "check_lessons", False),
+    ("Safety.check always nil", "EnglishPartner/Safety.swift", *early("static func check(_ learner: String) -> Kind? {", "nil"), "check_lessons", True),
+    ("Safety idiom exclusion empty", "EnglishPartner/Safety.swift",
+     'static func withoutIdioms(_ t: String) -> String { idioms.reduce(t) { $0.replacing($1, with: " ") } }',
+     "static func withoutIdioms(_ t: String) -> String { t }", "check_lessons", False),
+    ("ReplyCap a no-op", "EnglishPartner/LevelGate.swift", *early("mutating func pass(_ piece: String) -> [String] {", "[piece]"), "check_lessons", False),
+    ("Persona.withoutIntro identity", "EnglishPartner/Persona.swift",
+     *early("static func withoutIntro(_ piece: String, name: String, learner: String) -> String {", "piece"), "check_lessons", False),
+    ("TurnGate accepts every candidate", T, "        case .candidate:\n            count(",
+     "        case .candidate:\n            if true { mode = .turn; return .bargeIn }\n            count(", "check_turn_gate", True),
+    ("TurnGate rejects every candidate", T, "        case .candidate:\n            count(",
+     "        case .candidate:\n            if true { reset(); return .dropCandidate }\n            count(", "check_turn_gate", True),
+    ("TurnGate.isEcho always false", T, *early("static func isEcho(_ words: [String], mayaWords: Set<String>) -> Bool {", "false"), "check_turn_gate", False),
+    ("notUnderstood always false", "EnglishPartner/SpeakingSpeed.swift",
+     *early('static func notUnderstood(_ text: String, name: String = "") -> Bool {', "false"), "check_speed", False),
+    ("speed request always nil", "EnglishPartner/SpeakingSpeed.swift",
+     *early('static func request(_ text: String, name: String = "") -> Request? {', "nil"), "check_speed", False),
+    ("Variety.sameQuestion always false", "EnglishPartner/Variety.swift",
+     *early("static func sameQuestion(_ a: String, _ b: String) -> Bool {", "false"), "check_variety", False),
+    ("Hints.starter returns the sentence", "EnglishPartner/Hints.swift",
+     *early("static func starter(from sentence: String) -> String {", "sentence"), "hints_check", False),
+    ("LessonJudge.isWord always true", J, "static func isWord(_ word: String) -> Bool { embedding?.contains(word) ?? true }",
+     "static func isWord(_ word: String) -> Bool { true }", "check_judge", False),
+    ("LessonJudge.review skips keepsMeaning", J,
+     "if let i = ruled.firstIndex(of: pair.said), SayBetter.keepsMeaning(from: pair.said, to: pair.better) { fixed[i] = pair.better }",
+     "if let i = ruled.firstIndex(of: pair.said) { fixed[i] = pair.better }", "check_judge", False),
+    ("LessonJudge.review drops the code rules", J, "let ruled = lines.map { SayBetter.ruleFix($0, global: global) ?? $0 }",
+     "let ruled = lines", "check_judge", False),
+    # Added with the fixes (9 Oct): the facts leak, the eval's new gates, the stub step and summary.py.
+    ("addsFacts never true", L, *early("static func addsFacts(said: String, better: String) -> Bool {", "false"), "check_lessons", False),
+    ("keepsMeaning lets padded additions through", L,
+     "if dropped.isEmpty { return added.isEmpty || (added.count < 3 && distance(a, b) > added.count) }",
+     "if dropped.isEmpty { return added.isEmpty || distance(a, b) > added.count }", "check_lessons", False),
+    ("model failures not counted", J, "if answer == nil { modelFailures += 1 }", "", "check_corrections_stub", False),
+    ("spoken recall not gated", "tests/corrections/main.swift", "&& valid * 4 >= fixes ", "", "check_corrections_stub", False),
+    ("upgrade counts a copied answer", "tests/corrections/main.swift",
+     "if Lesson.normalized(text) == Lesson.normalized(it.text) { copied += 1; continue }", "", "check_corrections_stub", False),
+    ("summary always exits 0", "tests/eval/summary.py",
+     'sys.exit(1 if count["FAIL"] + count["TIMEOUT"] else 3 if count["SKIP"] and not allow_skip else 0)', "sys.exit(0)",
+     "check_summary", False),
+    ("summary scores <error> replies as clean", "tests/eval/summary.py", "readable = good and not bad", "readable = good",
+     "check_summary", False),
+]
+
+# Mutations a check can't catch yet: name -> "reason (date)". Empty since 9 Oct 2026.
+KNOWN_BLIND = {}
+
+
+def run(cmd, cwd, env):
+    """(exit code or "timeout", output) of one check, its whole process group killed after LIMIT seconds."""
+    p = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                         start_new_session=True)
+    try:
+        out, _ = p.communicate(timeout=LIMIT)
+        return p.returncode, out
+    except subprocess.TimeoutExpired:
+        os.killpg(p.pid, signal.SIGKILL)
+        out, _ = p.communicate()
+        return "timeout", out
+
+
+def invalid(out):
+    return re.search(r":\d+:\d+: error:", out) or "SyntaxError" in out or "IndentationError" in out
+
+
+def main():
+    args = sys.argv[1:]
+    todo = MUTATIONS
+    if "--quick" in args:
+        todo = [m for m in MUTATIONS if m[5]]
+    if "--only" in args:
+        names = set(args[args.index("--only") + 1].split(","))
+        todo = [m for m in MUTATIONS if m[0] in names]
+    if "--list" in args:
+        for m in todo:
+            print(f"{m[0]}  ({m[4]})")
+        return 0
+    if not todo:
+        print("no mutations selected")
+        return 2
+    work = tempfile.mkdtemp(prefix="mutation-")
+    try:
+        tree, tmp = os.path.join(work, "tree"), os.path.join(work, "tmp")
+        os.makedirs(tmp)
+        for part in ("EnglishPartner", "scripts", "tests"):
+            shutil.copytree(os.path.join(ROOT, part), os.path.join(tree, part), symlinks=True)
+        env = dict(os.environ, TMPDIR=tmp + "/", PYTHONDONTWRITEBYTECODE="1")
+        stale = [m[0] for m in todo if open(os.path.join(tree, m[1])).read().count(m[2]) != 1]
+        if stale:
+            print("STALE (the text to change isn't in the file exactly once): " + ", ".join(stale))
+            return 2
+        for name in sorted({m[4] for m in todo}):  # every check must pass before it can be trusted to fail
+            code, out = run(CHECKS[name], tree, env)
+            if code != 0:
+                print(f"{name} fails before any mutation (exit {code}):\n{out[-1500:]}")
+                return 2
+        rows, counts = [], {"KILLED": 0, "SURVIVED": 0, "INVALID": 0}
+        print("| # | mutation | check | result |\n|---|---|---|---|", flush=True)
+        for n, (name, path, old, new, check, _) in enumerate(todo, 1):
+            file = os.path.join(tree, path)
+            original = open(file).read()
+            with open(file, "w") as f:
+                f.write(original.replace(old, new))
+            try:
+                code, out = run(CHECKS[check], tree, env)
+            finally:
+                with open(file, "w") as f:
+                    f.write(original)
+            result = "INVALID" if invalid(out) else "SURVIVED" if code == 0 else "KILLED"
+            counts[result] += 1
+            detail = " (timeout)" if code == "timeout" else ""
+            rows.append((name, result))
+            print(f"| {n} | {name} | {check} | {result}{detail} |", flush=True)
+        print(f"\nmutations: {counts['KILLED']} killed, {counts['SURVIVED']} survived, {counts['INVALID']} invalid")
+        bad = [name for name, result in rows if result != "KILLED" and name not in KNOWN_BLIND]
+        for name in bad:
+            print(f"NOT KILLED: {name}")
+        return 1 if bad else 0
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
