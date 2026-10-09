@@ -3,6 +3,8 @@
 // Run: scripts/check_corrections.sh (it compiles this with LessonJudge, Lesson, LlamaBrain, Persona, Brain).
 //   main <sentences.json> apple            Apple's on-device model (FoundationModels)
 //   main <sentences.json> <model.gguf>     a Qwen brain through llama.cpp (--thinking for Qwen3-1.7B)
+//   main <sentences.json> stub:<mode>      a known-wrong brain (StubLlama.swift compiled instead of LlamaBrain.swift;
+//                                          scripts/check_corrections_stub.sh), no model needed
 //   --baseline   the recap code as it was before this check (kept below for before/after numbers)
 //   --verbose    print every line the brain flagged
 // A set labelled skip / fix / fine (spoken.json: run-on, misheard phone lines) is scored as the recap
@@ -56,6 +58,7 @@ struct Score {
     var correct = 0, errors = 0
     var falseRaw = 0, falseFinal = 0
     var flaggedFinal = 0, valid = 0, invented = 0, fillerRaw = 0, fillerFinal = 0
+    var brainErrors = 0, brainValid = 0  // error lines no code rule fixes: what the brain adds
     var failures: [String] = []
 }
 
@@ -194,6 +197,9 @@ struct CheckCorrections {
                 print("SKIP apple: \(SystemLanguageModel.default.availability)"); exit(77)
             }
             brainName = "Apple FM"
+        } else if args[2].hasPrefix("stub:") {
+            llama = try! LlamaBrain(modelPath: args[2], name: "Maya", greeting: "Hi!")
+            brainName = args[2]
         } else {
             guard FileManager.default.fileExists(atPath: args[2]) else { print("SKIP: no model at \(args[2])"); exit(77) }
             let thinking = args.contains("--thinking")
@@ -345,6 +351,10 @@ struct CheckCorrections {
                     s.failures.append("MISSED #\(it.id) \(it.text)\(o.raw.map { "  (model: \($0), dropped)" } ?? "")")
                 }
                 byType[it.type] = t
+                if SayBetter.ruleFix(it.text, global: Lesson.globalCalls.contains(it.context)) == nil {
+                    s.brainErrors += 1
+                    if let b = o.final, isValid(it, b) { s.brainValid += 1 }
+                }
             } else {
                 s.correct += 1
                 if let r = o.raw, words(r) != words(it.text) { s.falseRaw += 1 }
@@ -364,6 +374,7 @@ struct CheckCorrections {
         print("| false corrections on correct lines (shown) | \(s.falseFinal)/\(s.correct) | <= 1 |")
         print("| correct lines the model changed (before code filters) | \(s.falseRaw)/\(s.correct) | - |")
         print("| error recall (flagged with a valid fix) | \(s.valid)/\(s.errors) = \(pct(s.valid, s.errors)) | >= 85% |")
+        print("| brain-only recall (error lines no code rule fixes) | \(s.brainValid)/\(s.brainErrors) = \(pct(s.brainValid, s.brainErrors)) | - |")
         print("| correction validity (valid / flagged) | \(s.valid)/\(s.flaggedFinal) = \(pct(s.valid, s.flaggedFinal)) | high |")
         print("| invented content (3+ new words) | \(s.invented) | 0 |")
         print("| filler/punctuation-only corrections (raw -> shown) | \(s.fillerRaw) -> \(s.fillerFinal) | 0 shown |")

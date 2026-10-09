@@ -38,6 +38,14 @@ def spoken(text):
     return int(g.group(1)), int(r.group(1)), int(r.group(2)), int(f.group(1)), int(f.group(2))
 
 
+def brain_only(*texts):
+    """Recall on error lines no code rule fixes ("| brain-only recall ... | 1/5 = 20% |"), summed: what the brain
+    adds; a brain that copies every line back scores 0 here whatever the recall column says."""
+    hits = [re.search(r"brain-only recall \(error lines no code rule fixes\) \| (\d+)/(\d+)", t or "") for t in texts]
+    hits = [h for h in hits if h]
+    return (sum(int(h.group(1)) for h in hits), sum(int(h.group(2)) for h in hits)) if hits else None
+
+
 def corrections(text):
     if not text or "== " not in text:
         return None
@@ -204,18 +212,19 @@ def status(key, label):
     return None if st is None else "MISSING" if st == "PASS" else st
 
 
-print("| brain | false corrections (main + held-out + fresh) | recall main | recall held-out | recall fresh | spoken: garbled shown, recall, false | flirt-backs | empty praise | repeated questions | repeated openers | filler openers | first token median |")
-print("|---|---|---|---|---|---|---|---|---|---|---|---|")
+print("| brain | false corrections (main + held-out + fresh) | recall main | recall held-out | recall fresh | brain-only recall (main + held-out + fresh) | spoken: garbled shown, recall, false | flirt-backs | empty praise | repeated questions | repeated openers | filler openers | first token median |")
+print("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
 notes = []
 for key, label in BRAINS:
     skip = read(f"{key}.skip")
     m, h = corrections(read(f"{key}.corr_main.txt")), corrections(read(f"{key}.corr_heldout.txt"))
     f = corrections(read(f"{key}.corr_fresh.txt"))
     sp = spoken(read(f"{key}.corr_spoken.txt"))
+    bo = brain_only(read(f"{key}.corr_main.txt"), read(f"{key}.corr_heldout.txt"), read(f"{key}.corr_fresh.txt"))
     c, r = coach(read(f"{key}.coach.tsv")), repetition(read(f"{key}.rep.tsv"))
     ft = first_token(read(f"{key}.rep.tsv"), read(f"{key}.latency.txt"))
     if skip and not any([m, h, c, r]):
-        print(f"| {label} | SKIP: {skip.strip()} | | | | | | | | | | |")
+        print(f"| {label} | SKIP: {skip.strip()} | | | | | | | | | | | |")
         continue
     if skip:
         notes.append(f"{label}: {skip.strip()}")
@@ -226,6 +235,7 @@ for key, label in BRAINS:
     pct = lambda x: f"{x[2]}/{x[3]} = {100 * x[2] / x[3]:.0f}%"
     print(f"| {label} | {false or '-'} | {cell(m, pct, status(key, 'corr_main.txt'))} | "
           f"{cell(h, pct, status(key, 'corr_heldout.txt'))} | {cell(f, pct, status(key, 'corr_fresh.txt'))} | "
+          f"{cell(bo, lambda x: f'{x[0]}/{x[1]}' + (f' = {100 * x[0] / x[1]:.0f}%' if x[1] else ''))} | "
           f"{cell(sp, lambda x: f'{x[0]}, {x[1]}/{x[2]}, {x[3]}/{x[4]}', status(key, 'corr_spoken.txt'))} | "
           f"{cell(c, lambda x: f'{x[0]} / {x[2]}', status(key, 'coach.tsv'))} | {cell(c, lambda x: f'{x[1]} / {x[2]}')} | "
           f"{cell(r, lambda x: f'{x[0]} / {x[3]} turns')} | {cell(r, lambda x: str(x[1]))} | {cell(r, lambda x: str(x[2]))} | "
@@ -240,7 +250,7 @@ for key, label in BRAINS:
 
     if read(f"{key}.coach_goal.tsv") or read(f"{key}.rep_goal.tsv"):
         cg, rg = coach(read(f"{key}.coach_goal.tsv")), repetition(calls_only(read(f"{key}.rep_goal.tsv"), "ABC"))
-        print(f"| {label} + job interview goal | - | - | - | - | - | "
+        print(f"| {label} + job interview goal | - | - | - | - | - | - | "
               f"{cell(cg, lambda x: f'{x[0]} / {x[2]}')} | {cell(cg, lambda x: f'{x[1]} / {x[2]}')} | "
               f"{cell(rg, lambda x: f'{x[0]} / {x[3]} turns')} | {cell(rg, lambda x: str(x[1]))} | {cell(rg, lambda x: str(x[2]))} | - |")
         share = lambda x: "-" if not x else f"{x[0]}/{x[1]} = {100 * x[0] / x[1]:.0f}%"

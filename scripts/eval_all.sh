@@ -56,6 +56,7 @@ logic check_turn_gate scripts/check_turn_gate.sh
 logic check_speed scripts/check_speed.sh
 logic check_variety scripts/check_variety.sh
 logic check_judge scripts/check_judge.sh
+logic check_corrections_stub scripts/check_corrections_stub.sh
 logic hints_check sh -c "xcrun swiftc -swift-version 5 -enable-bare-slash-regex -parse-as-library -o '$bin/hints_check' tests/hints_check/main.swift EnglishPartner/Hints.swift EnglishPartner/Safety.swift EnglishPartner/Brain.swift EnglishPartner/Persona.swift EnglishPartner/Lesson.swift EnglishPartner/Variety.swift && '$bin/hints_check'"
 cat "$out/logic.txt"
 
