@@ -221,6 +221,7 @@ struct ContentView: View {
         askGoal = needsGoal
         tuneAfter = needsTune
         pendingCall = { _ = go() }
+        call.warmUp(download: true)  // the first download runs while the Welcome questions are on screen
         tuneBeforeCall = true
     }
 

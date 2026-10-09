@@ -16,6 +16,9 @@ Last updated: 9 Oct 2026 (instant call and hidden extras; checks can fail; accen
   brain (needsBasic) and at thermal state serious. Never loads Qwen early (8 GB phone; note fix 7 not done).
   Logs `timing: warm-up X s, free memory A -> B MB`. Target < 2 s tap to first word: not yet measured on the phone.
 - A character change sets `voice.name` (Kokoro preloads all 13 voices) instead of `Voice.load` (~10 s before).
+- First launch: `warmUp(download: true)` starts the ~150 MB download when the Welcome sheet opens (the tune
+  step shows "Getting Maya ready · N MB" while it runs; `voiceDetector()` waits for it so VAD isn't fetched
+  twice). The tune step's primary button is now "Start the Call" (green), "Tune to My Voice first" glass above.
 
 ## Checks that can fail (9 Oct; checks_can_fail.md)
 

@@ -394,6 +394,22 @@ struct TuneView: View {
 
     @ViewBuilder private var buttons: some View {
         switch tune.state {
+        case .ready where beforeCall, .failed where beforeCall:
+            // Before the first call the call is the one primary action; tuning is the extra.
+            VStack(spacing: 12) {
+                Button { tune.start(detector: call.voiceDetector) } label: {
+                    Label(tune.state == .ready ? "Tune to My Voice first" : "Try Again", systemImage: "mic.fill")
+                        .font(.headline).frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.glass)
+                Button { close() } label: {
+                    Text("Start the Call").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.glassProminent).tint(LessonStyle.green)
+                if call.isWarming && call.downloadedMB > 5 {
+                    Text("Getting \(name) ready · \(call.downloadedMB) MB").font(.caption).foregroundStyle(.secondary)
+                }
+            }
         case .ready, .failed:
             Button { tune.start(detector: call.voiceDetector) } label: {
                 Label(tune.state == .ready ? "Start Reading" : "Try Again", systemImage: "mic.fill")

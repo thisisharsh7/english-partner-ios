@@ -303,6 +303,11 @@ final class CallEngine {
                 phase = .failed(Self.appleBrainProblem)
                 return
             }
+            if let warming {  // the start screen (or the Welcome sheet) is already loading it
+                phase = .loading("Getting ready…")
+                await warming.value
+                self.warming = nil
+            }
             let meter = Task { [weak self] in
                 let start = Self.modelBytes()
                 while !Task.isCancelled {
@@ -311,11 +316,6 @@ final class CallEngine {
                 }
             }
             defer { meter.cancel() }
-            if let warming {  // the start screen is already loading it
-                phase = .loading("Getting ready…")
-                await warming.value
-                self.warming = nil
-            }
             phase = .loading("Step 1 of 4: speech recognition model…")
             try await Transcriber.prepare()
             if vad == nil {
@@ -532,13 +532,22 @@ final class CallEngine {
     /// Loads speech recognition, voice detection, Smart Turn and Kokoro (plus one synthesis, Kokoro's first-run
     /// cost) while the start screen is up, so a tap on Call gets her first word in about 2 s; `start()` waits
     /// for it instead of loading. Never a Qwen brain: on an 8 GB iPhone those load only when a call needs them.
-    /// A failed warm-up leaves `start()` to load as before. Safe to call often.
-    func warmUp() {
-        guard warming == nil, !inCall, !Self.firstDownloadNeeded, !needsBasic,
+    /// A failed warm-up leaves `start()` to load as before. Safe to call often. `download`: also before the
+    /// first download (the Welcome questions are on screen), with the `downloadedMB` meter.
+    func warmUp(download: Bool = false) {
+        guard warming == nil, !inCall, download || !Self.firstDownloadNeeded, !needsBasic,
               ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue else { return }
         let id = voiceId, speed = self.speed
         warming = Task { [weak self] in
             let t0 = Date(), free = os_proc_available_memory()
+            let meter = download ? Task { [weak self] in
+                let start = Self.modelBytes()
+                while !Task.isCancelled {
+                    self?.downloadedMB = Int((Self.modelBytes() - start) / 1_000_000)
+                    try? await Task.sleep(for: .seconds(1))
+                }
+            } : nil
+            defer { meter?.cancel() }
             do {
                 try await Transcriber.prepare()
                 guard let self else { return }
@@ -554,6 +563,9 @@ final class CallEngine {
             self?.warming = nil
         }
     }
+
+    /// The start screen or the Welcome sheet is loading the call (`warmUp`).
+    var isWarming: Bool { warming != nil }
 
     /// Smoothed mic level for the meter, updated at most ~15 times a second.
     private var lastLoud = Date.distantPast
@@ -573,6 +585,7 @@ final class CallEngine {
 
     /// Voice detection for the "Tune to your voice" step (loaded once and kept, like in a call).
     func voiceDetector() async throws -> VadManager {
+        if let warming { await warming.value }  // the first download may be fetching it right now
         if let vad { return vad }
         let loaded = try await VadManager()
         vad = loaded
