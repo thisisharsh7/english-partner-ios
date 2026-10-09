@@ -3,9 +3,10 @@ import Foundation
 
 /// Smart Turn v3.2 (Pipecat): does the learner's speech sound finished? The CoreML version
 /// (aufklarer/Smart-Turn-v3.2-CoreML) has the Whisper front end built in, so it takes the last
-/// 8 s of raw 16 kHz audio and returns one probability. Downloaded once on first launch.
+/// 8 s of raw 16 kHz audio and returns one probability. Downloaded once on first launch, pinned to a
+/// Hugging Face commit (`main` on 9 Oct 2026), so a re-upload upstream can't change what learners get.
 final class SmartTurn {
-    private static let repo = "https://huggingface.co/aufklarer/Smart-Turn-v3.2-CoreML/resolve/main/"
+    private static let repo = "https://huggingface.co/aufklarer/Smart-Turn-v3.2-CoreML/resolve/75f069717f500947195fa1945c46ddb472559cff/"
     private static let files = ["smart_turn.mlmodelc/analytics/coremldata.bin", "smart_turn.mlmodelc/coremldata.bin",
                                 "smart_turn.mlmodelc/model.mil", "smart_turn.mlmodelc/weights/weight.bin"]
     private static let window = 128_000

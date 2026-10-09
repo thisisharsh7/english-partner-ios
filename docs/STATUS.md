@@ -4,7 +4,24 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 9 Oct 2026 (instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 9 Oct 2026 (pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## Pinned model downloads (9 Oct; pocketty_learnings.md 1)
+
+- Every Hugging Face download is pinned to a commit (each repo's `main` on 9 Oct 2026, files checked at that
+  commit): Smart Turn `aufklarer/Smart-Turn-v3.2-CoreML@75f06971`, Kokoro `FluidInference/kokoro-82m-coreml@d93c5f3e`
+  (ANE models and all 13 voices), VAD `FluidInference/silero-vad-coreml@b419383c`, plus Qwen as before.
+- FluidAudio: `ModelRegistry.revisionOverrides` in `EnglishPartnerApp.init`. Its direct file downloads (voices,
+  lexicons) ignored that and asked for `main`; `scripts/fetch_vendor.sh` now patches `resolveModel` to use the
+  overrides (perl step, idempotent, survives a re-fetch).
+- `scripts/check_pins.py` (an eval_all logic step) fails on a huggingface.co URL not at a commit, a missing
+  FluidAudio pin, `main`, or a missing/unapplied vendor patch; mutations "Smart Turn downloads from main",
+  "Kokoro pin dropped", "FluidAudio patch step dropped" KILLED.
+- Side effect: FluidAudio wipes a cache without its revision marker, so phones that already have Kokoro and
+  the VAD download them once more after this build. Not tried on the phone yet.
+- Mac (same day): every download pinned with `revision=` (`partner.REVISIONS`: whisper-small, the three
+  brains, Kokoro-82M-bf16, prince-canuma/Kokoro-82M voices) and Smart Turn's URL; `scripts/test_pins.py`
+  plus 3 mutation rows. All six matched the commits already in the Mac's HF cache, so nothing re-downloads.
 
 ## Instant call, hidden extras (9 Oct; delight_without_friction.md)
 

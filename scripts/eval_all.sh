@@ -58,6 +58,7 @@ logic check_variety scripts/check_variety.sh
 logic check_judge scripts/check_judge.sh
 logic check_corrections_stub scripts/check_corrections_stub.sh
 logic check_summary python3 tests/eval/check_summary.py
+logic check_pins python3 scripts/check_pins.py
 # The checks above must catch a broken app: 8 mutations in a temp copy, each must fail its check (~2 min).
 logic mutation_check python3 scripts/mutation_check.py --quick
 logic hints_check sh -c "xcrun swiftc -swift-version 5 -enable-bare-slash-regex -parse-as-library -o '$bin/hints_check' tests/hints_check/main.swift EnglishPartner/Hints.swift EnglishPartner/Safety.swift EnglishPartner/Brain.swift EnglishPartner/Persona.swift EnglishPartner/Lesson.swift EnglishPartner/Variety.swift && '$bin/hints_check'"

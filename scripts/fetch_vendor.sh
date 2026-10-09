@@ -20,6 +20,11 @@ for f in vendor/FluidAudio/Package.swift "vendor/FluidAudio/Package@swift-6.2.sw
   perl -0pi -e 's/\.binaryTarget\(\s*name: "NemoTextProcessing",\s*url:\s*"[^"]+",\s*checksum: "[^"]+"\s*\)/.binaryTarget(name: "NemoTextProcessing", path: "Frameworks\/NemoTextProcessing.xcframework")/' "$f"
 done
 
+# Pinned model downloads: FluidAudio's direct file downloads (Kokoro voices, lexicons) ask for `main`; make them
+# use ModelRegistry.revisionOverrides (set in EnglishPartnerApp) like its model downloads do. Checked by check_pins.py.
+perl -0pi -e 's{\(mapRepoPath\(repoPath\)\)/resolve/\\\(revision\)/}{(mapRepoPath(repoPath))/resolve/\\(revision == "main" ? mapRevision(repoPath, default: revision) : revision)/}' \
+  vendor/FluidAudio/Sources/FluidAudio/ModelRegistry.swift
+
 # llama.cpp prebuilt iOS framework, for the optional Smarter brain.
 LLAMA=b11205
 if [ ! -d vendor/llama.xcframework ]; then

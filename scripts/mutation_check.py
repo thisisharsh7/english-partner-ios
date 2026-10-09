@@ -34,6 +34,7 @@ CHECKS = {
     "check_judge": ["sh", "scripts/check_judge.sh"],
     "check_corrections_stub": ["sh", "scripts/check_corrections_stub.sh"],
     "check_summary": ["python3", "tests/eval/check_summary.py"],
+    "check_pins": ["python3", "scripts/check_pins.py"],
 }
 
 L, J, T = "EnglishPartner/Lesson.swift", "EnglishPartner/LessonJudge.swift", "EnglishPartner/TurnGate.swift"
@@ -113,6 +114,13 @@ MUTATIONS = [
      *early("static func pieces(_ line: String) -> [String] {", "[line]"), "check_lessons", False),
     ("Intent.farewell always false", "EnglishPartner/Intent.swift",
      *early("static func farewell(_ text: String) -> Bool {", "false"), "check_lessons", False),
+    # Added with download pinning (pocketty_learnings.md 1).
+    ("Smart Turn downloads from main", "EnglishPartner/SmartTurn.swift",
+     "resolve/75f069717f500947195fa1945c46ddb472559cff/", "resolve/main/", "check_pins", False),
+    ("Kokoro pin dropped", "EnglishPartner/EnglishPartnerApp.swift",
+     '"FluidInference/kokoro-82m-coreml": "d93c5f3eed11847fb81bd6d6a76665e133d7ca77",', "", "check_pins", False),
+    ("FluidAudio patch step dropped", "scripts/fetch_vendor.sh",
+     'revision == "main" ? mapRevision(repoPath, default: revision) : revision', "revision", "check_pins", False),
 ]
 
 # Mutations a check can't catch yet: name -> "reason (date)". Empty since 9 Oct 2026.
