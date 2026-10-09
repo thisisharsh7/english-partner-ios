@@ -152,6 +152,8 @@ final class CallEngine {
     private var voice: Voice?
     private var vad: VadManager?
     private var smartTurn: SmartTurn?
+    /// The learner said bye: she waves as her next piece starts (Intent.farewell).
+    private var waveOnNext = false
     /// The Call tap and whether speech and voice were already loaded then, until her first word's timing line.
     private var callTap: (at: Date, warm: Bool)?
     private var brain: SpeakingBrain?
@@ -304,6 +306,7 @@ final class CallEngine {
         func lap() -> Double { defer { mark = Date() }; return Date().timeIntervalSince(mark) }
         callTap = (t0, voice != nil && voice?.isFallback == false && vad != nil && smartTurn != nil)
         stopClip()  // a long-press hello still playing: the call never waits for it
+        waveOnNext = false
         do {
             notice = nil
             let useSmarter = brainChoice == .smarter && ModelStore.shared.state == .ready
@@ -1739,6 +1742,10 @@ final class CallEngine {
             t += seconds * weight / total
         }
         avatar.say(visemes, heardAt: heard)
+        if waveOnNext {
+            waveOnNext = false
+            avatar.wave(at: heard)
+        }
         if transcript, revealTask == nil {
             captionSkip = 0
             lines.append(Line(fromLearner: false, text: ""))
@@ -1810,6 +1817,7 @@ final class CallEngine {
             avatar.level(0)
             return
         }
+        if show, Intent.farewell(text) { waveOnNext = true }  // "bye": she waves back as her reply starts
         // "Slow down" / "speak faster": the speed changes at once and she says a fixed line at it; a
         // question said with it still goes on to the brain, which answers at the new speed.
         if show, speedTurn(intent(text, alternatives, "speed") { SpeakingSpeed.request($0, name: callName) != nil }) {

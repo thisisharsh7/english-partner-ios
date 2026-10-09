@@ -27,6 +27,9 @@ Last updated: 9 Oct 2026 (instant call and hidden extras; checks can fail; accen
   gestures via `avatar.motion`): long-press a face -> she waves (`avatar.hello`, after the switch) and says one
   of `Persona.hellos` (13 x 3, <= 4 words, asserted) in her own voice through ClipPlayer; Call stops it first.
   VoiceOver action "Hear {name} say hello". Not yet tried on the phone.
+- Say bye: `Intent.farewell` (last clause bye/goodbye/see you/talk later/gotta go/good night; 10 farewells and
+  10 look-alikes asserted, mutation "Intent.farewell always false" KILLED) sets `waveOnNext`; `avatar.wave(at:)`
+  waves as her reply is heard, cleared by interrupt() if she's cut off first.
 
 ## Checks that can fail (9 Oct; checks_can_fail.md)
 

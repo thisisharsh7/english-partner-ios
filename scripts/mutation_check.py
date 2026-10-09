@@ -111,6 +111,8 @@ MUTATIONS = [
     # Added with the instant call (delight_without_friction.md): her greeting in sentence pieces.
     ("Persona.pieces returns the whole line", "EnglishPartner/Persona.swift",
      *early("static func pieces(_ line: String) -> [String] {", "[line]"), "check_lessons", False),
+    ("Intent.farewell always false", "EnglishPartner/Intent.swift",
+     *early("static func farewell(_ text: String) -> Bool {", "false"), "check_lessons", False),
 ]
 
 # Mutations a check can't catch yet: name -> "reason (date)". Empty since 9 Oct 2026.

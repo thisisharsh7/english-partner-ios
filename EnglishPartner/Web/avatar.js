@@ -391,6 +391,14 @@ window.avatar = {
   motion(on) {
     reduceMotion = !on;
   },
+  // The learner said bye: she waves back as her reply is heard (`atMs`), not while still noting their answer.
+  // interrupt() clears it with the gaze timers, so a reply cut off before then doesn't wave.
+  wave(atMs) {
+    gazeTimers.push(setTimeout(() => {
+      if (!loaded || reduceMotion || hidden || gazeMode === "note") return;
+      head.playGesture("handup", 1.2, Math.random() < 0.5);
+    }, Math.max(0, atMs - Date.now())));
+  },
   // Mouth shapes of one spoken piece (from Kokoro's own timing); `atMs` is when its sound is heard.
   say(visemes, vtimes, vdurations, atMs) {
     const end = atMs + Math.max(0, ...vtimes.map((t, i) => t + vdurations[i]));

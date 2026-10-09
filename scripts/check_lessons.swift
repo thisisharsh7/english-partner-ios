@@ -8,7 +8,7 @@ import Foundation
 @main
 struct CheckLessons {
     static var failures = 0, checks = 0
-    static let minChecks = 32417  // the cases this file has today; raise it when adding some
+    static let minChecks = 32437  // the cases this file has today; raise it when adding some
 
     static func expect(_ ok: Bool, _ what: String, line: Int = #line) {
         checks += 1
@@ -1305,6 +1305,17 @@ struct CheckLessons {
         }
         expect(Persona.hello("hm_omega", turn: 0) == "Namaste, I'm Arjun." && Persona.hello("hm_omega", turn: 4) == "Hey, what's up?"
                && Persona.hello("bf_isabella", turn: 0) == "Hiya!" && Persona.hello("x", turn: 0) == nil, "hellos rotate")
+
+        // Say "bye" and she waves back (delight_without_friction.md 6.1): 10 farewells, 10 look-alikes.
+        for bye in ["Bye!", "Okay, bye.", "Goodbye, Maya.", "Bye-bye!", "See you later!", "Thanks, talk to you later.",
+                    "I gotta go now.", "Good night!", "Alright, see you tomorrow.", "Thank you so much. Bye bye."] {
+            expect(Intent.farewell(bye), "a farewell: \(bye)")
+        }
+        for notBye in ["By the way, I like cricket.", "I want to buy a phone.", "I said goodbye to my old job.",
+                       "Bye the way I mean", "I see your point.", "I have to go to work at nine.", "The bus goes by my house.",
+                       "Good night's sleep matters.", "See you is what I said to him yesterday", "We talk later in the day usually."] {
+            expect(!Intent.farewell(notBye), "not a farewell: \(notBye)")
+        }
 
         // A check that ran fewer cases than it has (an emptied list, a skipped block) fails.
         print("\(checks) checks")

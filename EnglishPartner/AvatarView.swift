@@ -42,6 +42,8 @@ final class Avatar {
     func nudge() { run("avatar.nudge()") }
     /// Long-press hello on the start screen: a wave and eye contact (after any character switch).
     func hello() { run("avatar.hello()") }
+    /// The learner said bye: a wave as her reply is heard (skipped if that reply is cut off first).
+    func wave(at heardAt: Date) { run("avatar.wave(\(heardAt.timeIntervalSince1970 * 1000))") }
     /// Reduce Motion: no gestures (waves, head tilts); face reactions (smile, eye contact) stay.
     func motion(_ on: Bool) { run("avatar.motion(\(on))") }
     /// Camera framing: "start" keeps the face in the top third, "call" zooms in a little.

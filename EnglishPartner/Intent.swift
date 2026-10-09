@@ -38,6 +38,24 @@ enum Intent {
         return Array(out.prefix(10))
     }
 
+    /// The learner says goodbye: the turn's last clause is bye, goodbye, bye-bye, see you, talk later, gotta go
+    /// or good night (after okay, thanks...). Not "by the way", "buy" or "goodbye to my old job". She waves back.
+    static func farewell(_ text: String) -> Bool {
+        let clauses = text.lowercased().replacingOccurrences(of: "’", with: "'")
+            .split(whereSeparator: { ".!?,;".contains($0) })
+            .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        guard let last = clauses.last else { return false }
+        let lead = #"(?:(?:ok|okay|alright|all right|right|well|so|anyway|thanks|thank you|then|and|cool|oh)\s+)*"#
+        let bye = #"(?:bye(?:[- ]bye)?|good ?bye)(?:\s+(?:now|then|for now|for today|\w+))?"#
+        let see = #"see (?:you|ya)(?:\s+(?:later|soon|tomorrow|then|again|next time|around))?"#
+        let talk = #"talk (?:to you )?(?:later|soon|tomorrow)"#
+        let go = #"(?:i've |i |i have )?(?:gotta|got to|have to) go(?: now)?"#
+        let pattern = "^" + lead + "(?:" + [bye, see, talk, go, "good ?night"].joined(separator: "|") + ")$"
+        // "Goodbye, Maya.": a one-word last clause (her name) goes with the clause before it.
+        let tail = clauses.count > 1 && !last.contains(" ") ? clauses.suffix(2).joined(separator: " ") : last
+        return last.range(of: pattern, options: .regularExpression) != nil || tail.range(of: pattern, options: .regularExpression) != nil
+    }
+
     private static func clean(_ s: String) -> String { s.split(separator: " ").joined(separator: " ") }
     private static func words(_ s: String) -> Int { s.split(separator: " ").count }
 }
