@@ -114,12 +114,15 @@ under "Speed".
 
 No account, no analytics, no ads, no tracking, and no Saybol server for the app to talk to.
 
+It can't do damage: Saybol never sends anything or acts for you, and can't reach your other apps. The only network
+use is downloading the models; anything else that leaves the iPhone is something you copy, share or send yourself.
+
 | What | Leaves the phone? |
 |---|---|
 | Speech recognition, her replies, her voice | No, all done on the iPhone |
 | Your audio | Never recorded |
 | The call transcript | No. Kept in memory only, gone when the next call starts |
-| Lesson progress, practice log, last tips, settings | No. Saved on the iPhone; Settings > About > Reset Saybol deletes them |
+| Lesson progress, practice log, last tips, settings | No. Saved on the iPhone; Settings > What Maya Remembers shows each one and Forget Everything About Me deletes them (models kept); Settings > About > Reset Saybol deletes everything |
 | Model downloads | A normal download request (so your IP address) to huggingface.co and Apple: about 150 MB on the first call, plus Basic or Smarter if you choose them |
 | Report This Reply | Only if you press Send. It opens your own Mail app |
 | TestFlight crash reports | Only if you allowed them in iOS. They go to Apple, then to me |

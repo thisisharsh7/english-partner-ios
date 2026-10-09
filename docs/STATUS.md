@@ -19,6 +19,10 @@ Last updated: 9 Oct 2026 (what Maya remembers; call 2 fixes; recap feedback; sho
   lastGreeting keys; models/, fluidaudio/, smart-turn/, Caches and other settings stay. Reset Saybol is
   still the full wipe (footer says so). Asserts in check_lessons (sentences, removal, a temp-dir forget).
 - Not shown on purpose: app flags (offlineNoteShown, tipsAfterChats) and plain settings.
+- "Can't do damage" line on privacy.html, README and the page's top. Checked 9 Oct: the only network calls
+  are model downloads (ModelStore, SmartTurn, FluidAudio from Hugging Face; Apple's own assets). Everything
+  else is learner-started: Copy/Share stats, Report This Reply (opens Mail), helpline tel:/web links,
+  Privacy/Website links. No other URLSession, share or send.
 - On the phone: open the page with a goal set, change the level from it, swipe a lesson away, Forget, and
   check a call still starts offline (models kept) with the Welcome questions again.
 
