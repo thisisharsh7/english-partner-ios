@@ -19,6 +19,17 @@ final class Transcriber {
     private var inFormat = AVAudioFormat(standardFormatWithSampleRate: AudioIO.micRate, channels: 1)!
     private var outFormat: AVAudioFormat?
     var onPartial: ((String) -> Void)?
+    /// Names the recogniser should know (AnalysisContext contextual strings): the learner's, then the
+    /// characters'. Set at the start of each call; never a lesson goal, hint or correction, which would
+    /// write the words the learner is judged on (accents_narrowing_raw_text.md 3.2).
+    static var vocabulary: [String] = []
+
+    /// At most 100 phrases of 1-2 words (Apple's limit across all tags).
+    static func words(learner: String?, characters: [String]) -> [String] {
+        var out: [String] = []
+        for w in (learner.map { [LearnerName.first($0)] } ?? []) + characters where !w.isEmpty && !out.contains(w) { out.append(w) }
+        return Array(out.prefix(100))
+    }
 
     /// The English variants this phone's recogniser supports (BCP-47), for the locale and Settings.
     static func supported() async -> Set<String> {
@@ -58,6 +69,11 @@ final class Transcriber {
         let a = SpeechAnalyzer(inputSequence: stream, modules: [t])
         analyzer = a
         transcriber = t
+        if !Self.vocabulary.isEmpty {
+            let ctx = AnalysisContext()
+            ctx.contextualStrings[.general] = Self.vocabulary
+            try? await a.setContext(ctx)
+        }
         try? await a.prepareToAnalyze(in: format)
         let onPartial = self.onPartial
         results = Task {

@@ -26,11 +26,20 @@ enum Persona {
         "af_aoede": 0x02C7BE,
     ]
 
-    /// `goal` is LearnerGoal.brainNote, one sentence appended inline (goal_carryover.md).
+    /// The learner's name (one sentence, no quotes) before LearnerGoal.brainNote: what every brain gets as
+    /// `goal`, so restarts back to free talk keep both. nil when there's neither.
+    static func learnerNote(_ learner: String?, goal: String?) -> String? {
+        let parts = [learner.map { namePrefix + $0 + "." }, goal].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " ")
+    }
+    static let namePrefix = "The learner's name is "
+
+    /// `goal` is `learnerNote`: the learner's name and LearnerGoal.brainNote, appended inline (goal_carryover.md).
     static func instructions(name: String, goal: String? = nil) -> String {
+        let unknown = goal?.hasPrefix(namePrefix) == true ? "" : " whose name you don't know until they tell you"
         var text = """
         You are \(name), a friendly AI English coach on a voice call with a learner, a \
-        different person whose name you don't know until they tell you. Talk warmly in one or two \
+        different person\(unknown). Talk warmly in one or two \
         short, casual sentences with contractions. Answer their questions yourself; never repeat them \
         back. If they joke, answer that exact thing lightly. \
         \(coach) You are an AI with no hometown, family, body or photos, and can't look up news, \

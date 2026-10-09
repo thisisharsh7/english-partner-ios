@@ -16,6 +16,8 @@ struct LearnerProgress: Codable, Equatable {
     var goal: String?                          // LearnerGoal raw value; nil = none (skipped, or not asked yet)
     var goalDay: String?                       // the interview or exam day as a day key; nil = no date or "I'm not sure"
     var goalAsked: Bool?                       // the Welcome goal step was shown (answered or skipped)
+    var learnerName: String?                   // LearnerName.clean; nil = not given. Never leaves the phone
+    var nameAsked: Bool?                       // the Welcome name step was shown (answered or skipped)
 
     struct LessonRecord: Codable, Equatable {
         var attempts = 0

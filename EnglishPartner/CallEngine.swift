@@ -326,6 +326,9 @@ final class CallEngine {
             let progress = ProgressStore.shared.progress
             let firstEver = progress.days.isEmpty && progress.lessons.isEmpty
             let goal = progress.learnerGoal
+            // The learner's name and goal for every brain; the name also biases the recogniser.
+            let brainNote = Persona.learnerNote(progress.learnerName, goal: goal?.brainNote)
+            Transcriber.vocabulary = Transcriber.words(learner: progress.learnerName, characters: Persona.voices.map(\.name))
             let days = progress.goalDaysLeft()
             let pick = LessonCatalog.shared.pick(completed: progress.completed, goal: goal, daysLeft: days)
             let lastGreeting = UserDefaults.standard.string(forKey: "lastGreeting")
@@ -377,7 +380,7 @@ final class CallEngine {
                     phase = .loading("Loading the Smarter brain…")
                     let path = ModelStore.shared.fileURL.path
                     llamaBrain = nil
-                    llamaBrain = try await Task.detached { try LlamaBrain(modelPath: path, name: name, goal: goal?.brainNote, greeting: greeting) }.value
+                    llamaBrain = try await Task.detached { try LlamaBrain(modelPath: path, name: name, goal: brainNote, greeting: greeting) }.value
                     brain = llamaBrain
                     usingSmarter = true
                 } else {
@@ -391,7 +394,7 @@ final class CallEngine {
                 let path = ModelStore.basic.fileURL.path
                 llamaBrain = nil
                 llamaBrain = try await Task.detached {
-                    try LlamaBrain(modelPath: path, name: name, goal: goal?.brainNote, greeting: greeting, contextSize: 2048, thinkingModel: true)
+                    try LlamaBrain(modelPath: path, name: name, goal: brainNote, greeting: greeting, contextSize: 2048, thinkingModel: true)
                 }.value
                 brain = llamaBrain
             }
@@ -400,7 +403,7 @@ final class CallEngine {
                     phase = .failed("Apple Intelligence is off.")
                     return
                 }
-                brain = Brain(name: name, goal: goal?.brainNote, greeting: greeting)
+                brain = Brain(name: name, goal: brainNote, greeting: greeting)
             }
             hints.backend = brain is LlamaBrain ? .canned : .apple
             self.lesson = nil
@@ -1656,8 +1659,12 @@ final class CallEngine {
         }
     }
 
-    private func respond(to text: String, show: Bool, turnEnd: Date? = nil, asrSecs: Double = 0, spoken: Double = 0, pace: Double = 0) {
+    private func respond(to heard: String, show: Bool, turnEnd: Date? = nil, asrSecs: Double = 0, spoken: Double = 0, pace: Double = 0) {
         guard let brain, let voice, let audio else { return }
+        // "I'm Hersh." for Harsh: the stored name put back in a self-introduction, before the bubble,
+        // the brain or anything else sees it (names aren't judged).
+        let text = show ? NameRepair.fix(heard, name: ProgressStore.shared.progress.learnerName) : heard
+        if text != heard { print("name: put the learner's name back in their introduction") }
         ladderHeld = false  // a real turn: the wait is over
         // Self-harm, harm or violent role-play: decided by code before anything else sees the words
         // (safety_policy_offline.md 5.4). The hint log gets an empty line instead.

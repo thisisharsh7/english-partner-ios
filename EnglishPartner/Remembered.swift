@@ -5,7 +5,7 @@ import Foundation
 /// learner's data and keeps the downloaded models. Pure apart from `forget`; checked in check_lessons.
 enum Remembered {
     enum Kind: Hashable {
-        case goal, level, accent, voice, lesson(String), better(String), days, log, offers, greeting
+        case name, goal, level, accent, voice, lesson(String), better(String), days, log, offers, greeting
     }
 
     struct Line: Identifiable, Equatable {
@@ -44,6 +44,9 @@ enum Remembered {
         let day = { (d: Date) in dayText(d, calendar: calendar) }
         var out: [Line] = []
 
+        if let learner = p.learnerName {
+            out.append(Line(kind: .name, text: "\(name) calls you \(learner)."))
+        }
         if let g = p.learnerGoal {
             var s = g == .fun ? "You're practising just for fun" : "You're practising for " + lowerFirst(g.title)
             if g.hasDate, let d = p.goalDay.flatMap({ LearnerProgress.date(fromKey: $0, calendar: calendar) }) { s += " on \(day(d))" }
@@ -104,6 +107,7 @@ enum Remembered {
     /// Removes one line's data. The practice log is its own store: the view resets it for `.log`.
     static func remove(_ kind: Kind, from p: inout LearnerProgress, defaults: UserDefaults) {
         switch kind {
+        case .name: p.learnerName = nil                      // stays asked; the line's edit can set it again
         case .goal: p.setGoal(nil, day: nil)                 // stays asked, so the Welcome question doesn't come back
         case .level: p.level = nil                           // asked again before the next call
         case .accent: defaults.removeObject(forKey: SpeechAccent.key)

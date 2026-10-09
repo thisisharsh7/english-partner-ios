@@ -15,6 +15,8 @@ struct ContentView: View {
     @State private var confirmReset = false
     @State private var confirmForget = false  // What {name} Remembers > Forget Everything About Me
     @State private var rememberedTick = 0  // redraws that page after a removal (UserDefaults isn't observed)
+    @State private var nameEdit = false  // that page's name line (or "Tell her your name")
+    @State private var nameDraft = ""
     @State private var storageBytes: Int64 = 0
     @State private var cacheBytes: Int64 = 0
     @State private var chatStill: UIImage?  // blurred room + character behind the chat
@@ -36,7 +38,8 @@ struct ContentView: View {
     @AppStorage(SpeakingSpeed.key) private var speakingSpeed = SpeakingSpeed.normal.rawValue
     @AppStorage(VoiceLevel.enrolledKey) private var tunedLevel: Double?
     @State private var tuneBeforeCall = false  // the one-time "Tune to your voice" before the first call
-    @State private var askLevel = false  // that sheet starts with the one-time level question
+    @State private var askName = false  // that sheet starts with the one-time "What should she call you?"
+    @State private var askLevel = false  // then the one-time level question
     @State private var askGoal = false  // then the one-time "What are you practising for?"
     @State private var tuneAfter = true  // and goes on to tuning (not when that was offered before)
     @AppStorage(SpeechAccent.key) private var speechAccent = SpeechAccent.automatic
@@ -99,7 +102,7 @@ struct ContentView: View {
             pendingCall = nil
             go?()  // the call starts whether they tuned or skipped
         }) {
-            TuneView(call: call, beforeCall: true, askLevel: askLevel, askGoal: askGoal, tuneAfter: tuneAfter) { tuneBeforeCall = false }
+            TuneView(call: call, beforeCall: true, askName: askName, askLevel: askLevel, askGoal: askGoal, tuneAfter: tuneAfter) { tuneBeforeCall = false }
                 .presentationDetents([.large])
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
@@ -196,18 +199,20 @@ struct ContentView: View {
     }
 
     /// Every call opens as a video call with the chosen character; `practise` (from the recap) starts
-    /// that lesson right after her greeting. Before the first call, one sheet asks the learner's level and
-    /// what they're practising for, then offers "Tune to your voice", each once and skippable.
+    /// that lesson right after her greeting. Before the first call, one sheet asks the learner's name, level
+    /// and what they're practising for, then offers "Tune to your voice", each once and skippable.
     private func startCall(practise: Lesson? = nil) {
         call.recap = nil
         videoMode = true
         let go = { Task { await call.start(practise: practise) } }
         let defaults = UserDefaults.standard
+        let needsName = ProgressStore.shared.progress.nameAsked != true
         let needsLevel = ProgressStore.shared.progress.level == nil
         let needsGoal = ProgressStore.shared.progress.goalAsked != true
         let needsTune = !defaults.bool(forKey: VoiceLevel.offeredKey) && VoiceLevel.enrolled() == nil
-        guard needsLevel || needsGoal || needsTune else { _ = go(); return }
+        guard needsName || needsLevel || needsGoal || needsTune else { _ = go(); return }
         if needsTune { defaults.set(true, forKey: VoiceLevel.offeredKey) }
+        askName = needsName
         askLevel = needsLevel
         askGoal = needsGoal
         tuneAfter = needsTune
@@ -657,6 +662,9 @@ struct ContentView: View {
                 if lines.isEmpty {
                     Text("Nothing yet. After your first call, what \(name) keeps shows here.").foregroundStyle(.secondary)
                 }
+                if ProgressStore.shared.progress.learnerName == nil {
+                    Button("Tell \(name) Your Name") { editName() }
+                }
                 ForEach(lines) { line in
                     rememberedRow(line)
                         .swipeActions { Button("Remove", role: .destructive) { forget(line.kind) } }
@@ -679,15 +687,37 @@ struct ContentView: View {
                 rememberedTick += 1
             }
         } message: {
-            Text("Your goal, level, accent, voice level, lessons, days spoken and practice log are deleted. Downloads stay.")
+            Text("Your name, goal, level, accent, voice level, lessons, days spoken and practice log are deleted. Downloads stay.")
+        }
+        .alert("What should \(name) call you?", isPresented: $nameEdit) {
+            TextField("Your name", text: $nameDraft)
+                .textContentType(.givenName)
+                .autocorrectionDisabled()
+            Button("Save") {
+                if let clean = LearnerName.clean(nameDraft) {
+                    ProgressStore.shared.update { $0.learnerName = clean; $0.nameAsked = true }
+                    rememberedTick += 1
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("It stays on this iPhone.")
         }
         .navigationTitle("What \(name) Remembers")
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    /// One remembered line: the goal, level, accent and voice lines open what changes them.
+    private func editName() {
+        nameDraft = ProgressStore.shared.progress.learnerName ?? ""
+        nameEdit = true
+    }
+
+    /// One remembered line: the name, goal, level, accent and voice lines open what changes them.
     @ViewBuilder private func rememberedRow(_ line: Remembered.Line) -> some View {
         switch line.kind {
+        case .name:
+            Button { editName() } label: { Text(line.text).multilineTextAlignment(.leading) }
+                .foregroundStyle(.primary)
         case .goal:
             NavigationLink { GoalSettingsView() } label: { Text(line.text) }
         case .level:

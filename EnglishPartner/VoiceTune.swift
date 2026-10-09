@@ -161,7 +161,9 @@ struct TuneView: View {
     let call: CallEngine
     /// Before the first call: "Skip" and "Start the call" instead of "Cancel" and "Done".
     var beforeCall = false
-    /// Before the first call: "How comfortable are you speaking English?" comes first (once, skippable).
+    /// Before the first call: "What should {name} call you?" comes first (once, skippable).
+    var askName = false
+    /// Then "How comfortable are you speaking English?" (once, skippable).
     var askLevel = false
     /// Then "What are you practising for?" (once, skippable).
     var askGoal = false
@@ -171,13 +173,58 @@ struct TuneView: View {
     var title = "Welcome"
     let finish: () -> Void
     @State private var tune = VoiceTune()
+    @State private var nameAnswered = false
+    @State private var nameDraft = ProgressStore.shared.progress.learnerName ?? ""
+    @FocusState private var nameFocused: Bool
     @State private var levelAnswered = false
     @State private var goalAnswered = false
     @State private var pendingGoal: LearnerGoal?  // tapped, waiting for "When is it?"
     @State private var goalDate = Calendar.current.date(byAdding: .day, value: 3, to: Date()) ?? Date()
 
     var body: some View {
-        if askLevel && !levelAnswered { levelStep } else if askGoal && !goalAnswered { goalStep } else { tuneStep }
+        if askName && !nameAnswered { nameStep } else if askLevel && !levelAnswered { levelStep } else if askGoal && !goalAnswered { goalStep } else { tuneStep }
+    }
+
+    /// One optional field: she says the name, and a misheard "I'm Hersh" is put right (NameRepair).
+    /// Skip or a swipe stores "asked" with no name, so it doesn't come back; What {name} Remembers can set it.
+    private var nameStep: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 18) {
+                Text("What should \(name) call you?").font(.title2.bold())
+                Text("It stays on this iPhone. You can change it in Settings.").foregroundStyle(.secondary)
+                TextField("Your name", text: $nameDraft)
+                    .textContentType(.givenName)
+                    .autocorrectionDisabled()
+                    .submitLabel(.next)
+                    .focused($nameFocused)
+                    .onSubmit { answerName() }
+                    .padding(14)
+                    .background(.white.opacity(0.08), in: .capsule)
+                Button { answerName() } label: {
+                    Text("Next").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.glassProminent).tint(.accentColor)
+                .disabled(LearnerName.clean(nameDraft) == nil)
+                Spacer()
+            }
+            .padding(20)
+            .navigationTitle("Welcome")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Skip") { nameDraft = ""; answerName() } }
+            }
+            .onAppear { nameFocused = true }
+        }
+        .onDisappear { if ProgressStore.shared.progress.nameAsked == nil { ProgressStore.shared.update { $0.nameAsked = true } } }
+    }
+
+    private func answerName() {
+        let clean = LearnerName.clean(nameDraft)
+        ProgressStore.shared.update {
+            $0.nameAsked = true
+            if let clean { $0.learnerName = clean }
+        }
+        if askLevel || askGoal || tuneAfter { nameAnswered = true } else { finish() }
     }
 
     /// Three answers, no test: sets the level for hints and pacing. Skip keeps the default (B1).

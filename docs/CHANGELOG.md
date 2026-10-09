@@ -5,6 +5,9 @@ people would notice (the full list is `git log`).
 
 ## 9 Oct 2026
 
+- Saybol asks your name once before the first call (you can skip it), and she uses it. Change or remove it
+  in What Maya Remembers; it stays on the iPhone and Forget deletes it.
+- When you introduce yourself and Saybol mishears your name ("I'm Hersh" for Harsh), it now writes your name.
 - Settings > What Maya Remembers shows everything Saybol keeps about you in plain sentences: your goal and
   date, level, accent, voice level, lessons, last fixes, days spoken and practice log. Tap a line to change
   it, swipe to remove it.

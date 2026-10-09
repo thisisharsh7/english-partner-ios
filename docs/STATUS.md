@@ -4,7 +4,23 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 9 Oct 2026 (what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 9 Oct 2026 (learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## Learner name (9 Oct; accents_narrowing_raw_text.md P2)
+
+- Welcome asks "What should {name} call you?" first (one field, Skip; `nameAsked` so it shows once, also
+  to learners who did Welcome before). Stored as `learnerName` in progress.json (`LearnerName.clean`: letters,
+  spaces, - ' ., 30 chars, spelt as typed); What {name} Remembers shows "{name} calls you X." (tap to edit,
+  swipe to remove) or "Tell {name} Your Name". Forget deletes progress.json, so the name goes with it.
+- Every brain gets "The learner's name is X." before the goal note (`Persona.learnerNote`, passed as `goal`,
+  so restarts keep it; the "whose name you don't know" clause is dropped when a name is known).
+- `Transcriber.vocabulary` (learner's first name + character names) goes to `SpeechAnalyzer.setContext`
+  as `.general` contextual strings. Undocumented for SpeechTranscriber; NameRepair works either way.
+- `NameRepair.fix` in CallEngine.respond before the bubble: in I'm / I am / my name is / myself / this is /
+  call me + capitalised X, X becomes the name when the consonant skeleton matches (Hersh, Hirsh) or it is
+  one edit away (two from 6 letters); Harry, Priya, lowercase "harsh" and names outside a frame stay.
+  Logs `name: put the learner's name back`. Asserts in check_lessons.
+- On the phone: set the name, introduce yourself 10 times, count "Hersh" in `learner:` lines (call 2: 1 of 1).
 
 ## What Maya Remembers (9 Oct; spec_what_maya_remembers.md)
 

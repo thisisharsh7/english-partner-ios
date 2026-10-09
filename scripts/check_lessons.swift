@@ -1168,6 +1168,33 @@ struct CheckLessons {
         defs.removePersistentDomain(forName: "check.forget")
         try? fm.removeItem(at: root)
 
+        // Learner name (NameRepair.swift): stored clean, put back in self-introductions only.
+        expect(LearnerName.clean("  harsh  kumar ") == "harsh kumar", "name trimmed, single-spaced, spelt as typed")
+        expect(LearnerName.clean("Ana-María O’Neil") == "Ana-María O’Neil", "hyphens, accents, apostrophes kept")
+        expect(LearnerName.clean("  ") == nil && LearnerName.clean("123!") == nil, "no letters, no name")
+        expect(LearnerName.clean(String(repeating: "a", count: 50))?.count == LearnerName.maxLength, "name capped")
+        expect(NameRepair.fix("I'm Hersh.", name: "Harsh") == "I'm Harsh.", "I'm Hersh -> Harsh")
+        expect(NameRepair.fix("Myself Hirsh, I am doing my graduation.", name: "Harsh") == "Myself Harsh, I am doing my graduation.", "myself Hirsh")
+        expect(NameRepair.fix("Hi, my name is Hersh and I'm from Pune.", name: "Harsh Kumar") == "Hi, my name is Harsh and I'm from Pune.", "first name of two")
+        expect(NameRepair.fix("You can call me Hars.", name: "Harsh") == "You can call me Harsh.", "call me, one edit")
+        expect(NameRepair.fix("I'm harsh on myself", name: "Harsh") == "I'm harsh on myself", "lowercase: not a name")
+        expect(NameRepair.fix("I'm Harry.", name: "Harsh") == "I'm Harry.", "Harry is two edits: unchanged")
+        expect(NameRepair.fix("My name is Priya", name: "Harsh") == "My name is Priya", "another name: unchanged")
+        expect(NameRepair.fix("I met Hersh yesterday.", name: "Harsh") == "I met Hersh yesterday.", "outside a frame: unchanged")
+        expect(NameRepair.fix("I'm Hersh.", name: nil) == "I'm Hersh." && NameRepair.fix("I'm Al.", name: "Al") == "I'm Al.", "no name, or too short")
+        expect(NameRepair.fix("This is Priyanka here.", name: "Priyanca") == "This is Priyanca here.", "kept as the learner spells it")
+        expect(Persona.learnerNote("Harsh", goal: nil) == "The learner's name is Harsh.", "name note")
+        expect(Persona.learnerNote(nil, goal: nil) == nil, "no name, no goal: no note")
+        expect(Persona.instructions(name: "Maya", goal: Persona.learnerNote("Harsh", goal: "They want to speak well on work calls.")).contains("different person. Talk")
+               && Persona.instructions(name: "Maya").contains("whose name you don't know"), "a known name replaces 'you don't know their name'")
+        var named = LearnerProgress()
+        named.learnerName = "Harsh"
+        expect(said(named).first == "Maya calls you Harsh.", "the name is the first remembered line")
+        Remembered.remove(.name, from: &named, defaults: UserDefaults(suiteName: "check.remembered")!)
+        expect(named.learnerName == nil && said(named).isEmpty, "removing the name")
+        let older = try! JSONDecoder().decode(LearnerProgress.self, from: Data(#"{"schema":1,"dailyGoalSeconds":300,"days":{},"lessons":{}}"#.utf8))
+        expect(older.learnerName == nil && older.nameAsked == nil, "older progress files load with no name")
+
         print(failures == 0 ? "All lesson checks passed." : "\(failures) check(s) failed.")
         exit(failures == 0 ? 0 : 1)
     }
