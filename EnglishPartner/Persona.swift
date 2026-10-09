@@ -243,6 +243,29 @@ enum Persona {
         return out
     }
 
+    /// A long-press on a face in the picker: a 2-4 word hello in that character's own voice, which doubles as a
+    /// voice preview. Three each, said in turn (delight_without_friction.md 6.1).
+    static let hellos: [String: [String]] = [
+        "af_heart": ["Hey, I'm Maya!", "Hi there!", "Oh, hello you!"],
+        "am_michael": ["Hey, I'm Michael!", "What's up?", "Hey there, friend!"],
+        "bf_emma": ["Hello, I'm Emma!", "Lovely to meet you!", "Hello there!"],
+        "af_kore": ["Hi, I'm Zoe!", "Hey hey!", "Oh, hi there!"],
+        "am_puck": ["Yo, I'm Ethan!", "Hey, what's up?", "Hi there!"],
+        "hf_alpha": ["Hey, I'm Priya!", "Namaste!", "Hello, hello!"],
+        "af_bella": ["Hi, I'm Bella!", "Hey, how lovely!", "Hello there!"],
+        "bm_george": ["Hello, I'm George.", "Good day to you!", "Hello there!"],
+        "bf_isabella": ["Hiya!", "Hiya, I'm Holly!", "Hello, lovely!"],
+        "hf_beta": ["Hi, I'm Ananya!", "Namaste!", "Hello, hello!"],
+        "hm_omega": ["Namaste, I'm Arjun.", "Hey, what's up?", "Hello, friend!"],
+        "af_sarah": ["Hi, I'm Mia!", "Hey, hi!", "Hello there!"],
+        "af_aoede": ["Hey, I'm Chloe!", "Hi, hi!", "Hey there!"],
+    ]
+
+    /// The `turn`th hello of this character (they rotate), nil for an unknown voice.
+    static func hello(_ voice: String, turn: Int) -> String? {
+        hellos[voice].map { $0[turn % $0.count] }
+    }
+
     /// Light, teen-safe things each character likes to ask about, from their accent and look. When the
     /// learner's answers go short, ChatVariety suggests one (then `sharedTopics`), never twice a call.
     static func topics(voice: String) -> [String] {

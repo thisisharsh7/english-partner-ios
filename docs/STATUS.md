@@ -23,6 +23,10 @@ Last updated: 9 Oct 2026 (instant call and hidden extras; checks can fail; accen
   first one the avatar page loads. Her greeting is spoken in sentence pieces (`Persona.pieces`, asserts: every
   greeting/offer line rejoins, an offer's first piece is <= 8 words; mutation row "Persona.pieces returns the
   whole line" KILLED).
+- Hidden extras (no new visible element, nothing in the transient slot, offline; Reduce Motion drops the
+  gestures via `avatar.motion`): long-press a face -> she waves (`avatar.hello`, after the switch) and says one
+  of `Persona.hellos` (13 x 3, <= 4 words, asserted) in her own voice through ClipPlayer; Call stops it first.
+  VoiceOver action "Hear {name} say hello". Not yet tried on the phone.
 
 ## Checks that can fail (9 Oct; checks_can_fail.md)
 

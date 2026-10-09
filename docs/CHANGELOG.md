@@ -5,6 +5,7 @@ people would notice (the full list is `git log`).
 
 ## 9 Oct 2026
 
+- Press and hold a face on the start screen: that character waves and says hello in her own voice.
 - Saybol remembers the character you picked, and her first words come sooner: she starts speaking after the
   first sentence of her greeting is ready, not the whole greeting.
 - First launch: the voices download while you answer the Welcome questions, and the last step's main button

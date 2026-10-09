@@ -40,6 +40,10 @@ final class Avatar {
     func stopped() { run("avatar.stopped()") }
     /// A silence-ladder rung (the learner hasn't started): a soft "go on" nod, or at level 2 a slow blink and tilt.
     func nudge() { run("avatar.nudge()") }
+    /// Long-press hello on the start screen: a wave and eye contact (after any character switch).
+    func hello() { run("avatar.hello()") }
+    /// Reduce Motion: no gestures (waves, head tilts); face reactions (smile, eye contact) stay.
+    func motion(_ on: Bool) { run("avatar.motion(\(on))") }
     /// Camera framing: "start" keeps the face in the top third, "call" zooms in a little.
     func frame(_ name: String) { run("avatar.frame('\(name)')") }
     /// Pause the 3D animation while it's hidden (chat mode) to save battery and GPU.

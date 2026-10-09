@@ -114,6 +114,8 @@ let streaming = false;
 let hidden = false;  // chat mode: the face is paused, so mouth shapes are skipped, not queued
 let pieces = [];
 let calm = false;  // she may be being interrupted: her mouth moves less while her voice is ducked
+let reduceMotion = false;  // Reduce Motion (Swift): no gestures, face reactions only
+let switched = Promise.resolve();  // the latest character switch, so a hello waves on the new character
 let roomImage = null;  // the current room photo, drawn under the avatar in chat snapshots     // spoken pieces still playing or coming up, to resync when the face shows again
 
 async function init() {
@@ -377,7 +379,18 @@ async function load(a, my) {
 }
 
 window.avatar = {
-  character: (voice) => character(voice).catch((e) => post("error", String(e))),
+  character: (voice) => (switched = character(voice).catch((e) => post("error", String(e)))),
+  // Long-press on a face: she waves and looks at you (her hello plays natively). Start screen only.
+  hello() {
+    switched.then(() => {
+      if (!loaded || reduceMotion) return;
+      head.playGesture("handup", 1.5, Math.random() < 0.5);
+      head.makeEyeContact(2000);
+    });
+  },
+  motion(on) {
+    reduceMotion = !on;
+  },
   // Mouth shapes of one spoken piece (from Kokoro's own timing); `atMs` is when its sound is heard.
   say(visemes, vtimes, vdurations, atMs) {
     const end = atMs + Math.max(0, ...vtimes.map((t, i) => t + vdurations[i]));

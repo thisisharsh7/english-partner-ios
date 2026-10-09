@@ -303,6 +303,7 @@ final class CallEngine {
         var mark = t0
         func lap() -> Double { defer { mark = Date() }; return Date().timeIntervalSince(mark) }
         callTap = (t0, voice != nil && voice?.isFallback == false && vad != nil && smartTurn != nil)
+        stopClip()  // a long-press hello still playing: the call never waits for it
         do {
             notice = nil
             let useSmarter = brainChoice == .smarter && ModelStore.shared.state == .ready
@@ -1208,6 +1209,25 @@ final class CallEngine {
             clip.play(samples)
             try? await Task.sleep(for: .seconds(Double(samples.count) / Voice.sampleRate + 0.2))
             if !Task.isCancelled, self.playingLine == text { self.playingLine = nil }
+        }
+    }
+
+    /// Long-press on a face: she waves and says a short hello in her own voice (a voice preview). Start screen
+    /// only, never in a call or while one starts; Call cuts it (`start` stops the clip first).
+    private var hellosSaid = 0
+    func sayHello() {
+        guard !inCall, !isLoading, let voice, let line = Persona.hello(voiceId, turn: hellosSaid) else { return }
+        hellosSaid += 1
+        stopClip()
+        voice.name = voiceId  // Kokoro holds every voice; the system voice picks hers by name too
+        avatar.hello()
+        let speed = self.speed
+        clipTask = Task { [weak self] in
+            guard let (samples, visemes) = try? await voice.synthesize(line, speed: speed), !Task.isCancelled, let self else { return }
+            let clip = self.clip ?? ClipPlayer()
+            self.clip = clip
+            clip.play(samples)
+            self.avatar.say(visemes, heardAt: Date())
         }
     }
 

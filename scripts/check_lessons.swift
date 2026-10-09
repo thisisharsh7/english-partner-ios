@@ -8,7 +8,7 @@ import Foundation
 @main
 struct CheckLessons {
     static var failures = 0, checks = 0
-    static let minChecks = 32324  // the cases this file has today; raise it when adding some
+    static let minChecks = 32417  // the cases this file has today; raise it when adding some
 
     static func expect(_ ok: Bool, _ what: String, line: Int = #line) {
         checks += 1
@@ -1292,6 +1292,19 @@ struct CheckLessons {
         for line in offerLines {
             expect((Persona.pieces(line).first?.split(separator: " ").count ?? 99) <= 8, "an offer's first piece is 8 words or fewer: \(line)")
         }
+
+        // Long-press hellos (delight_without_friction.md 6.1): 13 characters x 3, each 4 words or fewer, no repeats
+        // within a character, never "Practice".
+        expect(Persona.hellos.count == 13 && Persona.voices.allSatisfy { Persona.hellos[$0.id]?.count == 3 }, "13 characters x 3 hellos")
+        for (id, lines) in Persona.hellos {
+            expect(Set(lines).count == lines.count, "no repeated hello: \(id)")
+            for line in lines {
+                expect(line.split(separator: " ").count <= 4, "a hello is 4 words or fewer: \(line)")
+                expect(!line.lowercased().contains("practi"), "no Practice in a hello: \(line)")
+            }
+        }
+        expect(Persona.hello("hm_omega", turn: 0) == "Namaste, I'm Arjun." && Persona.hello("hm_omega", turn: 4) == "Hey, what's up?"
+               && Persona.hello("bf_isabella", turn: 0) == "Hiya!" && Persona.hello("x", turn: 0) == nil, "hellos rotate")
 
         // A check that ran fewer cases than it has (an emptied list, a skipped block) fails.
         print("\(checks) checks")

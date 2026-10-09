@@ -10,6 +10,7 @@ import SwiftUI
 /// capsule, captions, one transient and a 4-button bar.
 struct ContentView: View {
     @State private var call = CallEngine()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var models = ModelStore.shared
     @State private var showSettings = false
     @State private var confirmReset = false
@@ -92,6 +93,7 @@ struct ContentView: View {
         .onChange(of: call.inCall || call.isLoading) { _, busy in UIApplication.shared.isIdleTimerDisabled = busy }
         .onChange(of: avatarShown, initial: true) { _, on in call.avatar.visible(on) }
         .onChange(of: background, initial: true) { _, bg in call.avatar.background = bg }
+        .onChange(of: reduceMotion, initial: true) { _, reduce in call.avatar.motion(!reduce) }
         .onChange(of: call.inCall, initial: true) { _, inCall in
             call.avatar.frame(inCall ? "call" : "start")
             if !inCall {
@@ -417,8 +419,11 @@ struct ContentView: View {
                                 .contentShape(.rect)
                         }
                         .buttonStyle(.plain)
+                        // Hidden extra: a long-press gets a wave and a hello in her own voice (a voice preview).
+                        .simultaneousGesture(LongPressGesture(minimumDuration: 0.45).onEnded { _ in hello(v.id) })
                         .id(v.id)
                         .accessibilityLabel("\(v.name), \(v.label) accent")
+                        .accessibilityAction(named: "Hear \(v.name) say hello") { hello(v.id) }
                         .accessibilityAddTraits(selected ? .isSelected : [])
                     }
                 }
@@ -429,6 +434,11 @@ struct ContentView: View {
             .onChange(of: call.voiceId) { _, id in withAnimation { proxy.scrollTo(id, anchor: .center) } }
         }
         .sensoryFeedback(.selection, trigger: call.voiceId)
+    }
+
+    private func hello(_ id: String) {
+        call.voiceId = id
+        call.sayHello()
     }
 
     /// The one primary button; while getting ready it shows progress inside it, never over the face.
