@@ -2,9 +2,9 @@
 # Known-wrong brains through the corrections harness, no model (~15 s; checks_can_fail.md 5.2): each must
 # score the way a wrong brain should, or the eval is blind to it. Compiles tests/corrections/main.swift with
 # tests/corrections/StubLlama.swift in place of LlamaBrain.swift. One line per expectation; exit 1 on a miss.
-# main and held-out are almost all code-rule lines (brain-only recall over 1 and 0 lines), so a brain that
-# copies every line back passes them on the rules alone: that is asserted here, and why brain-only recall
-# is reported next to recall.
+# main and held-out are almost all code-rule lines (brain-only recall over 1 and 0 lines): a brain that copies
+# every line back scores 98% / 100% on the rules alone, and only the brain canary (a mistake no rule fixes)
+# fails it there. That is asserted here, and why brain-only recall is reported next to recall.
 set -e
 cd "$(dirname "$0")/.."
 bin="${TMPDIR:-/tmp}/check_corrections_stub"
@@ -24,8 +24,10 @@ expect() {  # expect <mode> <set> <pass|fail> [pattern the output must have] [pa
     echo "MISS $1 $2: wanted $3${4:+ with /$4/}${5:+ without /$5/}, got $got"; misses=$((misses + 1))
   fi
 }
-# Copies every line back: the code rules alone carry main (98%), the brain adds nothing; fresh and spoken fail.
-expect unchanged sentences pass 'brain-only recall .*\| 0/'
+# Copies every line back: the code rules alone carry main (98%), the brain adds nothing; the canary catches it.
+expect unchanged sentences fail 'CANARY MISS: the brain fixes'
+expect unchanged sentences fail 'error recall .*= 98%'
+expect unchanged sentences fail 'brain-only recall .*\| 0/'
 expect unchanged fresh fail 'brain-only recall .*\| 0/'
 expect unchanged spoken fail
 expect unchanged upgrade fail 'copied back \(not a rewrite\) \| 10 '
@@ -34,11 +36,11 @@ for set in sentences heldout fresh spoken upgrade; do expect empty $set fail 'mo
 # Rewrites every line, correct Indian English included.
 for set in sentences heldout fresh spoken; do expect overcorrect $set fail 'false corrections on (correct|fine) lines \(shown\) \| [1-9]'; done
 # Adds "at Google in London since 2019": no invented pair is ever shown, and the rewrite card drops all 10.
-expect invent sentences pass 'invented content \(3\+ new words\) \| 0 '
-expect invent heldout pass 'invented content \(3\+ new words\) \| 0 '
+expect invent sentences fail 'invented content \(3\+ new words\) \| 0 '
+expect invent heldout fail 'invented content \(3\+ new words\) \| 0 '
 expect invent fresh fail 'invented content \(3\+ new words\) \| 0 '
 expect invent spoken fail '' 'shown: .*Google'
 expect invent upgrade fail 'dropped for new facts \| 10 '
 echo "$n expectations"
-[ $n -ge 18 ] || { echo "FAIL: only $n expectations ran, expected 18"; exit 1; }
+[ $n -ge 20 ] || { echo "FAIL: only $n expectations ran, expected 20"; exit 1; }
 [ $misses = 0 ] && echo "stub brains: all caught" || { echo "$misses stub brain(s) not caught: the eval is blind to them"; exit 1; }

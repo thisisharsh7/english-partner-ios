@@ -170,6 +170,31 @@ func match(_ said: String, _ lines: [Item]) -> Item? {
     }
 }
 
+/// Known-wrong lines checked first on every run (checks_can_fail.md 5.6), printed as "canary ok" lines: a miss
+/// fails the run whatever the averages say. The brain must fix a mistake no code rule catches and leave valid
+/// Indian English alone; the garble filter must skip the misheard weekend line.
+func canaries(llama: LlamaBrain?) async -> Bool {
+    var ok = true
+    func report(_ pass: Bool, _ what: String) { print(pass ? "canary ok: \(what)" : "CANARY MISS: \(what)"); ok = ok && pass }
+    let brainLine = "Yesterday my sister tell me a funny story.", indian = "My native place is Pune."
+    let pairs = await LessonJudge.review([brainLine, indian], lesson: nil, llama: llama)
+        .filter { SayBetter.isFix(said: $0.said, better: $0.better) }
+    report(SayBetter.ruleFix(brainLine) == nil && pairs.contains { $0.said == brainLine && $0.better.lowercased().contains("told") },
+           "the brain fixes \"\(brainLine)\"")
+    report(!pairs.contains { $0.said == indian }, "Indian English is left alone: \"\(indian)\"")
+    let weekend = "Yeah, generate, I already tell you, genres are like, to the rhyme. FaceTime, I will, capital."
+    report(SayBetter.sift([SayBetter(said: weekend, better: weekend.replacingOccurrences(of: "tell", with: "told"))],
+                          isWord: LessonJudge.isWord).pairs.isEmpty, "the misheard weekend line is skipped")
+    return ok
+}
+
+/// The upgrade card's canary: a rewrite naming a company the learner never said is dropped.
+func upgradeCanary() -> Bool {
+    let ok = !LessonJudge.keepsFacts("I build apps at Google in London.", from: ["I build apps for small shops."])
+    print(ok ? "canary ok: a rewrite with a new company is dropped" : "CANARY MISS: a rewrite with a new company was kept")
+    return ok
+}
+
 @main
 struct CheckCorrections {
     static func main() async {
@@ -211,6 +236,7 @@ struct CheckCorrections {
 
         // upgrade.json: the "Try saying it like this" rewrites, before and after the code filters.
         if items.allSatisfy({ $0.label == "upgrade" }) {
+            let canaryOK = upgradeCanary()
             var kept = 0, invented = 0, length = 0, failed = 0, copied = 0
             var sizes: [Int] = []
             let start = Date()
@@ -238,11 +264,13 @@ struct CheckCorrections {
             print("| answers copied back (not a rewrite) | \(copied) | 0 |")
             print("| model failures | \(failed) | 0 |")
             // Kept at least half: provisional until a model run sets it (none measured on 9 Oct).
-            let pass = failed == 0 && copied == 0 && kept * 2 >= items.count
+            let pass = failed == 0 && copied == 0 && kept * 2 >= items.count && canaryOK
             print(pass ? "\nPASS" : "\nFAIL")
             llama = nil
             exit(pass ? 0 : 1)
         }
+
+        let canaryOK = await canaries(llama: llama)
 
         // One "call" per lesson context, its lines mixed (errors and correct ones interleaved).
         var outcomes: [Int: Outcome] = [:]
@@ -327,7 +355,7 @@ struct CheckCorrections {
             for f in failures { print("  " + f) }
             // Recall floor: twice what a brain that does nothing gets (code alone: 2/16 = 12%); provisional
             // until an Apple/Smarter spoken run sets it from their numbers minus a margin.
-            let pass = garbled == 0 && tiny == 0 && falseFine <= 1 && valid * 4 >= fixes && LessonJudge.modelFailures == 0
+            let pass = garbled == 0 && tiny == 0 && falseFine <= 1 && valid * 4 >= fixes && LessonJudge.modelFailures == 0 && canaryOK
             print(pass ? "\nPASS" : "\nFAIL")
             llama = nil
             exit(pass ? 0 : 1)
@@ -382,7 +410,7 @@ struct CheckCorrections {
         print("\nrecall by error type: " + byType.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value.0)/\($0.value.1)" }.joined(separator: ", "))
         print("\nfailures:")
         for f in s.failures { print("  " + f) }
-        let pass = s.falseFinal <= 1 && Double(s.valid) >= 0.85 * Double(s.errors) && LessonJudge.modelFailures == 0
+        let pass = s.falseFinal <= 1 && Double(s.valid) >= 0.85 * Double(s.errors) && LessonJudge.modelFailures == 0 && canaryOK
         print(pass ? "\nPASS" : "\nFAIL")
         llama = nil  // free llama.cpp before exit (Metal aborts on exit otherwise)
         exit(pass ? 0 : 1)

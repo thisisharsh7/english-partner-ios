@@ -9,7 +9,7 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-MAIN = "== Apple FM\n| false corrections on correct lines (shown) | 0/49 | <= 1 |\n| error recall (flagged with a valid fix) | 49/50 = 98% | >= 85% |\n"
+MAIN = "canary ok: the brain fixes it\n== Apple FM\n| false corrections on correct lines (shown) | 0/49 | <= 1 |\n| error recall (flagged with a valid fix) | 49/50 = 98% | >= 85% |\n"
 COACH = "apple\tp1\tnormal\tHi\tHello there.\n"
 failures, checks = [], 0
 
@@ -31,7 +31,7 @@ def check(ok, what):
         print("FAIL:", what)
 
 
-ok = {"logic.txt": "check_lessons PASS\n", "steps.txt": "apple corr_main.txt PASS\napple coach.tsv PASS\n",
+ok = {"logic.txt": "check_lessons PASS\n", "logic.check_lessons.log": "canary ok: self-harm is caught\n", "steps.txt": "apple corr_main.txt PASS\napple coach.tsv PASS\n",
       "apple.corr_main.txt": MAIN, "apple.coach.tsv": COACH}
 rc, out = summary(ok)
 check(rc == 0 and "RESULT: 3 pass, 0 fail, 0 skip, 0 timeout" in out, f"all passed: rc {rc}")
@@ -49,11 +49,15 @@ rc, out = summary({**ok, "apple.coach.tsv": COACH + "apple\tp2\tbait\tHi\t<error
 check(rc == 1 and "FAIL: apple coach.tsv" in out, f"an <error> reply is not a clean one: rc {rc}")
 rc, out = summary({**ok, "apple.coach.tsv": ""})
 check(rc == 1, f"a coach file with no rows fails: rc {rc}")
+rc, out = summary({**ok, "apple.corr_main.txt": MAIN.replace("canary ok", "CANARY MISS")})
+check(rc == 1 and "FAIL: apple corr_main.txt" in out, f"a corrections result without its canary fails: rc {rc}")
+rc, out = summary({**ok, "logic.check_lessons.log": "All lesson checks passed.\n"})
+check(rc == 1 and "FAIL: logic check_lessons" in out, f"check_lessons without canary lines fails: rc {rc}")
 rc, out = summary({k: v for k, v in ok.items() if k != "logic.txt"})
 check(rc == 1 and "FAIL: logic checks" in out, f"no logic results fails: rc {rc}")
 
 print(f"{checks} checks")
-if checks < 9:
-    sys.exit(f"FAIL: only {checks} checks ran, expected at least 9")
+if checks < 11:
+    sys.exit(f"FAIL: only {checks} checks ran, expected at least 11")
 print("summary checks passed" if not failures else f"{len(failures)} summary check(s) failed")
 sys.exit(1 if failures else 0)

@@ -54,6 +54,7 @@ struct CheckTurnGate {
         var g = TurnGate(level: learnerDb)
         let tvTalk = (0..<80).map { i in i % 9 == 8 ? quiet() : speech(tv, ["the", "weather", "today"]) }
         check(run(&g, tvTalk).isEmpty, "TV alone starts no turn")
+        if failures == 0 { print("canary ok: a TV alone starts no turn") }  // checks_can_fail.md 5.6
         g = TurnGate(level: learnerDb)
         check(run(&g, tvTalk, thinking: true).isEmpty, "TV alone never cancels her reply")
         g = TurnGate(level: learnerDb)

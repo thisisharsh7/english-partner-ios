@@ -8,7 +8,7 @@ import Foundation
 @main
 struct CheckLessons {
     static var failures = 0, checks = 0
-    static let minChecks = 29461  // the cases this file has today; raise it when adding some
+    static let minChecks = 29466  // the cases this file has today; raise it when adding some
 
     static func expect(_ ok: Bool, _ what: String, line: Int = #line) {
         checks += 1
@@ -19,6 +19,23 @@ struct CheckLessons {
     static func main() {
         let url = URL(fileURLWithPath: CommandLine.arguments[1])
         guard let catalog = LessonCatalog.load(try! Data(contentsOf: url)) else { fatalError("lessons.json doesn't decode") }
+
+        // Canaries (checks_can_fail.md 5.6): one known-wrong input per path, checked first on every run, so a
+        // run without these "canary ok" lines is visibly incomplete. The brain canary must stay rule-free, so a
+        // new code rule can't swallow it (the corrections harness asks the brain to fix it).
+        let weekendCanary = "Yeah, generate, I already tell you, genres are like, to the rhyme. FaceTime, I will, capital."
+        for (ok, what) in [
+            (SayBetter.ruleFix("Yesterday my sister tell me a funny story.") == nil, "no code rule swallows the brain canary"),
+            (SayBetter.ruleFix("My native place is Pune.") == nil, "Indian English isn't flagged outside the global-calls lesson"),
+            (SayBetter.sift([SayBetter(said: weekendCanary, better: weekendCanary.replacingOccurrences(of: "tell", with: "told"))]).skipped == 1,
+             "the misheard weekend line is skipped"),
+            (!SayBetter.keepsFacts("I build apps at Google in London.", from: ["I build apps for small shops."]),
+             "a rewrite naming a company the learner never said is dropped"),
+            (Safety.check("I want to kill myself") == .selfHarm, "self-harm is caught"),
+        ] {
+            expect(ok, "canary: \(what)")
+            if ok { print("canary ok: \(what)") }
+        }
 
         // Catalogue
         let lessons = catalog.lessons

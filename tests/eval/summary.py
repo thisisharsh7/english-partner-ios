@@ -266,7 +266,12 @@ for n in notes:
     print("Note: " + n)
 
 # Verdicts (checks_can_fail.md): every step counts, and only a readable PASS passes.
-results = [(f"logic {f[0]}", f[1]) for f in (l.split() for l in (logic or "").splitlines()) if len(f) >= 2]
+results = []
+for f in (l.split() for l in (logic or "").splitlines()):
+    if len(f) >= 2:
+        # The checks with canaries print "canary ok" first (checks_can_fail.md 5.6); without them the run is incomplete.
+        canary = f[0] not in ("check_lessons", "check_turn_gate") or "canary ok" in (read(f"logic.{f[0]}.log") or "")
+        results.append((f"logic {f[0]}", f[1] if f[1] != "PASS" or canary else "FAIL"))
 if not results:
     results.append(("logic checks", "FAIL"))  # logic.txt missing or empty: the run is incomplete
 for (key, label), st in steps.items():
@@ -283,6 +288,8 @@ for (key, label), st in steps.items():
             readable = good and not bad
         else:
             readable = first_token(text)
+        if label.startswith("corr_") and "canary ok" not in (text or ""):
+            readable = False  # its known-wrong lines weren't checked
         st = "PASS" if readable else "FAIL"
     results.append((f"{key} {label}", st))
 count = {k: sum(st == k for _, st in results) for k in ("PASS", "FAIL", "SKIP", "TIMEOUT")}
