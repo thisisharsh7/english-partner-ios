@@ -30,6 +30,12 @@ Last updated: 9 Oct 2026 (instant call and hidden extras; checks can fail; accen
 - Say bye: `Intent.farewell` (last clause bye/goodbye/see you/talk later/gotta go/good night; 10 farewells and
   10 look-alikes asserted, mutation "Intent.farewell always false" KILLED) sets `waveOnNext`; `avatar.wave(at:)`
   waves as her reply is heard, cleared by interrupt() if she's cut off first.
+- Tap her on the start screen (the space above the dock): look + smile + 0.06 rad tilt (`avatar.poke`); the
+  third tap within 4 s gets her `IDLE[name].quirk` gesture. VoiceOver action "Say hi to {name}" on the name.
+- Mac (same day): warm-up at launch, voice switch without reload and the remembered character were already
+  there; ported the timing lines, greeting pieces, long-press hello, bye wave and tap reaction (web/app.js;
+  the Mac has no avatar.js). Mac now flags Indian English only in b1-office-english (`corrections.GLOBAL_RULES`,
+  asserts + 2 mutation rows), like iOS; it doesn't label those pairs "Global calls" yet.
 
 ## Checks that can fail (9 Oct; checks_can_fail.md)
 
@@ -54,7 +60,7 @@ Last updated: 9 Oct 2026 (instant call and hidden extras; checks can fail; accen
   the canary show it. `tests/eval/check_summary.py` asserts summary's verdicts.
 - Canaries, printed as `canary ok` first on every run (summary fails a run without them): brain fixes
   "Yesterday my sister tell me a funny story." (no rule may fix it), "My native place is Pune." left alone
-  (Mac: "I'm from Chennai only.", the Mac still flags native place everywhere), the weekend line skipped, a
+  (Mac: the same since 9 Oct), the weekend line skipped, a
   rewrite naming Google dropped, self-harm caught, a TV alone starts no turn.
 - `scripts/mutation_check.py` (both repos; `--quick` = 8, an eval_all logic step on iOS; the Mac has no
   eval_all). Full run 9 Oct, every mutation caught: iOS 35/35, Mac 26/26. The first full iOS run found one

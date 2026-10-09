@@ -5,6 +5,7 @@ people would notice (the full list is `git log`).
 
 ## 9 Oct 2026
 
+- Tap her on the start screen and she looks at you and smiles; keep tapping and she does her own little gesture.
 - Say bye at the end of a call and she waves back as she answers.
 - Press and hold a face on the start screen: that character waves and says hello in her own voice.
 - Saybol remembers the character you picked, and her first words come sooner: she starts speaking after the

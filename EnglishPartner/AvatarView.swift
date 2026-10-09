@@ -44,6 +44,8 @@ final class Avatar {
     func hello() { run("avatar.hello()") }
     /// The learner said bye: a wave as her reply is heard (skipped if that reply is cut off first).
     func wave(at heardAt: Date) { run("avatar.wave(\(heardAt.timeIntervalSince1970 * 1000))") }
+    /// A tap on her on the start screen (`n`: taps in a row): a look and a smile, her own gesture on the third.
+    func poke(_ n: Int) { run("avatar.poke(\(n))") }
     /// Reduce Motion: no gestures (waves, head tilts); face reactions (smile, eye contact) stay.
     func motion(_ on: Bool) { run("avatar.motion(\(on))") }
     /// Camera framing: "start" keeps the face in the top third, "call" zooms in a little.

@@ -35,19 +35,20 @@ let frame = "start";
 // weight, and how often the idle loop picks each pose afterwards. TalkingHead carries the previous model's
 // pose over to the next one, so without this every character appears in the last one's pose.
 const IDLE = {
-  maya: { pose: "side", left: true, mix: { side: 0.5, hip: 0.3, straight: 0.2 } },
-  bella: { pose: "side", left: false, mix: { side: 0.6, straight: 0.4 } },
-  emma: { pose: "straight", left: true, mix: { straight: 0.5, side: 0.5 } },
-  mia: { pose: "hip", left: true, mix: { hip: 0.4, side: 0.4, straight: 0.2 } },
-  zoe: { pose: "hip", left: false, mix: { hip: 0.5, side: 0.3, straight: 0.2 } },
-  holly: { pose: "straight", left: false, mix: { straight: 0.6, side: 0.4 } },
-  priya: { pose: "side", left: true, mix: { side: 0.5, straight: 0.5 } },
-  ananya: { pose: "straight", left: true, mix: { straight: 0.5, side: 0.3, hip: 0.2 } },
-  chloe: { pose: "side", left: false, mix: { side: 0.4, hip: 0.4, straight: 0.2 } },
-  michael: { pose: "straight", left: true, mix: { straight: 0.5, side: 0.3, wide: 0.2 } },
-  george: { pose: "side", left: false, mix: { side: 0.6, straight: 0.4 } },
-  ethan: { pose: "wide", left: true, mix: { wide: 0.4, side: 0.4, straight: 0.2 } },
-  arjun: { pose: "side", left: true, mix: { side: 0.4, straight: 0.4, wide: 0.2 } },
+  // quirk: the TalkingHead gesture she answers a third tap on the start screen with (avatar.poke).
+  maya: { pose: "side", left: true, mix: { side: 0.5, hip: 0.3, straight: 0.2 }, quirk: "side" },
+  bella: { pose: "side", left: false, mix: { side: 0.6, straight: 0.4 }, quirk: "thumbup" },
+  emma: { pose: "straight", left: true, mix: { straight: 0.5, side: 0.5 }, quirk: "ok" },
+  mia: { pose: "hip", left: true, mix: { hip: 0.4, side: 0.4, straight: 0.2 }, quirk: "index" },
+  zoe: { pose: "hip", left: false, mix: { hip: 0.5, side: 0.3, straight: 0.2 }, quirk: "thumbup" },
+  holly: { pose: "straight", left: false, mix: { straight: 0.6, side: 0.4 }, quirk: "side" },
+  priya: { pose: "side", left: true, mix: { side: 0.5, straight: 0.5 }, quirk: "namaste" },
+  ananya: { pose: "straight", left: true, mix: { straight: 0.5, side: 0.3, hip: 0.2 }, quirk: "namaste" },
+  chloe: { pose: "side", left: false, mix: { side: 0.4, hip: 0.4, straight: 0.2 }, quirk: "shrug" },
+  michael: { pose: "straight", left: true, mix: { straight: 0.5, side: 0.3, wide: 0.2 }, quirk: "thumbup" },
+  george: { pose: "side", left: false, mix: { side: 0.6, straight: 0.4 }, quirk: "ok" },
+  ethan: { pose: "wide", left: true, mix: { wide: 0.4, side: 0.4, straight: 0.2 }, quirk: "shrug" },
+  arjun: { pose: "side", left: true, mix: { side: 0.4, straight: 0.4, wide: 0.2 }, quirk: "namaste" },
 };
 let headX = 0;  // the current model's head, for centring the camera on it
 // How closely she watches and how much she reacts, by level (Swift sends avatar.level(n)): 0 friendly
@@ -390,6 +391,17 @@ window.avatar = {
   },
   motion(on) {
     reduceMotion = !on;
+  },
+  // A tap on her on the start screen: she looks at you and smiles with a small head tilt; the third tap in a
+  // row (Swift counts, 4 s apart at most) gets her own gesture. Reduce Motion: the look and smile only.
+  poke(n) {
+    if (!loaded || hidden || frame !== "start" || holding) return;
+    head.makeEyeContact(1500);
+    head.animQueue.push(head.animFactory({ name: "pokesmile", dt: [200, 800, 400], vs: { mouthSmile: [0.4, 0.4, 0] } }));
+    if (reduceMotion) return;
+    dropAnims("poketilt");
+    head.animQueue.push(head.animFactory({ name: "poketilt", dt: [300, 600, 400], vs: { headRotateZ: [0.06, 0.06, 0] } }));
+    if (n >= 3 && shown) head.playGesture(IDLE[shown.url.replace(".glb", "")]?.quirk || "handup", 1.5);
   },
   // The learner said bye: she waves back as her reply is heard (`atMs`), not while still noting their answer.
   // interrupt() clears it with the gaze timers, so a reply cut off before then doesn't wave.

@@ -27,6 +27,8 @@ struct ContentView: View {
     @State private var hintWanted = false  // Hint tapped while she talks: the hints open when she's done
     @State private var cueShown = false  // the lesson's cue card (IELTS Part 2) is up
     @State private var thinkingLong = false  // she's been thinking for over 1.5 s (worth a word)
+    @State private var pokes = 0  // taps on her on the start screen, in a row (avatar.poke)
+    @State private var pokedAt = Date.distantPast
     @State private var pulse = false  // the header capsule's one accent pulse (lesson switch, lesson done)
     @State private var offlineNote = false  // "works offline now", once after the first call (UserDefaults, so Reset clears it)
     private static let offlineNoteKey = "offlineNoteShown"
@@ -252,7 +254,8 @@ struct ContentView: View {
             .allowsHitTesting(false)
             VStack(spacing: 0) {
                 topBar
-                Spacer()
+                // Hidden extra: tap her (the space above the dock) and she reacts; the avatar layer takes no taps.
+                Color.clear.contentShape(.rect).onTapGesture { poke() }
                 dock
             }
         }
@@ -299,6 +302,7 @@ struct ContentView: View {
         VStack(spacing: 14) {
             VStack(spacing: 2) {
                 Text(name).font(.title.bold()).fontDesign(.rounded)
+                    .accessibilityAction(named: "Say hi to \(name)") { poke() }
                 Text("\(accent) accent").font(.subheadline).foregroundStyle(.white.opacity(0.8))
             }
             .shadow(color: .black.opacity(0.5), radius: 8)
@@ -434,6 +438,14 @@ struct ContentView: View {
             .onChange(of: call.voiceId) { _, id in withAnimation { proxy.scrollTo(id, anchor: .center) } }
         }
         .sensoryFeedback(.selection, trigger: call.voiceId)
+    }
+
+    /// Taps on her within 4 s of each other count up; the third gets her own gesture, then it starts again.
+    private func poke() {
+        pokes = Date().timeIntervalSince(pokedAt) < 4 ? pokes + 1 : 1
+        pokedAt = Date()
+        call.avatar.poke(pokes)
+        if pokes >= 3 { pokes = 0 }
     }
 
     private func hello(_ id: String) {
