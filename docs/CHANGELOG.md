@@ -5,6 +5,8 @@ people would notice (the full list is `git log`).
 
 ## 9 Oct 2026
 
+- Calls start much sooner: Saybol loads her voice and listening while the start screen is up, instead of
+  after you tap Call (it took ~13 s on a fresh launch).
 - The recap never shows a "fix" that adds things you didn't say (a company, a city, a year): on long answers
   one could slip through, e.g. "...and websites at Google in London since 2019".
 - Behind the scenes: every check is now shown to fail when the code it guards is broken (mutation_check), and

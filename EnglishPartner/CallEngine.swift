@@ -311,6 +311,11 @@ final class CallEngine {
                 }
             }
             defer { meter.cancel() }
+            if let warming {  // the start screen is already loading it
+                phase = .loading("Getting ready…")
+                await warming.value
+                self.warming = nil
+            }
             phase = .loading("Step 1 of 4: speech recognition model…")
             try await Transcriber.prepare()
             if vad == nil {
@@ -519,6 +524,35 @@ final class CallEngine {
         }
     }
 
+    /// Loading what every call needs while the start screen is up (delight_without_friction.md 5.2).
+    private var warming: Task<Void, Never>?
+
+    /// Loads speech recognition, voice detection, Smart Turn and Kokoro (plus one synthesis, Kokoro's first-run
+    /// cost) while the start screen is up, so a tap on Call gets her first word in about 2 s; `start()` waits
+    /// for it instead of loading. Never a Qwen brain: on an 8 GB iPhone those load only when a call needs them.
+    /// A failed warm-up leaves `start()` to load as before. Safe to call often.
+    func warmUp() {
+        guard warming == nil, !inCall, !Self.firstDownloadNeeded, !needsBasic,
+              ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue else { return }
+        let id = voiceId, speed = self.speed
+        warming = Task { [weak self] in
+            let t0 = Date(), free = os_proc_available_memory()
+            do {
+                try await Transcriber.prepare()
+                guard let self else { return }
+                if self.vad == nil { self.vad = try await VadManager() }
+                if self.smartTurn == nil { self.smartTurn = try await SmartTurn.load() }
+                if self.voice == nil || self.voice?.isFallback == true { self.voice = try await Voice.load(voice: id) }
+                _ = try? await self.voice?.synthesize("Hi there, good to see you.", speed: speed)
+                print(String(format: "timing: warm-up %.2f s, free memory %d -> %d MB", Date().timeIntervalSince(t0),
+                             free / 1_000_000, os_proc_available_memory() / 1_000_000))
+            } catch {
+                print("warm-up: \(error.localizedDescription) (the call loads it instead)")
+            }
+            self?.warming = nil
+        }
+    }
+
     /// Smoothed mic level for the meter, updated at most ~15 times a second.
     private var lastLoud = Date.distantPast
     private func updateLevel(_ rms: Double) {
@@ -553,6 +587,8 @@ final class CallEngine {
         ModelStore.basic.cancel()
         brain = nil
         llamaBrain = nil
+        warming?.cancel()
+        warming = nil
         voice = nil
         vad = nil
         smartTurn = nil

@@ -94,7 +94,10 @@ struct ContentView: View {
         .onChange(of: background, initial: true) { _, bg in call.avatar.background = bg }
         .onChange(of: call.inCall, initial: true) { _, inCall in
             call.avatar.frame(inCall ? "call" : "start")
-            if !inCall { chatStill = nil }
+            if !inCall {
+                chatStill = nil
+                call.warmUp()  // the start screen is up: load the call so Call is instant
+            }
         }
         .onAppear { call.avatar.onStill = { still in withAnimation(.easeInOut(duration: 0.3)) { chatStill = still } } }
         .sheet(isPresented: $tuneBeforeCall, onDismiss: {
@@ -107,6 +110,7 @@ struct ContentView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
             micMode = MicMode.name  // may have changed in Control Center
+            call.warmUp()  // back from the background: reload anything iOS dropped
         }
         // Hint tapped while she was talking: open once it's the learner's turn and the hints are in.
         .onChange(of: call.phase == .listening && call.hints.hints != nil) { _, ready in
