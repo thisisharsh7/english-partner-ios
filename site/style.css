@@ -660,3 +660,6 @@ h1, h2, h3 { margin: 0; }
 
 /* Hidden field only bots fill in (the sign-up function ignores those). */
 .trap { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.check-yourself { margin: 20px 0; padding: 16px 20px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
+.check-yourself h3 { margin: 0 0 8px; font: 700 16px var(--body); }
+.check-yourself ol { margin: 0; padding-left: 20px; display: grid; gap: 8px; color: var(--muted); font-size: 15px; line-height: 1.5; }

@@ -52,10 +52,18 @@
 
     <h3>Network use</h3>
     <ul>
-      <li><strong>Downloads:</strong> the app downloads its voice and brain models, from Hugging Face (huggingface.co) and Apple. Like any download, those servers see your IP address. The app sends them no personal data. Once the models are on your iPhone, calls work offline, even in airplane mode.</li>
-      <li><strong>Reporting a reply:</strong> "Report This Reply" opens your own Mail app with her reply filled in. You choose whether to send it.</li>
+      <li><strong>Downloads:</strong> the app downloads its voice and brain models, from Hugging Face (huggingface.co) and Apple. Like any download, those servers see your IP address and which file was downloaded. The app sends them no personal data. Each file is pinned to a fixed version, so what you download can't change without an app update. Once the models are on your iPhone, calls work offline, even in airplane mode.</li>
+      <li><strong>Reporting a reply:</strong> "Report This Reply" opens your own Mail app with her reply filled in. You choose whether to send it. If you do, your email provider and the developer can read that email; it holds only that reply, never your call.</li>
       <li><strong>Sharing your practice stats (you choose):</strong> Settings &gt; About &gt; Copy My Practice Stats shows a short text summary of your practice log: the app version, iPhone model, iOS version, your listening settings, and counts and medians such as sessions, turns and lessons finished. No transcripts and no names. You see all of it first, and it only leaves your iPhone if you copy or share it yourself, to whoever you choose. The app never sends it.</li>
+      <li><strong>The helpline card (you choose):</strong> the call button makes an ordinary phone call through your phone network, which sees the number, as with any call. "Find a helpline" opens findahelpline.com in Safari, which sees your IP address, as any website does. Saybol tells nobody.</li>
+      <li><strong>Links in Settings &gt; About:</strong> Privacy Policy and Website open this website in Safari. Cloudflare, which hosts it, sees your IP address (see "This website" below).</li>
       <li><strong>Crash reports:</strong> if you test through TestFlight and allow it, Apple shares crash reports and feedback you send with the developer. These do not include your calls.</li>
+    </ul>
+
+    <h3>Check it yourself</h3>
+    <ul>
+      <li><strong>Airplane mode:</strong> after your first call has downloaded the models, turn on airplane mode and do a call. It works the same.</li>
+      <li><strong>App Privacy Report:</strong> turn on Settings &gt; Privacy &amp; Security &gt; App Privacy Report, use Saybol for a few days, then open the report and tap Saybol. Under network activity you should see only Hugging Face (huggingface.co, and download hosts ending in hf.co), on the days it downloaded models. Days with only calls should add nothing.</li>
     </ul>
 
     <h3>Deleting it</h3>

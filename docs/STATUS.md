@@ -6,6 +6,17 @@ research notes or CLAUDE.md rules.
 
 Last updated: 9 Oct 2026 (pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
 
+## Privacy table: who can read it (9 Oct; pocketty_learnings.md 1)
+
+- Site "What leaves your phone" table has a "Who can read it" column and three new rows: Copy My Practice
+  Stats, the helpline card (tel: over the phone network; findahelpline.com in Safari), the About links
+  (saybol.pages.dev on Cloudflare). Model downloads say HF/Apple see IP + file, and that files are pinned.
+  Same in privacy.html "Network use" and the README table (Mac line there: model downloads only, 3D code bundled).
+- "Check it yourself" box (site and privacy.html): airplane mode, and App Privacy Report should show only
+  huggingface.co / *.hf.co on download days and nothing on call days. **To verify on device** (owner): run App
+  Privacy Report for a few days on the iPhone; if anything else shows (e.g. app:// or an Apple host), fix the
+  copy or the app before relying on it.
+
 ## Pinned model downloads (9 Oct; pocketty_learnings.md 1)
 
 - Every Hugging Face download is pinned to a commit (each repo's `main` on 9 Oct 2026, files checked at that

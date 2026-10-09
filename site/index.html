@@ -412,18 +412,21 @@
                 <p>The app has no account, no analytics and no tracking. Apart from a one-time download of its voice, speech and brain models, it works on your iPhone alone.</p>
               </div>
             <table class="table table--privacy" data-no-sticky>
-              <thead><tr><th scope="col">Feature</th><th scope="col">Sends</th><th scope="col">To</th><th scope="col">When</th></tr></thead>
+              <thead><tr><th scope="col">Feature</th><th scope="col">Sends</th><th scope="col">To</th><th scope="col">Who can read it</th><th scope="col">When</th></tr></thead>
               <tbody>
-                <tr><th scope="row">Speech recognition</th><td data-label="Sends">Nothing</td><td data-label="To">Stays on the iPhone (Apple SpeechAnalyzer)</td><td data-label="When">Every call</td></tr>
-                <tr><th scope="row">Her replies and the "Better" tips</th><td data-label="Sends">Nothing</td><td data-label="To">Stays on the iPhone (Apple Intelligence, or Qwen via llama.cpp)</td><td data-label="When">Every call</td></tr>
-                <tr><th scope="row">Her voice</th><td data-label="Sends">Nothing</td><td data-label="To">Stays on the iPhone (Kokoro)</td><td data-label="When">Every call</td></tr>
-                <tr><th scope="row">Model downloads</th><td data-label="Sends">A normal download request (your IP address), no personal data</td><td data-label="To">huggingface.co and Apple</td><td data-label="When">First call (about 150 MB of voices and speech tools), and Basic (1.1 GB) or Smarter (2.5 GB) if you choose them</td></tr>
-                <tr><th scope="row">Lesson progress, last tips, settings</th><td data-label="Sends">Nothing, saved on the iPhone only</td><td data-label="To">Nowhere</td><td data-label="When">Deleted by Settings, About, Reset Saybol</td></tr>
-                <tr><th scope="row">Audio and transcripts</th><td data-label="Sends">Nothing. Audio is never recorded; transcripts live in memory only</td><td data-label="To">Nowhere</td><td data-label="When">Gone at the next call</td></tr>
-                <tr><th scope="row">Report This Reply</th><td data-label="Sends">Her reply text, only if you press Send</td><td data-label="To">Your own Mail app, to the developer</td><td data-label="When">Only when you choose</td></tr>
-                <tr><th scope="row">TestFlight crash reports</th><td data-label="Sends">Crash data, if you allowed it in iOS</td><td data-label="To">Apple, then shared with the developer</td><td data-label="When">Only in the beta</td></tr>
-                <tr><th scope="row">Analytics, ads, tracking</th><td data-label="Sends">None</td><td data-label="To">Nowhere</td><td data-label="When">Never</td></tr>
-                <tr><th scope="row">This website's waitlist</th><td data-label="Sends">Your email, the date, the referral tag</td><td data-label="To">Cloudflare D1</td><td data-label="When">Only if you join</td></tr>
+                <tr><th scope="row">Speech recognition</th><td data-label="Sends">Nothing</td><td data-label="To">Stays on the iPhone (Apple SpeechAnalyzer)</td><td data-label="Who can read it">Nobody but you</td><td data-label="When">Every call</td></tr>
+                <tr><th scope="row">Her replies and the "Better" tips</th><td data-label="Sends">Nothing</td><td data-label="To">Stays on the iPhone (Apple Intelligence, or Qwen via llama.cpp)</td><td data-label="Who can read it">Nobody but you</td><td data-label="When">Every call</td></tr>
+                <tr><th scope="row">Her voice</th><td data-label="Sends">Nothing</td><td data-label="To">Stays on the iPhone (Kokoro)</td><td data-label="Who can read it">Nobody but you</td><td data-label="When">Every call</td></tr>
+                <tr><th scope="row">Model downloads</th><td data-label="Sends">A normal download request (your IP address), no personal data. Each file is a fixed version, so it can't change without an app update</td><td data-label="To">huggingface.co and Apple</td><td data-label="Who can read it">Hugging Face and Apple see your IP address and which file you downloaded. Nothing about you or your calls</td><td data-label="When">First call (about 150 MB of voices and speech tools), and Basic (1.1 GB) or Smarter (2.5 GB) if you choose them</td></tr>
+                <tr><th scope="row">Lesson progress, last tips, settings</th><td data-label="Sends">Nothing, saved on the iPhone only</td><td data-label="To">Nowhere</td><td data-label="Who can read it">You, on your iPhone (and in your iPhone backup, if you make one)</td><td data-label="When">Deleted by Settings, About, Reset Saybol</td></tr>
+                <tr><th scope="row">Audio and transcripts</th><td data-label="Sends">Nothing. Audio is never recorded; transcripts live in memory only</td><td data-label="To">Nowhere</td><td data-label="Who can read it">Nobody: nothing is kept</td><td data-label="When">Gone at the next call</td></tr>
+                <tr><th scope="row">Report This Reply</th><td data-label="Sends">Her reply text, only if you press Send</td><td data-label="To">Your own Mail app, to the developer</td><td data-label="Who can read it">Your email provider and the developer. Only that reply, never your call</td><td data-label="When">Only when you choose</td></tr>
+                <tr><th scope="row">Copy My Practice Stats</th><td data-label="Sends">Nothing by itself. It copies numbers only (app version, iPhone model, counts such as calls and turns), never what was said</td><td data-label="To">Wherever you paste or share it</td><td data-label="Who can read it">Whoever you share it with</td><td data-label="When">Only when you choose</td></tr>
+                <tr><th scope="row">Helpline card</th><td data-label="Sends">Call: an ordinary phone call, no data. "Find a helpline": opens findahelpline.com in Safari</td><td data-label="To">Your phone network; findahelpline.com</td><td data-label="Who can read it">Your phone network sees the number you call, as with any call. findahelpline.com sees your IP address, as any website does. Saybol tells nobody</td><td data-label="When">Only if you tap it</td></tr>
+                <tr><th scope="row">Privacy Policy and Website links (About)</th><td data-label="Sends">Opens this website in Safari</td><td data-label="To">saybol.pages.dev, hosted by Cloudflare</td><td data-label="Who can read it">Cloudflare sees your IP address, as with any website. No analytics</td><td data-label="When">Only if you tap them</td></tr>
+                <tr><th scope="row">TestFlight crash reports</th><td data-label="Sends">Crash data, if you allowed it in iOS</td><td data-label="To">Apple, then shared with the developer</td><td data-label="Who can read it">Apple and the developer. Never your calls</td><td data-label="When">Only in the beta</td></tr>
+                <tr><th scope="row">Analytics, ads, tracking</th><td data-label="Sends">None</td><td data-label="To">Nowhere</td><td data-label="Who can read it">Nobody</td><td data-label="When">Never</td></tr>
+                <tr><th scope="row">This website's waitlist</th><td data-label="Sends">Your email, the date, the referral tag</td><td data-label="To">Cloudflare D1</td><td data-label="Who can read it">Cloudflare (stores it) and the developer</td><td data-label="When">Only if you join</td></tr>
               </tbody>
             </table>
               <!-- Phones: the same facts as two short lists. -->
@@ -438,11 +441,21 @@
                 </ul>
                 <h3>Leaves your phone, only these</h3>
                 <ul>
-                  <li>Model downloads from huggingface.co and Apple: a normal download request with your IP address<a class="q" href="/numbers#downloads" aria-label="Where the download sizes come from">?</a></li>
-                  <li>Report This Reply: her reply text, only if you press Send in your own Mail app</li>
+                  <li>Model downloads from huggingface.co and Apple: a normal download request with your IP address. They see which file, nothing about you. Each file is a fixed version<a class="q" href="/numbers#downloads" aria-label="Where the download sizes come from">?</a></li>
+                  <li>Report This Reply: her reply text, only if you press Send in your own Mail app. Your email provider and the developer can read it</li>
+                  <li>Copy My Practice Stats: numbers only, to wherever you paste them</li>
+                  <li>The helpline card: a phone call, or findahelpline.com in Safari, only if you tap it</li>
+                  <li>The Privacy Policy and Website links: this website in Safari, only if you tap them</li>
                   <li>TestFlight crash reports, if you allowed them in iOS</li>
                   <li>This website's waitlist: your email, the date and the referral tag, only if you join</li>
                 </ul>
+              </div>
+              <div class="check-yourself" id="check-it">
+                <h3>Check it yourself</h3>
+                <ol>
+                  <li>After your first call has downloaded the models, turn on airplane mode and do a call. It works the same.</li>
+                  <li>Turn on Settings &gt; Privacy &amp; Security &gt; App Privacy Report, use Saybol for a few days, then open the report and tap Saybol. Under network activity you should see only Hugging Face (huggingface.co, and download hosts ending in hf.co), on the days it downloaded models. Days with only calls should add nothing.</li>
+                </ol>
               </div>
               <div class="prose">
                 <p>This page loads nothing from other sites: its fonts and 3D code are served from saybol.pages.dev. <a href="/privacy">Read the full privacy policy</a></p>

@@ -5,6 +5,9 @@ people would notice (the full list is `git log`).
 
 ## 9 Oct 2026
 
+- The website's privacy table now says who can read each thing that leaves your phone, adds the helpline card,
+  Copy My Practice Stats and the About links, and shows two ways to check it yourself (airplane mode and
+  App Privacy Report).
 - Saybol now downloads a fixed version of every model (voice, listening, turn-taking, brains), so a change
   upstream can't change what runs on your iPhone without an app update. Phones that already have the voices
   download them once more.
