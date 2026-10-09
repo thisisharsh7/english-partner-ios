@@ -81,9 +81,14 @@ enum LessonJudge {
     static func keepsFacts(_ rewrite: String, from lines: [String]) -> Bool { SayBetter.keepsFacts(rewrite, from: lines) }
 
     /// English words, from the on-device word embedding (NaturalLanguage, ~57k words); without it,
-    /// every word counts as English (nothing is dropped as misheard).
+    /// every word counts as English (nothing is dropped as misheard), so the checks assert `hasWordList`.
     nonisolated(unsafe) private static let embedding = NLEmbedding.wordEmbedding(for: .english)
     static func isWord(_ word: String) -> Bool { embedding?.contains(word) ?? true }
+    static var hasWordList: Bool { embedding != nil }
+
+    /// Calls to the model that gave nothing back ("recap failed", nil from llama): a dead brain otherwise
+    /// scores like one that found nothing to fix (tests/corrections counts these).
+    nonisolated(unsafe) static var modelFailures = 0
 
     /// The model's fixes, one per line it found a mistake in, before the code filters
     /// (tests/corrections scores this). `said` is always the learner's own line.
@@ -132,11 +137,14 @@ enum LessonJudge {
                 return try await session.respond(to: numberedList(lines), options: GenerationOptions(temperature: 0)).content
             } catch {
                 print("recap failed: \(error)")
+                modelFailures += 1
                 return nil
             }
         }
         let system = rules + "\n\nExample lines:\n\(numberedList(example.map(\.0)))\n\nExample answer:\n\(exampleAnswer(copy: false))"
-        return await llama?.answer(system: system, user: numberedList(lines), maxTokens: 30 * lines.count + 20)
+        let answer = await llama?.answer(system: system, user: numberedList(lines), maxTokens: 30 * lines.count + 20)
+        if answer == nil { modelFailures += 1 }
+        return answer
     }
 
     /// The worked example: learner lines and their fix (nil = fine, copied back). Its mistakes are kept apart

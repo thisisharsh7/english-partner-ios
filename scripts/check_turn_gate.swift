@@ -37,6 +37,17 @@ struct CheckTurnGate {
     }
 
     static func main() {
+        // Her own words back in the mic (TurnGate.isEcho) directly: the `fresh` word filter hides it elsewhere.
+        let herWords: Set<String> = ["do", "you", "like", "cricket", "on", "weekends"]
+        check(TurnGate.isEcho(["do", "you", "like", "cricket"], mayaWords: herWords), "her line's words back are echo")
+        check(TurnGate.isEcho(["cricket", "weekends"], mayaWords: herWords), "her content words back are echo")
+        check(!TurnGate.isEcho(["my", "sister", "plays", "football"], mayaWords: herWords), "two new words aren't echo")
+        check(!TurnGate.isEcho([], mayaWords: herWords), "no words aren't echo")
+        // Loud speech of only her words while she talks: only isEcho keeps her talking.
+        let echoed = over(["cricket", "weekends"], mayaWords: herWords, quietEcho: true)
+        check(!echoed.contains(.bargeIn), "her own words, loud, don't stop her: \(echoed)")
+        check(over(["tell", "me"], mayaWords: herWords, quietEcho: true).contains(.bargeIn), "the same with new words stops her")
+
         // TV only, 18 dB below the tuned learner: nothing starts, even over 20 s.
         var g = TurnGate(level: learnerDb)
         let tvTalk = (0..<80).map { i in i % 9 == 8 ? quiet() : speech(tv, ["the", "weather", "today"]) }

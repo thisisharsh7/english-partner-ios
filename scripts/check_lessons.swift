@@ -171,6 +171,13 @@ struct CheckLessons {
                           better: "Yeah, I'm Harsh, and I'm a software engineer based in India, and I have worked with 5 startups and I have also built open source projects, and have contributed to several other orgs as well."),
             ], isWord: isWord)
             expect(!phone.pairs.contains { $0.line.contains("generate") }, "the garbled weekend line is dropped")
+            // fragmented on its own: the asserts above also hit an unknown word, so they pass without it.
+            let weekendLine = "Yeah, generate, I already tell you, genres are like, to the rhyme. FaceTime, I will, capital."
+            expect(SayBetter.fragmented(weekendLine), "the weekend line is fragmented")
+            expect(SayBetter.garbled(weekendLine, isWord: { _ in true }), "a fragmented line is garbled even when every word is English")
+            expect(!SayBetter.fragmented("I went to the market, and it was fun. Then we had lunch at home."), "whole clauses aren't fragmented")
+            expect(SayBetter.sift([SayBetter(said: weekendLine, better: weekendLine.replacingOccurrences(of: "tell", with: "told"))]).skipped == 1,
+                   "a fragmented line is left out with any word list")
             expect(phone.skipped == 1, "the weekend line is counted as left out, got \(phone.skipped)")
             let built = phone.pairs.first { $0.better.contains("built") }
             expect(built.map { SayBetter.added(said: $0.said, better: $0.better) } == ["built"], "build -> built shows with built marked")

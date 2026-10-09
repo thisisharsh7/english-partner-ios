@@ -1,0 +1,36 @@
+// Stand-in for LlamaBrain at the call LessonJudge makes (answer(system:user:)), for model-free runs of the
+// corrections harness and tests/judge_check: a known-wrong brain the checks must catch (checks_can_fail.md).
+// Mode from the model path: stub:unchanged (copies every line back), stub:empty (every call fails, like
+// "recap failed"), stub:overcorrect (rewrites every line, correct Indian English included), stub:invent
+// (adds "at Google in London since 2019"; for an upgrade, "I also led a team of 40 people at Google in London").
+// Compiled instead of EnglishPartner/LlamaBrain.swift (no llama framework needed).
+import Foundation
+
+final class LlamaBrain {
+    let mode: String
+    init(modelPath: String, name: String, goal: String? = nil, greeting: String, lesson: Lesson? = nil,
+         contextSize: Int32 = 4096, thinkingModel: Bool = false) throws { mode = String(modelPath.dropFirst(5)) }
+    func answer(system: String, user: String, maxTokens: Int = 160) async -> String? {
+        if mode == "empty" { return nil }
+        if !user.hasPrefix("1. ") { return mode == "invent" ? user + " I also led a team of 40 people at Google in London." : user }
+        return user.split(separator: "\n").compactMap { raw -> String? in
+            guard let m = String(raw).firstMatch(of: /^(\d+)\. (.*)$/) else { return nil }
+            var line = String(m.2)
+            if mode == "overcorrect" { line = Self.overcorrect(line) }
+            if mode == "invent" { line = line.trimmingCharacters(in: CharacterSet(charactersIn: ".?! ")) + " at Google in London since 2019." }
+            return "\(m.1). \(line)"
+        }.joined(separator: "\n")
+    }
+    static func overcorrect(_ s: String) -> String {  // Indianisms "fixed", else one grammar-word swap
+        var t = s
+        for (a, b) in [(" only", ""), (" itself", ""), ("prepone", "move up"), ("revert back", "reply"),
+                       ("today morning", "this morning"), ("native place", "hometown")] where t.contains(a) {
+            return t.replacingOccurrences(of: a, with: b)
+        }
+        for (a, b) in [(" is ", " are "), (" am ", " is "), (" are ", " is "), (" was ", " were "), (" the ", " a "), (" a ", " the "), (" I ", " me ")] {
+            if let r = t.range(of: a) { t.replaceSubrange(r, with: b); return t }
+        }
+        if let sp = t.firstIndex(of: " ") { t.insert(contentsOf: " the", at: sp) }
+        return t
+    }
+}
