@@ -4,7 +4,13 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 9 Oct 2026 (checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 9 Oct 2026 (instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## Instant call, hidden extras (9 Oct; delight_without_friction.md)
+
+- Timing lines: `timing: call start: models / voice / brain / audio`, `timing: tap to first word X s (warm: yes|no)`
+  and `timing: Kokoro load X s`. Before (console_call2.log, inferred): ~13-14 s tap to first word on a cold
+  launch, ~10 s of it Kokoro.
 
 ## Checks that can fail (9 Oct; checks_can_fail.md)
 

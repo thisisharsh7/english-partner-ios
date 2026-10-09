@@ -19,10 +19,12 @@ final class Voice {
     static func load(voice: String) async throws -> Voice {
         do {
             if UserDefaults.standard.bool(forKey: "forceSystemVoice") { throw SystemVoice.Failure() }
+            let t0 = Date()
             let manager = KokoroAneManager(variant: .english, defaultVoice: voice)
             // Every character's voice, not just this one: each is its own small download, and fetching
             // them all on the first call keeps later calls with other characters working offline.
             try await manager.initialize(preloadVoices: Set(Persona.voices.map(\.id)))
+            print(String(format: "timing: Kokoro load %.2f s (%d voices)", Date().timeIntervalSince(t0), Persona.voices.count))
             return Voice(manager: manager, name: voice)
         } catch {
             guard SystemVoice.available else { throw error }

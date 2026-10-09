@@ -145,6 +145,8 @@ final class CallEngine {
     private var voice: Voice?
     private var vad: VadManager?
     private var smartTurn: SmartTurn?
+    /// The Call tap and whether speech and voice were already loaded then, until her first word's timing line.
+    private var callTap: (at: Date, warm: Bool)?
     private var brain: SpeakingBrain?
     private var llamaBrain: LlamaBrain?  // kept loaded between calls (loading takes a few seconds)
     /// Free talk only: her recent questions and the topic pool, for a note when she repeats herself or
@@ -287,6 +289,11 @@ final class CallEngine {
     /// next lesson (or, with Start Practice Automatically, starts it). `practise`: a call placed from
     /// the recap (Try again, Next lesson), which starts that lesson right after the greeting.
     func start(practise: Lesson? = nil) async {
+        // Timing (delight_without_friction.md 5.1): where the wait between the tap and her first word goes.
+        let t0 = Date()
+        var mark = t0
+        func lap() -> Double { defer { mark = Date() }; return Date().timeIntervalSince(mark) }
+        callTap = (t0, voice != nil && voice?.isFallback == false && vad != nil && smartTurn != nil)
         do {
             notice = nil
             let useSmarter = brainChoice == .smarter && ModelStore.shared.state == .ready
@@ -314,11 +321,13 @@ final class CallEngine {
                 phase = .loading("Step 3 of 4: end-of-sentence detection…")
                 smartTurn = try await SmartTurn.load()
             }
+            let modelSecs = lap()
             if voice == nil || voice?.name != voiceId || voice?.isFallback == true {
                 let who = Persona.voices.first { $0.id == voiceId }?.name ?? "Maya"
                 phase = .loading("Step 4 of 4: \(who)'s voice (first time only)…")
                 voice = try await Voice.load(voice: voiceId)
             }
+            let voiceSecs = lap()
             let name = Persona.voices.first { $0.id == voiceId }?.name ?? "Maya"
             if voice?.isFallback == true { notice = "\(name)'s voice didn't load. Using an iPhone voice for now." }
             // Her greeting: an offer on the first call of the day (not after two declines in a row,
@@ -406,6 +415,7 @@ final class CallEngine {
                 brain = Brain(name: name, goal: brainNote, greeting: greeting)
             }
             hints.backend = brain is LlamaBrain ? .canned : .apple
+            let brainSecs = lap()
             self.lesson = nil
             lessonStartedAt = nil
             endedLesson = nil
@@ -471,6 +481,8 @@ final class CallEngine {
             audio.onLost = { [weak self] in Task { @MainActor in self?.audioLost() } }
             audio.onMutedSpeech = { [weak self] in Task { @MainActor in self?.mutedSpeech() } }
             try audio.start()
+            print(String(format: "timing: call start: models %.2f s, voice %.2f s, brain %.2f s, audio %.2f s",
+                         modelSecs, voiceSecs, brainSecs, lap()))
             self.audio = audio
             audioPaused = false
             startedAt = Date()
@@ -1608,6 +1620,10 @@ final class CallEngine {
                 guard !Task.isCancelled, let (samples, visemes) = try? await voice.synthesize(text, speed: speed),
                       !Task.isCancelled, let self else { break }
                 let start = audio.play(samples)
+                if let tap = self.callTap {
+                    self.callTap = nil
+                    print(String(format: "timing: tap to first word %.2f s (warm: %@)", start.timeIntervalSince(tap.at), tap.warm ? "yes" : "no"))
+                }
                 self.scheduleWords(text, start: start, seconds: Double(samples.count) / Voice.sampleRate, visemes: visemes)
                 self.phase = .speaking
                 said.append(text)
