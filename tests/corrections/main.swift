@@ -171,6 +171,16 @@ struct CheckCorrections {
         let args = CommandLine.arguments
         guard args.count >= 3 else { print("usage: main <sentences.json> apple|<model.gguf> [--baseline] [--thinking]"); exit(2) }
         let items = try! JSONDecoder().decode(SentenceFile.self, from: Data(contentsOf: URL(fileURLWithPath: args[1]))).items
+        // Each set has at least the lines it has today, per label: an empty or mislabelled file is bad
+        // input (exit 2), never a pass (`allSatisfy` on nothing is true; 85% of 0 errors is 0).
+        let floors: [String: [String: Int]] = [
+            "sentences.json": ["has_error": 45, "correct": 45], "heldout.json": ["has_error": 17, "correct": 19],
+            "fresh.json": ["has_error": 23, "correct": 24], "spoken.json": ["skip": 14, "fix": 16, "fine": 18],
+            "upgrade.json": ["upgrade": 10]]
+        for (label, floor) in floors[URL(fileURLWithPath: args[1]).lastPathComponent] ?? ["": 1] {
+            let n = label.isEmpty ? items.count : items.filter { $0.label == label }.count
+            guard n >= floor else { print("BAD INPUT: \(n) '\(label)' items in \(args[1]), expected at least \(floor)"); exit(2) }
+        }
         let baseline = args.contains("--baseline"), verbose = args.contains("--verbose")
         let spoken = items.contains { ["skip", "fix", "fine"].contains($0.label) }
         let catalog = LessonCatalog.load(try! Data(contentsOf: URL(fileURLWithPath: "EnglishPartner/Lessons/lessons.json")))!

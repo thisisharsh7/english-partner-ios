@@ -7,8 +7,10 @@ import Foundation
 @main
 struct HintsCheck {
     @MainActor static func main() {
-        var failures = 0
+        var failures = 0, checks = 0
+        let minChecks = 40  // the cases this file has today; raise it when adding some
         func check(_ ok: Bool, _ what: String, line: Int = #line) {
+            checks += 1
             if !ok { failures += 1; print("FAIL (line \(line)): \(what)") }
         }
 
@@ -91,6 +93,9 @@ struct HintsCheck {
         check(engine.hints?.herLine == "Do you like cricket? I watched a…", "cut: panel open keeps the hints")
         engine.close()
 
+        // A check that ran fewer cases than it has (an emptied list, a skipped block) fails.
+        print("\(checks) checks")
+        if checks < minChecks { print("FAIL: only \(checks) checks ran, expected at least \(minChecks)"); exit(1) }
         print(failures == 0 ? "hints_check: all passed" : "hints_check: \(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }

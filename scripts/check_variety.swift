@@ -4,8 +4,10 @@ import Foundation
 
 @main
 struct CheckVariety {
-    static var failures = 0
+    static var failures = 0, checks = 0
+    static let minChecks = 662  // the cases this file has today; raise it when adding some
     static func check(_ ok: Bool, _ what: String, line: Int = #line) {
+        checks += 1
         if !ok { failures += 1; print("FAIL (line \(line)): \(what)") }
     }
 
@@ -120,6 +122,9 @@ struct CheckVariety {
         check(!s.contains("Yes"), "summary skips one-word answers")
         check(ChatVariety.summary(of: []) == nil, "no summary of nothing")
 
+        // A check that ran fewer cases than it has (an emptied list, a skipped block) fails.
+        print("\(checks) checks")
+        if checks < minChecks { print("FAIL: only \(checks) checks ran, expected at least \(minChecks)"); exit(1) }
         print(failures == 0 ? "variety checks passed" : "\(failures) variety checks failed")
         exit(failures == 0 ? 0 : 1)
     }

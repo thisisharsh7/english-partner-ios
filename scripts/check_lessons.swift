@@ -7,9 +7,11 @@ import Foundation
 
 @main
 struct CheckLessons {
-    static var failures = 0
+    static var failures = 0, checks = 0
+    static let minChecks = 29461  // the cases this file has today; raise it when adding some
 
     static func expect(_ ok: Bool, _ what: String, line: Int = #line) {
+        checks += 1
         if !ok { failures += 1; print("FAIL (line \(line)): \(what)") }
     }
 
@@ -1240,6 +1242,9 @@ struct CheckLessons {
         let older = try! JSONDecoder().decode(LearnerProgress.self, from: Data(#"{"schema":1,"dailyGoalSeconds":300,"days":{},"lessons":{}}"#.utf8))
         expect(older.learnerName == nil && older.nameAsked == nil, "older progress files load with no name")
 
+        // A check that ran fewer cases than it has (an emptied list, a skipped block) fails.
+        print("\(checks) checks")
+        if checks < minChecks { print("FAIL: only \(checks) checks ran, expected at least \(minChecks)"); exit(1) }
         print(failures == 0 ? "All lesson checks passed." : "\(failures) check(s) failed.")
         exit(failures == 0 ? 0 : 1)
     }

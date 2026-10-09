@@ -6,8 +6,10 @@ import Foundation
 
 @main
 struct CheckTurnGate {
-    static var failures = 0
+    static var failures = 0, checks = 0
+    static let minChecks = 446  // the cases this file has today; raise it when adding some
     static func check(_ ok: Bool, _ what: String, line: Int = #line) {
+        checks += 1
         if !ok { failures += 1; print("FAIL (line \(line)): \(what)") }
     }
 
@@ -193,6 +195,9 @@ struct CheckTurnGate {
         check(!Intent.pick("Jess went to the market today with me", alternatives: ["Yes went to the market today with me"],
                            when: SilenceLadder.isYes), "a long turn keeps its best text")
 
+        // A check that ran fewer cases than it has (an emptied list, a skipped block) fails.
+        print("\(checks) checks")
+        if checks < minChecks { print("FAIL: only \(checks) checks ran, expected at least \(minChecks)"); exit(1) }
         if failures == 0 { print("All turn gate checks passed.") } else { print("\(failures) failed"); exit(1) }
     }
 

@@ -4,8 +4,10 @@ import Foundation
 
 @main
 struct CheckSpeed {
-    static var failures = 0
+    static var failures = 0, checks = 0
+    static let minChecks = 151  // the cases this file has today; raise it when adding some
     static func check(_ ok: Bool, _ what: String, line: Int = #line) {
+        checks += 1
         if !ok { failures += 1; print("FAIL (line \(line)): \(what)") }
     }
 
@@ -102,6 +104,9 @@ struct CheckSpeed {
         check(Intent.pick("I don't understanding.", alternatives: ["I don't understand."], when: notHeard), "didn't understand via an alternative")
         check(!Intent.pick("I'm a software engineer.", alternatives: ["I'm a software engineer"], when: notHeard), "an answer stays an answer")
 
+        // A check that ran fewer cases than it has (an emptied list, a skipped block) fails.
+        print("\(checks) checks")
+        if checks < minChecks { print("FAIL: only \(checks) checks ran, expected at least \(minChecks)"); exit(1) }
         print(failures == 0 ? "speed checks passed" : "\(failures) speed check(s) failed")
         exit(failures == 0 ? 0 : 1)
     }
