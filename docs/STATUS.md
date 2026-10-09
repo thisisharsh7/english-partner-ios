@@ -4,7 +4,20 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 9 Oct 2026 (learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 9 Oct 2026 (n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## n-best for intent turns (9 Oct; accents_narrowing_raw_text.md P3)
+
+- Transcriber asks for `.alternativeTranscriptions`; each final result's alternatives become whole-turn
+  alternatives (`Intent.turns`: one result swapped at a time, at most 10) in `transcriber.alternatives`.
+- `Intent.choose` (pure): the best text if it passes, else for a turn of 6 words or fewer the first
+  alternative of 6 words or fewer that does. Used only for the offer yes/no (and bare no), the silence
+  ladder's yes/no, speed commands, "I didn't understand" and stopping a lesson; logs
+  `intent: alternative used (what): "Jess." -> "Yes."`. The bubble, brain, goals, hints, recap and safety
+  always get the best text. Barge-in stop words stay on partials (no alternatives that early).
+- Asserts in check_lessons (offer, stop, turns), check_speed (speed, didn't understand), check_turn_gate
+  (ladder). On the phone: 20 short yes/no answers in noise, count `intent:` lines, and check `timing: asr`
+  didn't grow (alternatives may be empty with fastResults; Mac test gave 2-5 per result offline).
 
 ## Learner name (9 Oct; accents_narrowing_raw_text.md P2)
 

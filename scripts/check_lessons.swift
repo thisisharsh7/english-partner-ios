@@ -1168,6 +1168,20 @@ struct CheckLessons {
         defs.removePersistentDomain(forName: "check.forget")
         try? fm.removeItem(at: root)
 
+        // n-best for intent turns only (Intent.swift).
+        let saysYes = { (s: String) in Practice.answer(s) == .yes }
+        expect(Intent.pick("Yes.", alternatives: [], when: saysYes), "plain yes")
+        expect(Intent.pick("Jess.", alternatives: ["Yes."], when: saysYes), "misheard yes found in the alternatives")
+        expect(!Intent.pick("Yes, I work in Pune and I like it", alternatives: ["Yes."], when: saysYes), "long turn: no alternative")
+        expect(Intent.choose("Jess.", alternatives: ["Chess.", "Yes."], where: saysYes) == "Yes.", "first passing alternative")
+        expect(Intent.choose("Sure, let's do it.", alternatives: ["No."], where: saysYes) == "Sure, let's do it.", "the best text wins when it passes")
+        let stops = { (s: String) in Practice.wantsStop(s) }
+        expect(Intent.pick("Stop the listen.", alternatives: ["Stop the lesson."], when: stops), "stop phrase via an alternative")
+        expect(Intent.turns([["Hello, my name is"], [" Hersh, and", " Harsh, and"], [" I'm from Pune."]])
+               == ["Hello, my name is Harsh, and I'm from Pune."], "turn alternatives: one result swapped at a time")
+        expect(Intent.turns([["Jess."]]).isEmpty && Intent.turns([]).isEmpty, "no alternatives")
+        expect(Intent.turns([["A", " b", " c", " d", " e", " f", " g", " h", " i", " j", " k", " l"]]).count == 10, "at most 10")
+
         // Learner name (NameRepair.swift): stored clean, put back in self-introductions only.
         expect(LearnerName.clean("  harsh  kumar ") == "harsh kumar", "name trimmed, single-spaced, spelt as typed")
         expect(LearnerName.clean("Ana-María O’Neil") == "Ana-María O’Neil", "hyphens, accents, apostrophes kept")

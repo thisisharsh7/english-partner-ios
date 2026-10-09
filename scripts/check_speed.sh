@@ -3,5 +3,5 @@
 set -e
 cd "$(dirname "$0")/.."
 out="${TMPDIR:-/tmp}/check_speed"
-swiftc -parse-as-library -o "$out" EnglishPartner/SpeakingSpeed.swift scripts/check_speed.swift
+swiftc -parse-as-library -o "$out" EnglishPartner/SpeakingSpeed.swift EnglishPartner/Intent.swift scripts/check_speed.swift
 "$out"

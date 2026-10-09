@@ -5,6 +5,9 @@ people would notice (the full list is `git log`).
 
 ## 9 Oct 2026
 
+- A short "yes", "no", "slower", "I didn't understand" or "stop the lesson" that Saybol half-heard is more
+  often understood: it checks the recogniser's other guesses for these commands only, never for what you say
+  in practice.
 - Saybol asks your name once before the first call (you can skip it), and she uses it. Change or remove it
   in What Maya Remembers; it stays on the iPhone and Forget deletes it.
 - When you introduce yourself and Saybol mishears your name ("I'm Hersh" for Harsh), it now writes your name.

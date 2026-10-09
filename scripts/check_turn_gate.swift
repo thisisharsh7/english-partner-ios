@@ -176,6 +176,11 @@ struct CheckTurnGate {
         checkSpeakingTime()
         checkPacing()
         checkSilenceLadder()
+        // n-best for the ladder's yes/no (Intent.swift).
+        check(Intent.pick("Jess.", alternatives: ["Yes."], when: SilenceLadder.isYes), "ladder yes from an alternative")
+        check(Intent.pick("Know.", alternatives: ["No."], when: SilenceLadder.isNo), "ladder no from an alternative")
+        check(!Intent.pick("Jess went to the market today with me", alternatives: ["Yes went to the market today with me"],
+                           when: SilenceLadder.isYes), "a long turn keeps its best text")
 
         if failures == 0 { print("All turn gate checks passed.") } else { print("\(failures) failed"); exit(1) }
     }

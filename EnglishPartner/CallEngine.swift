@@ -978,13 +978,14 @@ final class CallEngine {
     /// practise a lesson, or to stop one. True if it was handled here (she says a fixed line and the
     /// brain doesn't answer it). Anything else goes to the brain as usual; a lesson only mentioned
     /// shows a suggestion chip.
-    private func practiceTurn(_ text: String) -> Bool {
+    private func practiceTurn(_ text: String, alternatives: [String] = []) -> Bool {
         let catalog = LessonCatalog.shared
         let completed = ProgressStore.shared.progress.completed
         if let offer {
             hideOffer()
             if offer.kind == .start || offer.kind == .next {
-                let answer = Practice.answer(text)
+                let said = intent(text, alternatives, "offer") { Practice.answer($0) != .other }
+                let answer = Practice.answer(said)
                 if answer == .yes {
                     startLesson(offer.lesson, great: true)
                     return true
@@ -992,7 +993,7 @@ final class CallEngine {
                 // Only a no counts toward pausing the offers ("hi Maya" over her greeting doesn't).
                 if offer.kind == .start, answer == .no { ProgressStore.shared.update { $0.offerDeclined() } }
                 if offer.kind == .next, answer == .no { declinedNext = offer.lesson.id }
-                if Practice.isBareNo(text) {
+                if Practice.isBareNo(said) {
                     backToChat(saying: Practice.declined)
                     return true
                 }
@@ -1006,7 +1007,7 @@ final class CallEngine {
             brain?.restart(lesson: nil, name: callName, opening: Practice.chatPrompt, greeting: herLine)
             variety = ChatVariety(voice: voiceId, greeting: herLine)
         }
-        if lesson != nil, Practice.wantsStop(text) {
+        if lesson != nil, Practice.wantsStop(intent(text, alternatives, "stop") { Practice.wantsStop($0) }) {
             backToChat(saying: Practice.stopped(spoken: lessonSpoken))
             return true
         }
@@ -1019,6 +1020,14 @@ final class CallEngine {
             show(Offer(lesson: named, kind: .mention))
         }
         return false
+    }
+
+    /// What an intent check acts on: the turn, or for a short turn the recogniser's alternative that passes
+    /// (Intent.choose), logged with both strings. Never used for words that are shown, judged or answered.
+    private func intent(_ text: String, _ alternatives: [String], _ what: String, where check: (String) -> Bool) -> String {
+        guard let chosen = Intent.choose(text, alternatives: alternatives, where: check) else { return text }
+        if chosen != text { print("intent: alternative used (\(what)): \"\(text)\" -> \"\(chosen)\"") }
+        return chosen
     }
 
     /// The learner asked her to speak slower or faster: one step, saved as the setting. True if the
@@ -1347,6 +1356,7 @@ final class CallEngine {
                     let pace = Double(gate.silentChunks) * TurnGate.chunkSecs  // quiet before the turn ended
                     print(String(format: "timing: learner stopped, turn end decided after %.2f s (pacing wait)", pace))
                     var text = await transcriber.finish()
+                    let alternatives = transcriber.alternatives  // intent checks only
                     let asrSecs = Date().timeIntervalSince(turnEnd)
                     // Her words from just before the turn began (the pre-roll) to now.
                     let mayaWords = await MainActor.run { self.mayaHeardWords(last: Date().timeIntervalSince(turnStartedAt) + 1.5) }
@@ -1374,7 +1384,8 @@ final class CallEngine {
                         let floor = gate.level.map { $0 - TurnGate.marginDb }
                         await MainActor.run {
                             self.learnerFloor = floor
-                            self.respond(to: text, show: true, turnEnd: turnEnd, asrSecs: asrSecs, spoken: spoken, pace: pace)
+                            self.respond(to: text, show: true, turnEnd: turnEnd, asrSecs: asrSecs, spoken: spoken, pace: pace,
+                                         alternatives: alternatives)
                         }
                     } else {
                         if said.isEmpty { print("ignored a turn (no words from the recogniser)") }
@@ -1659,7 +1670,9 @@ final class CallEngine {
         }
     }
 
-    private func respond(to heard: String, show: Bool, turnEnd: Date? = nil, asrSecs: Double = 0, spoken: Double = 0, pace: Double = 0) {
+    /// `alternatives`: the recogniser's other readings of the turn, only for the intent checks (Intent).
+    private func respond(to heard: String, show: Bool, turnEnd: Date? = nil, asrSecs: Double = 0, spoken: Double = 0, pace: Double = 0,
+                         alternatives: [String] = []) {
         guard let brain, let voice, let audio else { return }
         // "I'm Hersh." for Harsh: the stored name put back in a self-introduction, before the bubble,
         // the brain or anything else sees it (names aren't judged).
@@ -1703,7 +1716,7 @@ final class CallEngine {
         }
         // "Slow down" / "speak faster": the speed changes at once and she says a fixed line at it; a
         // question said with it still goes on to the brain, which answers at the new speed.
-        if show, speedTurn(text) {
+        if show, speedTurn(intent(text, alternatives, "speed") { SpeakingSpeed.request($0, name: callName) != nil }) {
             turnLog.append(SpokenTurn(route: .control, help: help))
             showPartial = false
             print("learner: \(text) (speed)")
@@ -1724,7 +1737,8 @@ final class CallEngine {
         var ladderNote: String?
         if show, let asked = ladderAsked {
             ladderAsked = nil
-            if SilenceLadder.isYes(text) {
+            let answer = intent(text, alternatives, "silence answer") { SilenceLadder.isYes($0) || SilenceLadder.isNo($0) }
+            if SilenceLadder.isYes(answer) {
                 print("learner: \(text) (silence: yes, ask again)")
                 rephrased = true
                 slowerOnce = true
@@ -1736,7 +1750,7 @@ final class CallEngine {
                     speakGreeting([q])  // repeated as heard; no brain
                     return
                 }
-            } else if SilenceLadder.isNo(text) {
+            } else if SilenceLadder.isNo(answer) {
                 print("learner: \(text) (silence: no)")
                 turnLog.append(SpokenTurn(route: .control, help: help))
                 showPartial = false
@@ -1750,7 +1764,7 @@ final class CallEngine {
             }
         }
         // Yes to her offer, "let's practise an HR round", "stop the practice": handled without the brain.
-        if show, practiceTurn(text) {
+        if show, practiceTurn(text, alternatives: alternatives) {
             turnLog.append(SpokenTurn(route: .control, help: help))  // after: lands in a new lesson's slice, not counted
             showPartial = false
             print("learner: \(text) (practice)")
@@ -1759,7 +1773,9 @@ final class CallEngine {
         // "I don't understand" / "Sorry?" / "Can you repeat?": decided by code, not the brain. Her last line
         // again in simpler words (the ladder's rephrase path, its own note) and one speed step slower for
         // that reply, without changing the setting.
-        if show, ladderNote == nil, SpeakingSpeed.notUnderstood(text, name: callName) {
+        if show, ladderNote == nil,
+           SpeakingSpeed.notUnderstood(intent(text, alternatives, "didn't understand") { SpeakingSpeed.notUnderstood($0, name: callName) },
+                                       name: callName) {
             print("learner: \(text) (didn't understand: simpler, slower)")
             rephrased = true
             slowerOnce = true

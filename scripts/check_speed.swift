@@ -91,6 +91,17 @@ struct CheckSpeed {
         check(SpeakingSpeed.current(d) == .slower, "stored setting read back")
         d.removePersistentDomain(forName: "check_speed")
 
+        // n-best for intent turns (Intent.swift): an alternative counts only for a short turn.
+        let speed = { (s: String) in SpeakingSpeed.request(s) != nil }
+        check(Intent.pick("Says.", alternatives: ["Slower."], when: speed), "misheard 'slower' found in the alternatives")
+        check(Intent.choose("Says.", alternatives: ["Slower."], where: speed) == "Slower.", "the alternative is what acts")
+        check(!Intent.pick("Says it like you mean it and talk about it more", alternatives: ["Slower."], when: speed),
+              "a long turn never uses an alternative")
+        check(!Intent.pick("Says.", alternatives: [], when: speed), "no alternatives, no command")
+        let notHeard = { (s: String) in SpeakingSpeed.notUnderstood(s) }
+        check(Intent.pick("I don't understanding.", alternatives: ["I don't understand."], when: notHeard), "didn't understand via an alternative")
+        check(!Intent.pick("I'm a software engineer.", alternatives: ["I'm a software engineer"], when: notHeard), "an answer stays an answer")
+
         print(failures == 0 ? "speed checks passed" : "\(failures) speed check(s) failed")
         exit(failures == 0 ? 0 : 1)
     }
