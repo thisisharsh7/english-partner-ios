@@ -187,6 +187,30 @@ struct CheckLessons {
             expect(SayBetter(said: "I go there", better: "I went there").tier == 2 && SayBetter(said: "I go there daily", better: "I went there daily").tier == 1,
                    "a word form needs a 4-15 word clause")
         }
+        // Invented facts never reach the recap card (checks_can_fail.md: spoken #11 with an inventing brain
+        // showed "... and websites at Google in London since 2019"; keepsMeaning let the padded addition through).
+        let line11 = "Little about me. I'm Hersh. I am a software engineer and I work and create apps and websites."
+        let invented11 = String(line11.dropLast()) + " at Google in London since 2019."
+        expect(SayBetter.useful([SayBetter(said: line11, better: invented11)]).isEmpty, "spoken #11 with invented facts isn't shown")
+        expect(SayBetter.addsFacts(said: line11, better: invented11), "Google, London, 2019 are new facts")
+        expect(!SayBetter.keepsMeaning(from: "I am a software engineer and I work and create apps and websites.",
+                                       to: "I am a software engineer and I work and create apps and websites at Google in London since 2019."),
+               "padded additions don't keep the meaning")
+        expect(!SayBetter.keepsMeaning(from: "I am agree with you.", to: "I agree with you at Google in London since 2019."), "a short line padded with facts")
+        expect(SayBetter.addsFacts(said: "I work and create apps and websites.", better: "I work and create apps and websites for big clients every day."),
+               "3+ new words with nothing taken out")
+        expect(SayBetter.addsFacts(said: "I have worked with startups and built apps", better: "I have worked with 5 startups and built apps"), "a new number")
+        expect(SayBetter.addsFacts(said: "I have worked with startups and built apps", better: "I have worked with startups and built apps at Infosys"), "a new name")
+        expect(SayBetter.useful([SayBetter(said: "I have worked with startups and built apps", better: "I have worked with startups and built apps at Infosys")]).isEmpty,
+               "a fix naming a company the learner never said isn't shown")
+        for (said, better) in [("I already tell you about it", "I already told you about it"), ("Please borrow me your pen.", "Please lend me your pen."),
+                               ("He is living in Delhi since 2015.", "He has been living in Delhi since 2015."),
+                               ("I have also build open source projects", "I have also built open source projects"),
+                               ("I am working here since two years.", "I have been working here for two years."),
+                               ("I am going office now", "I am going to my office now")] {
+            expect(!SayBetter.addsFacts(said: said, better: better) && SayBetter.useful([SayBetter(said: said, better: better)]).count == 1,
+                   "a real fix adds no facts and shows: \(said)")
+        }
         expect(!SayBetter.isFix(said: "umm i wanna try the cake", better: "I want to try the cake."), "fillers, gonna/wanna, punctuation aren't fixes")
         expect(!SayBetter.isFix(said: "It's so cold today", better: "It is really cold today."), "contractions and tone words aren't fixes")
         expect(SayBetter.isFix(said: "I am engineer", better: "I am an engineer"), "a one-word fix counts")

@@ -423,8 +423,34 @@ struct SayBetter: Hashable {
             }
         }
         let dropped = extra(a, b), added = extra(b, a)
-        if dropped.isEmpty { return added.isEmpty || distance(a, b) > added.count }
+        // Grammar words around pure additions don't make them a fix: 3+ new words with nothing taken out
+        // is new content ("... and websites at Google in London since 2019").
+        if dropped.isEmpty { return added.isEmpty || (added.count < 3 && distance(a, b) > added.count) }
         return dropped.allSatisfy { word in added.contains { related(word, $0) } }
+    }
+
+    /// A fix that brings in something the learner never said: a number or a capitalised name that isn't
+    /// in their line, or 3+ new words (grammar words aside) with nothing taken out. Recap pairs with new
+    /// facts never show, whatever `isFix` allows on a long line (checks_can_fail.md 5.7).
+    static func addsFacts(said: String, better: String) -> Bool {
+        let a = plain(said), b = plain(better)
+        func extra(_ x: [String], _ y: [String]) -> [String] {
+            var left = y
+            return x.filter { word in
+                if let i = left.firstIndex(of: word) { left.remove(at: i); return false }
+                return !grammarWords.contains(word)
+            }
+        }
+        if extra(a, b).isEmpty && extra(b, a).count >= 3 { return true }
+        let numbers = Set(said.matches(of: /\d+/).map { String($0.output) })
+        if better.matches(of: /\d+/).contains(where: { !numbers.contains(String($0.output)) }) { return true }
+        let known = Set(tokens(said).map(\.key))
+        let words = tokens(better)
+        for (i, t) in words.enumerated() where better[t.range].first?.isUppercase == true && t.key != "i" && !t.key.hasPrefix("i'") {
+            let opensSentence = i == 0 || better[words[i - 1].range.upperBound..<words[i - 1].end].contains(where: { ".?!".contains($0) })
+            if !opensSentence && !known.contains(t.key) { return true }
+        }
+        return false
     }
 
     static let grammarWords: Set<String> = [
@@ -477,7 +503,7 @@ struct SayBetter: Hashable {
         for p in pairs {
             let said = p.said.trimmingCharacters(in: .whitespacesAndNewlines)
             let better = p.better.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !said.isEmpty, isFix(said: said, better: better) else { continue }
+            guard !said.isEmpty, isFix(said: said, better: better), !addsFacts(said: said, better: better) else { continue }
             if fragmented(said) { skipped += 1; continue }
             let names = names(in: said)
             let candidates = trimmed(said: said, better: better, each: true).filter { isFix(said: $0.said, better: $0.better) }
