@@ -147,6 +147,16 @@ final class CallEngine {
     /// Suggest Voice Isolation in the call (after background voices were ignored twice).
     var micTip = false
     private var micTipShown = false
+    /// Coach marks (Coach.swift; ContentView decides and draws them): the mark up now, the mark shown
+    /// this call (its line is the target button's VoiceOver hint until hang-up), calls logged before
+    /// this one, and whether the learner opened hints themselves this call.
+    var coach: Coach.Kind?
+    var coachShown: Coach.Kind?
+    private(set) var coachCallIndex = 0
+    var hintsOpenedSelf = false
+    /// Bumped when she starts a reply that runs over ~6 s or 2+ pieces (mark B's moment).
+    private(set) var longReply = 0
+    var bargedIn: Bool { callBargeIns > 0 }
 
     private var audio: AudioIO?
     private var voice: Voice?
@@ -307,6 +317,10 @@ final class CallEngine {
         callTap = (t0, voice != nil && voice?.isFallback == false && vad != nil && smartTurn != nil)
         stopClip()  // a long-press hello still playing: the call never waits for it
         waveOnNext = false
+        coach = nil
+        coachShown = nil
+        hintsOpenedSelf = false
+        coachCallIndex = PracticeLogStore.shared.log.calls.count
         do {
             notice = nil
             let useSmarter = brainChoice == .smarter && ModelStore.shared.state == .ready
@@ -714,6 +728,7 @@ final class CallEngine {
         hintPlaying = false
         holding = false
         micTip = false
+        coach = nil
         notice = nil  // it was about this call
         avatar.interrupt()
         let callSeconds = elapsed
@@ -1912,6 +1927,7 @@ final class CallEngine {
             let askedAt = Date()
             var first = true
             var spokenPieces: [String] = []  // her whole reply, for the hints
+            var replySecs = 0.0, longMarked = false  // her reply's sound so far, for mark B (a long reply)
             do {
                 for try await raw in cap.stream {
                     if Task.isCancelled { break }
@@ -1947,8 +1963,11 @@ final class CallEngine {
                     }
                     first = false
                     spokenPieces.append(piece)
-                    self.scheduleWords(piece, start: startsAt, seconds: Double(samples.count) / Voice.sampleRate, visemes: visemes)
+                    let pieceSecs = Double(samples.count) / Voice.sampleRate
+                    self.scheduleWords(piece, start: startsAt, seconds: pieceSecs, visemes: visemes)
                     self.phase = .speaking
+                    replySecs += pieceSecs
+                    if !longMarked, spokenPieces.count >= 2 || replySecs > 6 { longMarked = true; self.longReply += 1 }
                 }
                 if !Task.isCancelled { self?.replyWritten = true }
                 self?.variety?.heard(spokenPieces.joined(separator: " "))

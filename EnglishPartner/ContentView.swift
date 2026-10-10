@@ -24,6 +24,10 @@ struct ContentView: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var videoMode = true
     @State private var hintPulse = false  // nudges the Hint button after a long silence
+    @State private var coachDraw: CGFloat = 0  // a coach mark's strokes drawing on (0-1)
+    @State private var coachSayLater = false  // VoiceOver: mark B's tip waits until she finishes her line
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var hintWanted = false  // Hint tapped while she talks: the hints open when she's done
     @State private var cueShown = false  // the lesson's cue card (IELTS Part 2) is up
     @State private var thinkingLong = false  // she's been thinking for over 1.5 s (worth a word)
@@ -867,6 +871,7 @@ struct ContentView: View {
                 controls
             }
             .frame(maxWidth: .infinity)
+            .overlayPreferenceValue(CoachTargets.self) { coachOverlay($0) }
             .animation(.easeInOut(duration: 0.3), value: transient)
         }
     }
@@ -897,14 +902,22 @@ struct ContentView: View {
 
     /// The one transient above the control bar. Several can be due at once; the most important one
     /// shows and the rest wait (an offer comes back when the hints close, if it hasn't expired).
-    private enum Transient: Equatable { case safety, error(String), hints, cueCard, offer, notice(String), tip }
+    private enum Transient: Equatable { case safety, error(String), hints, cueCard, offer, notice(String), coach(Coach.Kind), tip }
 
-    /// Priority: safety > error > hints (asked for) > cue card (the lesson's task) > offer > notice > tip.
+    /// Priority: safety > error > hints (asked for) > cue card (the lesson's task) > offer > notice > coach > tip.
     /// The helpline card (safety_policy_offline.md 5.3) is the one deliberate break of the details
     /// budget: it outranks everything and stays until closed.
     /// Exception: after an automatic start, "Just chat instead" (a 20 s way out) goes before the
     /// cue card, which would otherwise hide it until it expires.
     private var transient: Transient? {
+        if let above = aboveCoach { return above }
+        if let kind = call.coach { return .coach(kind) }
+        if call.micTip { return .tip }
+        return nil
+    }
+
+    /// The transients that outrank a coach mark (a mark that's due waits for its next moment).
+    private var aboveCoach: Transient? {
         if call.safetyCard != nil { return .safety }
         if case .failed(let msg) = call.phase { return .error(msg) }
         if call.hints.isOpen { return .hints }
@@ -912,7 +925,6 @@ struct ContentView: View {
         if cueShown, call.lesson?.card != nil { return .cueCard }
         if call.offer != nil { return .offer }
         if let notice = call.notice { return .notice(notice) }
-        if call.micTip { return .tip }
         return nil
     }
 
@@ -957,11 +969,77 @@ struct ContentView: View {
                     try? await Task.sleep(for: .seconds(4))
                     if !Task.isCancelled, call.notice == text { call.notice = nil }
                 }
+        case .coach(let kind):
+            coachSign(kind)
         case .tip:
             micTip.transition(.opacity)
         case nil:
             EmptyView()
         }
+    }
+
+    // MARK: Coach marks (Coach.swift, CoachMark.swift; hand_drawn_coach_marks.md)
+
+    /// The strokes are drawn only with the sign on screen, and not at accessibility text sizes (the
+    /// sign alone, two lines allowed) or with VoiceOver (it hears the tip instead).
+    private var coachStrokes: Bool { !typeSize.isAccessibilitySize && !voiceOver }
+
+    /// The sign: the normal transient capsule, upright rounded type; only the strokes are hand-drawn.
+    /// With strokes it keeps room below for the arrow, so nothing is drawn above the slot.
+    private func coachSign(_ kind: Coach.Kind) -> some View {
+        Text(Coach.text(kind))
+            .font(.subheadline).fontDesign(.rounded).foregroundStyle(.white)
+            .lineLimit(typeSize.isAccessibilitySize ? 2 : 1).multilineTextAlignment(.center)
+            .padding(.horizontal, 14).padding(.vertical, 8)
+            .background(.black.opacity(0.55), in: .rect(cornerRadius: 20))
+            .coachTarget(.sign)
+            .padding(.bottom, coachStrokes ? 26 : 0)
+            .padding(.horizontal, 16)
+            .transition(.opacity)
+            .accessibilityHidden(true)  // the tip was announced, and is the button's hint for this call
+    }
+
+    @ViewBuilder private func coachOverlay(_ anchors: [CoachPart: Anchor<CGRect>]) -> some View {
+        if coachStrokes, case .coach(let kind) = transient {
+            CoachOverlay(kind: kind, anchors: anchors, progress: coachDraw)
+        }
+    }
+
+    /// A coach moment: shows the mark if `Coach.next` says so. Returns the mark shown.
+    @discardableResult private func coachMoment(_ moment: Coach.Moment) -> Coach.Kind? {
+        let calls = PracticeLogStore.shared.log.calls
+        let today = Coach.day(Date())
+        let state = Coach.State(moment: moment, callIndex: call.coachCallIndex,
+                                hintsEverOpened: call.hintsOpenedSelf || calls.contains { $0.hintsOpened > 0 },
+                                bargedInEver: call.bargedIn || calls.contains { $0.bargeIns > 0 },
+                                seen: Coach.seen(), lastDay: Coach.lastDay(), today: today,
+                                shownThisCall: call.coachShown != nil, outranked: aboveCoach != nil)
+        guard let kind = Coach.next(state) else { return nil }
+        Coach.markShown(kind, today: today)
+        call.coachShown = kind
+        print("coach: \(kind.rawValue)")
+        if voiceOver {
+            // No drawing: the tip once, never over her voice, and never moving focus.
+            if kind == .talkOver, call.phase == .speaking { coachSayLater = true } else { announceCoach(kind) }
+            return kind
+        }
+        coachDraw = reduceMotion ? 1 : 0
+        call.coach = kind
+        if !reduceMotion {
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(30))
+                withAnimation(.easeOut(duration: 0.3)) { coachDraw = 1 }
+            }
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(6))
+            if call.coach == kind { call.coach = nil }
+        }
+        return kind
+    }
+
+    private func announceCoach(_ kind: Coach.Kind) {
+        AccessibilityNotification.Announcement(Coach.spoken(kind, name: name)).post()
     }
 
     /// After background voices were ignored: Voice Isolation, one tap away (once per call). One
@@ -1137,10 +1215,12 @@ struct ContentView: View {
     /// Captions are a setting, not a button.
     private var controls: some View {
         HStack(alignment: .bottom, spacing: 32) {
-            HintButton(isOpen: call.hints.isOpen || hintWanted, pulse: hintPulse, action: hintTapped)
+            HintButton(isOpen: call.hints.isOpen || hintWanted, pulse: hintPulse,
+                       coachHint: call.coachShown == .hint ? Coach.spoken(.hint, name: name) : nil, action: hintTapped)
             // The silence ladder's last rung for B1+ (and the only rung in Hold to Talk or after a line
-            // with no question): a single bounce says help is there.
+            // with no question): a single bounce says help is there. The first time, mark A replaces it.
             .onChange(of: call.hintNudge) { _, _ in
+                guard coachMoment(.hintPulse) == nil else { return }
                 hintPulse.toggle()
                 AccessibilityNotification.Announcement("Hint available").post()
             }
@@ -1165,7 +1245,9 @@ struct ContentView: View {
                     }
                     .buttonStyle(PressStyle())
                     .glassEffect(call.muted ? .regular.tint(.red.opacity(0.35)) : .regular.tint(.black.opacity(0.35)), in: .circle)
+                    .coachTarget(.mic)
                     .accessibilityLabel(call.muted ? "Unmute" : "Mute")
+                    .accessibilityHint(call.coachShown == .talkOver ? Coach.spoken(.talkOver, name: name) : "")
                     Text(call.muted ? "Unmute" : "Mute").font(.caption).accessibilityHidden(true)
                 }
             }
@@ -1188,20 +1270,45 @@ struct ContentView: View {
             }
         }
         .padding(.bottom, 10)
+        // Mark B: her long reply is the moment; the marks go when the learner talks, when her line
+        // ends (B), or after 6 s (coachMoment).
+        .onChange(of: call.longReply) { _, _ in coachMoment(.longReply) }
+        .onChange(of: call.voiceActive) { _, active in
+            if active, call.coach == .hint { call.coach = nil }
+        }
+        .onChange(of: call.hearing) { _, hearing in
+            if hearing, call.coach == .talkOver { call.coach = nil }
+        }
+        .onChange(of: call.phase) { _, phase in
+            guard phase != .speaking else { return }
+            if call.coach == .talkOver { call.coach = nil }
+            if coachSayLater {
+                coachSayLater = false
+                if phase == .listening { announceCoach(.talkOver) }
+            }
+        }
     }
 
     /// The Hint button works at any time: while she's talking it lights up and the hints open when
     /// she's done (so it doesn't flicker between enabled and dimmed on every turn).
     private func hintTapped() {
         withAnimation(.easeInOut(duration: 0.3)) {
+            if call.coach == .hint { call.coach = nil }  // mark A has done its job
             if call.hints.isOpen || hintWanted {
                 hintWanted = false
-                if call.hints.isOpen, call.hints.autoOpened { call.autoHintsClosed() }  // the ladder opened it
+                let auto = call.hints.isOpen && call.hints.autoOpened
+                if auto { call.autoHintsClosed() }  // the ladder opened it
                 call.hints.close()
-            } else if call.phase == .listening, call.hints.hints != nil {
-                call.hints.open()
+                if auto { coachMoment(.autoHintsClosed) }  // A1/A2: mark A shows where that help came from
             } else {
-                hintWanted = true
+                // The learner found Hint on their own: mark A never shows.
+                call.hintsOpenedSelf = true
+                Coach.markDone(.hint)
+                if call.phase == .listening, call.hints.hints != nil {
+                    call.hints.open()
+                } else {
+                    hintWanted = true
+                }
             }
         }
     }
@@ -1221,6 +1328,7 @@ struct ContentView: View {
             .foregroundStyle(call.holding ? .black : .white)
             .contentShape(.circle)
             .glassEffect(call.holding ? .regular.tint(.white) : .regular.tint(.black.opacity(0.35)), in: .circle)
+            .coachTarget(.mic)
             .scaleEffect(call.holding ? 0.9 : 1)
             .animation(.easeOut(duration: 0.12), value: call.holding)
             .onLongPressGesture(minimumDuration: 0, maximumDistance: 60, perform: {}) { pressing in
@@ -1279,6 +1387,7 @@ struct ContentView: View {
                 transientSlot(video: false)
                 controls
             }
+            .overlayPreferenceValue(CoachTargets.self) { coachOverlay($0) }
             .animation(.easeInOut(duration: 0.3), value: transient)
         }
     }

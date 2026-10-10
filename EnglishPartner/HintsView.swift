@@ -9,6 +9,7 @@ import SwiftUI
 struct HintButton: View {
     let isOpen: Bool
     var pulse = false
+    var coachHint: String?  // a coach mark's line, as the hint for the rest of the call (Coach.swift)
     let action: () -> Void
 
     var body: some View {
@@ -21,8 +22,9 @@ struct HintButton: View {
             }
             .buttonStyle(PressStyle())
             .glassEffect(isOpen ? .regular.tint(.white) : .regular.tint(.black.opacity(0.35)), in: .circle)
+            .coachTarget(.hint)
             .accessibilityLabel(isOpen ? "Hide hints" : "Hint")
-            .accessibilityHint("Ideas for what you could say next")
+            .accessibilityHint(coachHint ?? "Ideas for what you could say next")
             .accessibilityAddTraits(isOpen ? .isSelected : [])
             Text("Hint").font(.caption).accessibilityHidden(true)
         }
