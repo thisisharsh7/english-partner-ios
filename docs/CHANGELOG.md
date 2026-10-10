@@ -3,6 +3,15 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 10 Oct 2026
+
+- Two hand-drawn coach marks, each shown once ever: the first time you're stuck, a rough circle round Hint with
+  "Stuck? Tap for ideas" (it takes the place of the bulb's bounce that time; at A1/A2 it shows when you close
+  hints that opened by themselves); and in your first two calls, when Maya starts a long reply, a circle round
+  the mic with "You can talk over me". At most one a call and one a day, never over her face. VoiceOver hears
+  the tip instead (after she finishes, for the second one), Reduce Motion fades it in, and at the largest text
+  sizes only the sign shows. Same on the Mac.
+
 ## 9 Oct 2026
 
 - The website's privacy table now says who can read each thing that leaves your phone, adds the helpline card,

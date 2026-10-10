@@ -4,7 +4,33 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 9 Oct 2026 (pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 10 Oct 2026 (hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## Hand-drawn coach marks (10 Oct; hand_drawn_coach_marks.md)
+
+- `Coach.next(state)` (Coach.swift, pure): mark A (`.hint`, "Stuck? Tap for ideas") on the bulb pulse (`hintNudge`,
+  B1+ / Hold to Talk / no question; it replaces the pulse and its "Hint available" that time) or on closing
+  auto-opened hints (A1/A2); never if hints were ever opened by the learner (log `hintsOpened > 0`, or a Hint tap
+  this call, which also marks it seen). Mark B (`.talkOver`, "You can talk over me") when a brain reply passes 6 s
+  of Kokoro audio or 2 pieces (`CallEngine.longReply`), in calls 1-2 only, never after a barge-in. Nil when
+  outranked, already shown this call or today. `coachSeen` / `coachDay` in UserDefaults: Reset clears them
+  (whole domain), Forget keeps them (not in `Remembered.forgetKeys`, asserted). 30 asserts in check_lessons;
+  mutations "Coach.next ignores seen", "... ignores outranking transient", "... ignores the day" KILLED.
+- `Transient.coach(kind)` after notice, before tip (`aboveCoach` is what outranks it). Hides on a Hint tap (A),
+  the learner talking (A: `voiceActive`, B: `hearing`), her line ending (B) or after 6 s.
+- Drawing (CoachMark.swift): `coachTarget` anchor preferences on the Hint circle, the mic circle and the sign;
+  `CoachStrokes` = quad-curve arrow from the sign's bottom edge plus a two-pass loop 8 pt larger than the
+  target, SplitMix64 jitter seeded by kind; trim draw-on 0.3 s, fade only with Reduce Motion. The sign keeps
+  26 pt below it for the arrow, so nothing goes above the slot. VoiceOver: no drawing, an announcement (B waits
+  for her line to end) and the line as the target's accessibilityHint for that call. Accessibility type sizes:
+  sign only, two lines.
+- **Not yet tried on the phone** (look and arrow length at 375 pt, the B trigger on real replies).
+- Mac (same day): `web/coach.js` (coachNext, seeded SVG path; imported by app.js), `coach` in `transient()` after
+  notice, strokes from `getBoundingClientRect` in one fixed SVG (none under 700 px tall or 480 px wide), dash
+  draw-on or a fade with reduced motion, `#coachSay` live region. Python: `practice_log.coach_flags` in
+  `call_started`, `reply` on brain-reply `say` events. `scripts/test_coach.py` runs coach.js under node; 3
+  mutation rows KILLED (mutation_check now copies web/coach.js). The Mac has no Reset; Forget keeps the flags.
+- Skipped: mark C (What Maya Remembers).
 
 ## Privacy table: who can read it (9 Oct; pocketty_learnings.md 1)
 
