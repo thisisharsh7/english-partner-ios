@@ -8,7 +8,7 @@ import Foundation
 @main
 struct CheckLessons {
     static var failures = 0, checks = 0
-    static let minChecks = 32437  // the cases this file has today; raise it when adding some
+    static let minChecks = 32467  // the cases this file has today; raise it when adding some
 
     static func expect(_ ok: Bool, _ what: String, line: Int = #line) {
         checks += 1
@@ -1316,6 +1316,48 @@ struct CheckLessons {
                        "Good night's sleep matters.", "See you is what I said to him yesterday", "We talk later in the day usually."] {
             expect(!Intent.farewell(notBye), "not a farewell: \(notBye)")
         }
+
+        // Coach marks (hand_drawn_coach_marks.md): each trigger, each never-again rule, outranked, one per call/day.
+        let cday = "2026-10-10"
+        func coach(_ m: Coach.Moment, call: Int = 0, _ edit: (inout Coach.State) -> Void = { _ in }) -> Coach.Kind? {
+            var s = Coach.State(moment: m, callIndex: call, today: cday)
+            edit(&s)
+            return Coach.next(s)
+        }
+        expect(coach(.hintPulse) == .hint, "coach: the bulb pulse shows mark A")
+        expect(coach(.autoHintsClosed, call: 7) == .hint, "coach: closing auto-opened hints shows mark A, in any call")
+        expect(coach(.longReply) == .talkOver && coach(.longReply, call: 1) == .talkOver, "coach: a long reply in call 1 or 2 shows mark B")
+        expect(coach(.longReply, call: 2) == nil, "coach: no mark B from the third call")
+        expect(coach(.hintPulse) { $0.seen = [.hint] } == nil && coach(.longReply) { $0.seen = [.talkOver] } == nil, "coach: a seen mark never shows again")
+        expect(coach(.hintPulse) { $0.seen = [.talkOver] } == .hint && coach(.longReply) { $0.seen = [.hint] } == .talkOver,
+               "coach: the other mark's seen flag doesn't block")
+        expect(coach(.hintPulse) { $0.hintsEverOpened = true } == nil, "coach: no mark A once the learner opened hints themselves")
+        expect(coach(.longReply) { $0.bargedInEver = true } == nil, "coach: no mark B once the learner has barged in")
+        expect(coach(.longReply) { $0.hintsEverOpened = true } == .talkOver && coach(.hintPulse) { $0.bargedInEver = true } == .hint,
+               "coach: each never-again rule is its own mark's")
+        for m in [Coach.Moment.hintPulse, .autoHintsClosed, .longReply] {
+            expect(coach(m) { $0.outranked = true } == nil, "coach: outranked means nil (\(m))")
+            expect(coach(m) { $0.shownThisCall = true } == nil, "coach: at most one per call (\(m))")
+            expect(coach(m) { $0.lastDay = cday } == nil, "coach: at most one per day (\(m))")
+            expect(coach(m) { $0.lastDay = "2026-10-09" } != nil, "coach: yesterday's mark doesn't block today (\(m))")
+        }
+        for kind in Coach.Kind.allCases {
+            expect(Coach.text(kind).count <= 24, "coach: sign fits 375 pt: \(Coach.text(kind))")
+            expect(!Coach.spoken(kind, name: "Maya").contains("\""), "coach: no quotes in the spoken tip")
+        }
+        var dcal = Calendar(identifier: .gregorian)
+        dcal.timeZone = TimeZone(identifier: "Asia/Kolkata")!
+        expect(Coach.day(Date(timeIntervalSince1970: 1_791_590_400), calendar: dcal) == "2026-10-10", "coach: day string")
+        let cdefs = UserDefaults(suiteName: "check.coach")!
+        cdefs.removePersistentDomain(forName: "check.coach")
+        expect(Coach.seen(cdefs).isEmpty && Coach.lastDay(cdefs) == nil, "coach: nothing seen at first")
+        Coach.markShown(.talkOver, today: cday, cdefs)
+        expect(Coach.seen(cdefs) == [.talkOver] && Coach.lastDay(cdefs) == cday, "coach: showing saves seen and day")
+        Coach.markDone(.hint, cdefs)
+        expect(Coach.seen(cdefs) == [.hint, .talkOver] && Coach.lastDay(cdefs) == cday, "coach: done saves seen, not the day")
+        expect(!Remembered.forgetKeys.contains(Coach.seenKey) && !Remembered.forgetKeys.contains(Coach.dayKey),
+               "coach: Forget keeps the coach flags")
+        cdefs.removePersistentDomain(forName: "check.coach")
 
         // A check that ran fewer cases than it has (an emptied list, a skipped block) fails.
         print("\(checks) checks")

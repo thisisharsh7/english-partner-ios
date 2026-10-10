@@ -121,6 +121,16 @@ MUTATIONS = [
      '"FluidInference/kokoro-82m-coreml": "d93c5f3eed11847fb81bd6d6a76665e133d7ca77",', "", "check_pins", False),
     ("FluidAudio patch step dropped", "scripts/fetch_vendor.sh",
      'revision == "main" ? mapRevision(repoPath, default: revision) : revision', "revision", "check_pins", False),
+    # Added with the coach marks (hand_drawn_coach_marks.md).
+    ("Coach.next ignores seen", "EnglishPartner/Coach.swift",
+     "return s.seen.contains(.hint) || s.hintsEverOpened ? nil : .hint", "return s.hintsEverOpened ? nil : .hint",
+     "check_lessons", False),
+    ("Coach.next ignores outranking transient", "EnglishPartner/Coach.swift",
+     "if s.outranked || s.shownThisCall || s.lastDay == s.today { return nil }",
+     "if s.shownThisCall || s.lastDay == s.today { return nil }", "check_lessons", False),
+    ("Coach.next ignores the day", "EnglishPartner/Coach.swift",
+     "if s.outranked || s.shownThisCall || s.lastDay == s.today { return nil }",
+     "if s.outranked || s.shownThisCall { return nil }", "check_lessons", False),
 ]
 
 # Mutations a check can't catch yet: name -> "reason (date)". Empty since 9 Oct 2026.
