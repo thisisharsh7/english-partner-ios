@@ -29,7 +29,8 @@ There is no App Store release yet. A free TestFlight beta is coming soon; leave 
 [saybol.pages.dev](https://saybol.pages.dev) to hear once when it opens. Until then you can
 [build it from source](#building-from-source).
 
-You need an iPhone 15 Pro or newer with iOS 26. More in [Requirements](#requirements).
+You need iOS 26, and an iPhone 15 Pro or newer for the default brain. More in
+[Requirements](#requirements).
 
 ## Your first call
 
@@ -52,11 +53,20 @@ about yourself or an HR round. Each takes a few minutes inside a normal call.
   it's really you, and remembers only the part of her line you actually heard.
 - **Time to think.** She waits longer after "umm", "and" or "I think" than after a finished
   sentence, and if you go quiet after her question she offers help step by step instead of moving
-  on. Settings > Give Me More Time makes her wait longer still.
-- **12 short lessons**: Tell me about yourself, an HR round, IELTS Speaking Parts 1 and 2, small
-  talk, a café, an airport check-in, booking by phone, complaining politely and office English.
+  on. Settings > Listening > Give Me More Time makes her wait longer still.
+- **12 short lessons**: Nice to meet you, Coffee and Wi-Fi, small talk with someone new, How was
+  your weekend?, airport check-in, booking by phone, complaining politely, Tell me about yourself,
+  an HR round, IELTS Speaking Parts 1 and 2, and Office English for global calls.
 - **Hints** when you're stuck, and **tips after the call**. No scores or grades.
+- **Two coach marks, each shown once**: a hand-drawn circle round Hint the first time you seem
+  stuck, and one round the mic in your first two calls when she starts a long reply. At most one a
+  day.
 - **A chat view** with the whole conversation as text, during the call.
+- **Safety turns** are caught in code before any brain sees them: she answers with a fixed line,
+  and for self-harm or harm to others a helpline card shows (India, US, UK and Ireland numbers;
+  findahelpline.com elsewhere).
+- **Settings > What Maya Remembers** lists everything kept about you in plain sentences; each line
+  can be removed.
 
 It doesn't correct you mid-sentence, tell you whether you'll get the job, save your calls, or look
 anything up online.
@@ -96,13 +106,30 @@ Apple's model isn't usable as a figure on an 8 GB Mac, and the Mac was shared an
 worst runs were 3-10x slower. iPhone targets and estimates are in [docs/STATUS.md](docs/STATUS.md)
 under "Speed".
 
+**Speech recognition by accent.** Apple's recogniser with this app's options, run on macOS 26 by the
+Mac repo's [`asr_accents.py`](https://github.com/thisisharsh7/english-partner#accent-test), 9 October
+2026, 174 short clips from open accent sets. Mean word error rate per clip:
+
+| Speech | WER |
+|---|---|
+| Read speech, British, Scottish/Irish and US (VCTK) | 1.4-2.1% |
+| Indian (Svarah, EdAcc) | 9.6-10.8% |
+| Conversational US (EdAcc, the control) | about 26% |
+| Conversational Nigerian, Kenyan and heavy L2 (EdAcc, AfriSpeech) | 28-41% |
+
+The locale (en-IN, en-US, en-GB) barely changes these. Samples are small (7-20 clips per group), and
+Filipino speakers and Common Voice aren't included. The full table is in the Mac README.
+
 ## Known limits
 
 - **Tested on one iPhone 16.** Not yet on any older iPhone.
 - **The Basic brain has never run on an iPhone without Apple Intelligence**, the phones it's meant
   for.
 - **Much of the newer work** (lessons, hints, the after-call tips, the silence help, ignoring a TV
-  in the background) passes its logic checks on the Mac but hasn't had a full test on a phone.
+  in the background, the coach marks, the safety replies, What Maya Remembers) passes its logic
+  checks on the Mac but hasn't had a full test on a phone.
+- **Accents far from the recogniser's training** (Nigerian, Kenyan, heavy L2) get 28-41% of words
+  wrong in conversation, so tips for those learners are less reliable.
 - **Long calls** (30 minutes or more) may crash on some iOS versions because of a bug in the voice
   engine.
 - **Her replies and tips come from small on-device models** and can be wrong. The lessons were
@@ -132,9 +159,10 @@ use is downloading the models; anything else that leaves the iPhone is something
 
 To check it yourself: after the first download, turn on airplane mode and do a call. Or turn on Settings > Privacy &
 Security > App Privacy Report, use Saybol for a few days, and look at Saybol's network activity: only Hugging Face
-(huggingface.co and hosts ending in hf.co), on download days. The Mac version works the same way: its only network
-use is the pinned model downloads from Hugging Face; since 9 Oct 2026 the 3D character code (three.js, TalkingHead)
-ships with it instead of coming from jsDelivr on the first run.
+(huggingface.co and hosts ending in hf.co), on download days. The App Privacy Report check hasn't been done on an
+iPhone yet; the list above comes from reading the code (9 Oct 2026). The Mac version works the same way: its only
+network use is the pinned model downloads from Hugging Face; since 9 Oct 2026 the 3D character code (three.js,
+TalkingHead) ships with it instead of coming from jsDelivr on the first run.
 
 The full policy is at [saybol.pages.dev/privacy](https://saybol.pages.dev/privacy) (source in
 [site/privacy.html](site/privacy.html)).
@@ -144,7 +172,7 @@ The full policy is at [saybol.pages.dev/privacy](https://saybol.pages.dev/privac
 ```
 microphone (voice processing, echo cancellation)
   -> voice detection (Silero VAD)
-  -> speech to text (Apple SpeechAnalyzer, Indian English, live)
+  -> speech to text (Apple SpeechAnalyzer, live; your region's English, or Settings > Listening > My Accent)
   -> has the learner finished? (Smart Turn v3.2, plus the last few words)
   -> reply, streamed (Apple Foundation Models, or Qwen3 through llama.cpp)
   -> her voice (Kokoro, piece by piece, with word timings)
@@ -163,8 +191,12 @@ Three brains, picked in Settings:
 
 ## Requirements
 
-- iPhone 15 Pro or newer, with iOS 26 (the Standard brain needs Apple Intelligence)
-- About 150 MB free for the first download, more for the Basic or Smarter brain
+- iOS 26.
+- For the Standard brain: an iPhone with Apple Intelligence (iPhone 15 Pro or newer) with it turned
+  on. Other iOS 26 iPhones must download the Basic brain (1.1 GB) first; that path hasn't been
+  tried on such a phone.
+- The Smarter brain is offered on any iPhone but only used when about 3.2 GB of memory is free.
+- About 150 MB free for the first download, plus 1.6 GB for Basic or 3.5 GB for Smarter.
 
 ## Building from source
 
@@ -199,12 +231,17 @@ scripts/check_turn_gate.sh   # who is talking, when a turn ends, the silence hel
 scripts/check_lessons.sh     # lessons, goals, progress, recap, correction rules
 scripts/check_variety.sh     # she doesn't repeat herself
 scripts/check_speed.sh       # "slow down" and "speak faster"
+scripts/check_judge.sh       # the word list and the tips review, with stub brains
+scripts/check_corrections_stub.sh  # known-wrong stub brains must score as wrong
+python3 scripts/check_pins.py      # every model download is pinned to a commit
+python3 scripts/mutation_check.py --quick  # each check must fail when the code it guards is broken
 ```
 
 `scripts/eval_all.sh [--quick]` runs those plus the tips, coach, repetition and (full mode) latency
-tests for every brain whose model files it finds (`SAYBOL_GGUF_DIR`), and prints one table. It takes
-about 30 minutes in quick mode. `scripts/testflight.sh` archives a build and uploads it to
-TestFlight.
+tests for every brain whose model files it finds (`SAYBOL_GGUF_DIR`), and prints one table ending in
+`RESULT: P pass, F fail, S skip, T timeout`; a skip or timeout is not a pass. It takes about 30
+minutes in quick mode. There is no CI: these run by hand. `scripts/testflight.sh` archives a build
+and uploads it to TestFlight.
 
 ## Repo layout
 
@@ -245,6 +282,8 @@ learned the hard way).
 
 The full licence texts are in [EnglishPartner/Licenses.txt](EnglishPartner/Licenses.txt) and in the
 app under Settings > Acknowledgements.
+
+Saybol's own code has no licence file yet, so no open-source licence is granted for it.
 
 iPhone, Apple Intelligence and TestFlight are trademarks of Apple Inc. Saybol isn't affiliated with
 or endorsed by Apple.
