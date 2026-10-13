@@ -20,10 +20,16 @@ struct CallLog: Codable, Equatable {
     var replyAfter: Double?
     var bargeIns = 0
     var droppedTurns = 0
+    /// Turns per path that answered them (`TurnRoute` raw values only), her replies the brain wrote twice
+    /// because they began like an earlier one (Echo retry), and hint sets a model wrote.
+    var routes: [String: Int] = [:]
+    var echoRetries = 0
+    var hintsGenerated = 0
 
     init(date: Date, seconds: Double, spoken: Double = 0, turns: Int = 0, ownTurns: Int = 0, hintsOpened: Int = 0,
          hintVerbatim: Int = 0, lessons: [String] = [], completed: [String] = [], brain: String = "standard",
-         replies: Int = 0, firstWord: Double? = nil, replyAfter: Double? = nil, bargeIns: Int = 0, droppedTurns: Int = 0) {
+         replies: Int = 0, firstWord: Double? = nil, replyAfter: Double? = nil, bargeIns: Int = 0, droppedTurns: Int = 0,
+         routes: [String: Int] = [:], echoRetries: Int = 0, hintsGenerated: Int = 0) {
         self.date = date
         self.seconds = seconds
         self.spoken = spoken
@@ -39,6 +45,14 @@ struct CallLog: Codable, Equatable {
         self.replyAfter = replyAfter
         self.bargeIns = bargeIns
         self.droppedTurns = droppedTurns
+        self.routes = routes.filter { TurnRoute(rawValue: $0.key) != nil }
+        self.echoRetries = echoRetries
+        self.hintsGenerated = hintsGenerated
+    }
+
+    /// The turn counts per route, from a call's turn log.
+    static func routes(_ turns: [SpokenTurn]) -> [String: Int] {
+        turns.reduce(into: [:]) { $0[$1.kind.rawValue, default: 0] += 1 }
     }
 
     /// Synthesized Decodable throws on a missing key even with a default, so every key but `date`
@@ -60,6 +74,9 @@ struct CallLog: Codable, Equatable {
         replyAfter = try c.decodeIfPresent(Double.self, forKey: .replyAfter)
         bargeIns = try c.decodeIfPresent(Int.self, forKey: .bargeIns) ?? 0
         droppedTurns = try c.decodeIfPresent(Int.self, forKey: .droppedTurns) ?? 0
+        routes = (try c.decodeIfPresent([String: Int].self, forKey: .routes) ?? [:]).filter { TurnRoute(rawValue: $0.key) != nil }
+        echoRetries = try c.decodeIfPresent(Int.self, forKey: .echoRetries) ?? 0
+        hintsGenerated = try c.decodeIfPresent(Int.self, forKey: .hintsGenerated) ?? 0
     }
 
     static func median(_ xs: [Double]) -> Double? { xs.isEmpty ? nil : xs.sorted()[xs.count / 2] }
@@ -230,6 +247,22 @@ struct PracticeSummary {
             let barge = calls14.reduce(0) { $0 + $1.bargeIns }
             let dropped = calls14.reduce(0) { $0 + $1.droppedTurns }
             out.append("You interrupted her \(plural(barge, "time")); \(plural(dropped, "background voice")) ignored")
+            // Which path answered the turns (calls logged since route counts began only).
+            let counted = calls14.filter { !$0.routes.isEmpty }
+            if !counted.isEmpty {
+                let labels: [TurnRoute: String] = [.brain: "brain", .continued: "more words", .repeatAsk: "repeat",
+                                                   .notUnderstood: "simpler", .speed: "speed", .englishCheck: "English check",
+                                                   .ladder: "silence", .practice: "lesson", .safety: "safety"]
+                let order: [TurnRoute] = [.brain, .continued, .repeatAsk, .notUnderstood, .speed, .englishCheck, .ladder,
+                                          .practice, .safety]
+                let parts = order.compactMap { r -> String? in
+                    let n = counted.reduce(0) { $0 + ($1.routes[r.rawValue] ?? 0) }
+                    return n > 0 ? "\(labels[r]!) \(n)" : nil
+                }
+                let echo = counted.reduce(0) { $0 + $1.echoRetries }
+                let written = counted.reduce(0) { $0 + $1.hintsGenerated }
+                out.append("Turns answered by: \(parts.joined(separator: ", ")); echo retries \(echo), hint sets written \(written)")
+            }
         }
 
         out.append("Settings: level \(env.level) · accent \(env.accent) · more time \(env.patience) · speed \(env.speed)"

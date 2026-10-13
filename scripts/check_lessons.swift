@@ -787,8 +787,33 @@ struct CheckLessons {
             encoder.dateEncodingStrategy = .iso8601
             let dict = (try? JSONSerialization.jsonObject(with: encoder.encode(full))) as? [String: Any] ?? [:]
             expect(Set(dict.keys) == ["date", "seconds", "spoken", "turns", "ownTurns", "hintsOpened", "hintVerbatim", "lessons",
-                                      "completed", "brain", "replies", "firstWord", "replyAfter", "bargeIns", "droppedTurns"],
+                                      "completed", "brain", "replies", "firstWord", "replyAfter", "bargeIns", "droppedTurns",
+                                      "routes", "echoRetries", "hintsGenerated"],
                    "call log keys: \(dict.keys.sorted())")
+
+            // Route counts (ai_once_replay_as_code.md R1): which path answered each turn, fixed words as keys.
+            let turns = [SpokenTurn(route: .brain, help: .none), SpokenTurn(route: .control, help: .none, kind: .repeatAsk),
+                         SpokenTurn(route: .brain, help: .used, kind: .notUnderstood), SpokenTurn(route: .control, help: .none, kind: .safety),
+                         SpokenTurn(route: .control, help: .none, kind: .repeatAsk), SpokenTurn(route: .continued, help: .none, kind: .continued)]
+            expect(CallLog.routes(turns) == ["brain": 1, "repeat": 2, "notUnderstood": 1, "safety": 1, "continued": 1],
+                   "route counts from the turn log: \(CallLog.routes(turns))")
+            expect(Set(TurnRoute.allCases.map(\.rawValue)).count == TurnRoute.allCases.count
+                   && TurnRoute.allCases.allSatisfy { $0.rawValue.allSatisfy(\.isLetter) }, "route keys: distinct fixed words")
+            let routed = CallLog(date: now, seconds: 60, routes: ["brain": 3, "repeat": 1, "My name is Rahul": 1], echoRetries: 2, hintsGenerated: 4)
+            expect(routed.routes == ["brain": 3, "repeat": 1], "only known route names are kept")
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            expect((try? decoder.decode(CallLog.self, from: encoder.encode(routed))) == routed, "route counts round trip")
+            let oddFile = PracticeLog.decode(Data(#"{"schema":1,"calls":[{"date":"2026-10-01T10:00:00Z","seconds":60,"routes":{"brain":2,"hello there":1},"echoRetries":1}]}"#.utf8))
+            expect(oddFile?.calls.first?.routes == ["brain": 2] && oddFile?.calls.first?.echoRetries == 1
+                   && oddFile?.calls.first?.hintsGenerated == 0, "a file's unknown route names are dropped on load")
+            var routedLog = PracticeLog()
+            routedLog.append(CallLog(date: ago(0), seconds: 300, spoken: 100, turns: 6, ownTurns: 6, routes: CallLog.routes(turns),
+                                     echoRetries: 2, hintsGenerated: 4))
+            let routedText = PracticeSummary.text(log: routedLog, progressDays: [:], env: env, now: now, calendar: uc)
+            expect(routedText.contains("Turns answered by: brain 1, more words 1, repeat 2, simpler 1, safety 1; echo retries 2, hint sets written 4"),
+                   "summary shows the route counts:\n\(routedText)")
+            expect(!text.contains("Turns answered by"), "calls from before route counts show no route line")
             let strings = Mirror(reflecting: full).children.filter { $0.value is String }
             expect(strings.count == 1 && strings.first?.label == "brain", "one String field: brain")
             expect(["standard", "basic", "smarter"].contains(full.brain), "brain is one fixed word")

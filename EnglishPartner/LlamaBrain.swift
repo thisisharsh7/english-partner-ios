@@ -15,6 +15,17 @@ protocol SpeakingBrain: AnyObject {
     /// The call turns into `lesson` (nil: back to free talk): her history starts again from that
     /// scene's instructions, with `greeting` as her answer to `opening`. Nothing said before carries over.
     func restart(lesson: Lesson?, name: String, opening: String, greeting: String)
+    /// Replies asked for again since the last call to this because they began like an earlier one
+    /// (Echo retry), for the practice log; then back to 0.
+    func takeEchoRetries() -> Int
+}
+
+extension SpeakingBrain {
+    func takeEchoRetries() -> Int { 0 }
+}
+
+extension Brain {
+    func takeEchoRetries() -> Int { echoRetries.take() }
 }
 
 extension Brain: SpeakingBrain {}
@@ -48,6 +59,9 @@ final class LlamaBrain: SpeakingBrain, @unchecked Sendable {
     /// (after the learner's turn at `userAt`) or a line from `said`.
     private enum LastLine { case reply(userAt: Int, replyAt: Int), said(at: Int) }
     private var lastLine: LastLine?
+    /// Replies asked for again because they began like an earlier one (the practice log's count).
+    private let echoRetries = Tally()
+    func takeEchoRetries() -> Int { echoRetries.take() }
 
     /// `contextSize` 2048 and `thinkingModel` for the Basic brain (Qwen3-1.7B) on smaller iPhones;
     /// the defaults are the Smarter brain (Qwen3-4B-Instruct-2507, no thinking mode).
@@ -210,6 +224,7 @@ final class LlamaBrain: SpeakingBrain, @unchecked Sendable {
                     // The reply begins like one of her recent ones: roll it back, unheard, and ask once more.
                     if !clean.isEmpty, echo.echoes(clean), llama_memory_seq_rm(llama_get_memory(ctx), 0, llama_pos(userAt), -1) {
                         retry = false
+                        echoRetries.add()
                         print("brain: reply began like an earlier one, asking again")
                         userTurn = Self.chatml("user", body + "\n\n" + Brain.sayNew)
                         continue attempt
@@ -221,6 +236,7 @@ final class LlamaBrain: SpeakingBrain, @unchecked Sendable {
             if !cancelled.isSet, echo.echoes(String(full.dropFirst(said.count)).trimmingCharacters(in: .whitespacesAndNewlines)),
                llama_memory_seq_rm(llama_get_memory(ctx), 0, llama_pos(userAt), -1) {
                 retry = false
+                echoRetries.add()
                 print("brain: reply began like an earlier one, asking again")
                 userTurn = Self.chatml("user", body + "\n\n" + Brain.sayNew)
                 continue attempt

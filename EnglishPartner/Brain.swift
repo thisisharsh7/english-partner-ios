@@ -53,6 +53,15 @@ struct PraiseGate {
     }
 }
 
+/// A count shared between a brain's own queue or task and the main actor (numbers only).
+final class Tally: @unchecked Sendable {
+    private let lock = NSLock()
+    private var n = 0
+    func add() { lock.lock(); n += 1; lock.unlock() }
+    /// The count so far, and back to 0.
+    func take() -> Int { lock.lock(); defer { n = 0; lock.unlock() }; return n }
+}
+
 /// Maya's brain: Apple's on-device language model (Apple Intelligence).
 /// The session starts from a seeded history (instructions, a few example turns, and her
 /// greeting as her first reply) rather than a made-up user message. Replies stream in short
@@ -87,6 +96,8 @@ final class Brain {
     private var cutting: Task<Void, Never>?
     /// The whole call as (learner, her reply), for a summary of the turns a trim drops.
     private var log: [(learner: String, reply: String)] = []
+    /// Replies asked for again because they began like an earlier one (the practice log's count).
+    let echoRetries = Tally()
 
     /// `greeting` is what Maya already said to open the call. In a lesson she plays its scene with
     /// no generic example turns (they pull her out of the role), and the greeting is its opener.
@@ -193,6 +204,7 @@ final class Brain {
                     }
                     self.session = LanguageModelSession(transcript: Transcript(entries: kept))
                     print("brain: reply began like an earlier one, asking again")
+                    self.echoRetries.add()
                     prompt += "\n\n" + Self.sayNew
                     do { try await self.stream(prompt, into: cont, reply: reply, options: self.retryOptions) } catch { cont.finish(throwing: error); return }
                 } catch LanguageModelSession.GenerationError.exceededContextWindowSize {

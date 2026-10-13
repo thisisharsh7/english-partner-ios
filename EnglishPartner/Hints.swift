@@ -417,6 +417,8 @@ final class HintEngine {
     private(set) var tiers = HintTiers()
     /// Turns in this call where the learner opened the hints (for the recap).
     private(set) var hintsUsed = 0
+    /// Hint sets a model wrote since launch (never reset; CallEngine counts a call's from its start).
+    private(set) var generatedTotal = 0
     private(set) var events: [HintEvent] = []
     let repairs = Hints.repairs
     /// The lesson's useful phrases, shown under the hints while a lesson runs (whole, like repairs).
@@ -620,6 +622,7 @@ final class HintEngine {
         isGenerating = false
         task = nil
         defer { warmUp(level: level) }  // the next session loads now, after this one is done
+        if !generated.isEmpty { generatedTotal += 1 }
         guard !generated.isEmpty, let current = hints else { return }
         // Don't swap under a learner reading a full sentence.
         if isOpen, current.options.contains(where: { tiers.tier(for: $0) == .full }) { return }
