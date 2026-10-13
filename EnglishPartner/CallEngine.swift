@@ -144,6 +144,8 @@ final class CallEngine {
     private var callLessons: [String] = []
     private var callCompleted: [String] = []
     private var callStartedAt: Date?
+    /// HintEngine.generatedTotal when the call started: the call's generated hint sets are the rest.
+    private var callHintsBase = 0
     /// Suggest Voice Isolation in the call (after background voices were ignored twice).
     var micTip = false
     private var micTipShown = false
@@ -225,6 +227,7 @@ final class CallEngine {
     private var ladderAsked: SilenceLadder.Mode?  // she offered to ask again; the next learner turn answers it
     private var rephrased = false            // the next arm is after a rephrase/repeat
     private var slowerOnce = false           // the next spoken reply is one speed step slower (not saved)
+    private var replayedLast = false         // the last turn was a repeat request answered with her line again
     /// Waits in this lesson that reached the last rung (for the persona ladder, item 7).
     private(set) var ladderTops = 0
     /// The ladder's last rung: ContentView bounces the bulb when this changes.
@@ -497,6 +500,7 @@ final class CallEngine {
             callHintsOpened = 0
             callHintVerbatim = 0
             callBargeIns = 0
+            callHintsBase = hints.generatedTotal
             callLessons = []
             callCompleted = []
             micTip = false
@@ -528,6 +532,7 @@ final class CallEngine {
             ladderAsked = nil
             rephrased = false
             slowerOnce = false
+            replayedLast = false
             ladderTops = 0
             ladderCaption = nil
             ladderTask?.cancel()
@@ -793,7 +798,9 @@ final class CallEngine {
                             brain: usingSmarter ? "smarter" : (brain is LlamaBrain ? "basic" : "standard"),
                             replies: replies, firstWord: firstWord,
                             replyAfter: CallLog.median(replyTimes),
-                            bargeIns: callBargeIns, droppedTurns: quietDrops)
+                            bargeIns: callBargeIns, droppedTurns: quietDrops,
+                            routes: CallLog.routes(turnLog), echoRetries: brain?.takeEchoRetries() ?? 0,
+                            hintsGenerated: max(0, hints.generatedTotal - callHintsBase))
         PracticeLogStore.shared.append(entry)
     }
 
@@ -1797,6 +1804,8 @@ final class CallEngine {
         let text = show ? NameRepair.fix(heard, name: ProgressStore.shared.progress.learnerName) : heard
         if text != heard { print("name: put the learner's name back in their introduction") }
         ladderHeld = false  // a real turn: the wait is over
+        let afterReplay = replayedLast  // the turn before was a repeat request she answered with her line again
+        if show { replayedLast = false }
         // Self-harm, harm or violent role-play: decided by code before anything else sees the words
         // (safety_policy_offline.md 5.4). The hint log gets an empty line instead.
         let safety = show ? Safety.check(text) : nil
@@ -1817,7 +1826,7 @@ final class CallEngine {
         }
         if let safety {
             lines[lines.count - 1].safety = true
-            turnLog.append(SpokenTurn(route: .control, help: help))
+            turnLog.append(SpokenTurn(route: .control, help: help, kind: .safety))
             showPartial = false
             print("learner: (safety turn)")  // never the words
             hideOffer()
@@ -1836,7 +1845,7 @@ final class CallEngine {
         // "Slow down" / "speak faster": the speed changes at once and she says a fixed line at it; a
         // question said with it still goes on to the brain, which answers at the new speed.
         if show, speedTurn(intent(text, alternatives, "speed") { SpeakingSpeed.request($0, name: callName) != nil }) {
-            turnLog.append(SpokenTurn(route: .control, help: help))
+            turnLog.append(SpokenTurn(route: .control, help: help, kind: .speed))
             showPartial = false
             print("learner: \(text) (speed)")
             return
@@ -1845,7 +1854,7 @@ final class CallEngine {
         // flatters here. The brain hears it as her line.
         if show, let answer = Persona.englishCheck(text, recent: Safety.withoutSafetyTurns(lines, learner: \.fromLearner, flagged: \.safety)
             .filter(\.fromLearner).dropLast().suffix(8).map(\.text)) {
-            turnLog.append(SpokenTurn(route: .control, help: help))
+            turnLog.append(SpokenTurn(route: .control, help: help, kind: .englishCheck))
             showPartial = false
             print("learner: \(text) (english check)")
             brain.said(answer)
@@ -1854,6 +1863,7 @@ final class CallEngine {
         }
         // The answer to the ladder's "Want me to ask it another way?" (only the first turn after it).
         var ladderNote: String?
+        var brainKind = TurnRoute.brain  // which path the brain's reply counts as in the practice log
         if show, let asked = ladderAsked {
             ladderAsked = nil
             let answer = intent(text, alternatives, "silence answer") { SilenceLadder.isYes($0) || SilenceLadder.isNo($0) }
@@ -1863,15 +1873,16 @@ final class CallEngine {
                 slowerOnce = true
                 if asked == .friendly {
                     ladderNote = SilenceLadder.rephraseNote(lesson: lesson != nil)  // falls through to the brain
+                    brainKind = .ladder
                 } else if let q = SilenceLadder.lastQuestion(in: lines.last { !$0.fromLearner }?.text ?? "") {
-                    turnLog.append(SpokenTurn(route: .control, help: help))
+                    turnLog.append(SpokenTurn(route: .control, help: help, kind: .ladder))
                     showPartial = false
                     speakGreeting([q])  // repeated as heard; no brain
                     return
                 }
             } else if SilenceLadder.isNo(answer) {
                 print("learner: \(text) (silence: no)")
-                turnLog.append(SpokenTurn(route: .control, help: help))
+                turnLog.append(SpokenTurn(route: .control, help: help, kind: .ladder))
                 showPartial = false
                 ladder.declined()
                 ladderArmed = true  // only the last rung is left
@@ -1882,25 +1893,49 @@ final class CallEngine {
                 ladderNote = variety?.note(for: text) ?? "For reference, the learner wants a different question. Move to a new topic."
             }
         }
+        // "Sorry?" / "Pardon?" / "Say that again?" (SpeakingSpeed.lost, decided by code): her last line again,
+        // as heard and one speed step slower, without the brain (ai_once_replay_as_code.md R1). The brain's
+        // history already ends with that line and never gets this turn, so nothing is added to it; the line
+        // is spoken as `.other`, so a barge-in over it leaves the history alone too. Before the lesson hooks,
+        // so an offer or a finished lesson is still waiting, as it was, for the next turn. A second request
+        // in a row, "I don't understand", or nothing to replay goes to the brain's simpler line below.
+        let herIndex = lines.indices.last { !lines[$0].fromLearner }
+        let replay = herIndex.flatMap { SpeakingSpeed.replayable(lines[$0].text) }
+        let lost = show && ladderNote == nil
+            ? SpeakingSpeed.lost(intent(text, alternatives, "didn't hear or understand") {
+                  SpeakingSpeed.lost($0, name: callName, afterReplay: false, canReplay: true) != nil
+              }, name: callName, afterReplay: afterReplay, canReplay: replay != nil && !continued && lostReply == nil)
+            : nil
+        if lost == .replay, let replay, let herIndex {
+            turnLog.append(SpokenTurn(route: .control, help: help, kind: .repeatAsk))
+            showPartial = false
+            print("learner: \(text) (repeat: her last line again, slower)")
+            replayedLast = true
+            rephrased = true
+            slowerOnce = true
+            // A safety line is said again as one: no hints or silence ladder after it.
+            let safetyLine = herIndex > 0 && lines[herIndex - 1].fromLearner && lines[herIndex - 1].safety
+            speakGreeting(Persona.pieces(Brain.spokenOnly(replay)), hints: !safetyLine)
+            return
+        }
         // Yes to her offer, "let's practise an HR round", "stop the practice": handled without the brain.
         if show, practiceTurn(text, alternatives: alternatives) {
-            turnLog.append(SpokenTurn(route: .control, help: help))  // after: lands in a new lesson's slice, not counted
+            turnLog.append(SpokenTurn(route: .control, help: help, kind: .practice))  // after: lands in a new lesson's slice, not counted
             showPartial = false
             print("learner: \(text) (practice)")
             return
         }
-        // "I don't understand" / "Sorry?" / "Can you repeat?": decided by code, not the brain. Her last line
-        // again in simpler words (the ladder's rephrase path, its own note) and one speed step slower for
-        // that reply, without changing the setting.
-        if show, ladderNote == nil,
-           SpeakingSpeed.notUnderstood(intent(text, alternatives, "didn't understand") { SpeakingSpeed.notUnderstood($0, name: callName) },
-                                       name: callName) {
+        // "I don't understand" / "What do you mean?", or a second "Sorry?" in a row: decided by code, not the
+        // brain. Her last line again in simpler words (the ladder's rephrase path, its own note) and one
+        // speed step slower for that reply, without changing the setting.
+        if lost == .simpler {
             print("learner: \(text) (didn't understand: simpler, slower)")
             rephrased = true
             slowerOnce = true
             ladderNote = SilenceLadder.simplerNote(lesson: lesson != nil)
+            brainKind = .notUnderstood
         }
-        if show { turnLog.append(SpokenTurn(route: continued ? .continued : .brain, help: help)) }
+        if show { turnLog.append(SpokenTurn(route: continued ? .continued : .brain, help: help, kind: continued ? .continued : brainKind)) }
         let herLine = lines.last { !$0.fromLearner }?.text ?? ""
         let note = ladderNote ?? steer(for: text) ?? variety?.note(for: text)
         let speed = slowerOnce ? slower : self.speed
