@@ -1,11 +1,12 @@
-// Checks "slow down" / "speak faster" matching (SpeakingSpeed.request) and the speed steps.
+// Checks "slow down" / "speak faster" matching (SpeakingSpeed.request), "say that again" / "I don't understand"
+// (repeatAsk, notUnderstood, lost) and the speed steps.
 // Run: scripts/check_speed.sh
 import Foundation
 
 @main
 struct CheckSpeed {
     static var failures = 0, checks = 0
-    static let minChecks = 151  // the cases this file has today; raise it when adding some
+    static let minChecks = 224  // the cases this file has today; raise it when adding some
     static func check(_ ok: Bool, _ what: String, line: Int = #line) {
         checks += 1
         if !ok { failures += 1; print("FAIL (line \(line)): \(what)") }
@@ -48,17 +49,26 @@ struct CheckSpeed {
             check(SpeakingSpeed.request(t, name: "Maya")?.alsoAsks == false, "only a command: \(t)")
         }
 
-        // "I didn't understand": she says it again simpler and a step slower.
-        let lost = ["I don't understand.", "Sorry, I didn't understand.", "I didn't understand that", "Sorry?",
-                    "What?", "Sorry, what?", "Pardon?", "Pardon me?", "I beg your pardon?", "Can you repeat?",
-                    "Could you repeat that please?", "Can you please repeat the question?", "repeat please",
-                    "I didn't get that.", "Sorry, I didn't get you.", "I didn't catch that, Maya.",
-                    "Say that again?", "Can you say it again?", "Come again?", "What do you mean?",
-                    "What do you mean by that?", "Excuse me?", "Excuse me, what?", "Huh?", "Um, I don't get it.",
-                    "samajh nahi aaya", "Sorry ma'am, I didn't understand what you said.", "It's too difficult.",
-                    "Can you say it simply?", "I didn’t understand", "dobara bolo", "Maya, can you repeat that?"]
+        // "Sorry?" / "Say that again?": her last line again, a step slower, no brain (repeatAsk).
+        let again = ["Sorry?", "What?", "Sorry, what?", "Pardon?", "Pardon me?", "I beg your pardon?", "Can you repeat?",
+                     "Could you repeat that please?", "Can you please repeat the question?", "repeat please",
+                     "I didn't catch that, Maya.", "Say that again?", "Can you say it again?", "Come again?", "Excuse me?",
+                     "Excuse me, what?", "Huh?", "dobara bolo", "phir se bolo", "Maya, can you repeat that?",
+                     "Sorry, I didn't hear you.", "I didn't hear that", "What did you say?", "What was that?",
+                     "Sorry, say again?", "I couldn't hear you, sorry.", "kya bola"]
+        for t in again {
+            check(SpeakingSpeed.repeatAsk(t, name: "Maya"), "repeat request: \(t)")
+            check(!SpeakingSpeed.notUnderstood(t, name: "Maya"), "a repeat request isn't 'didn't understand': \(t)")
+        }
+        // "I don't understand": the brain says it again simpler and a step slower (notUnderstood).
+        let lost = ["I don't understand.", "Sorry, I didn't understand.", "I didn't understand that",
+                    "I didn't get that.", "Sorry, I didn't get you.", "What do you mean?", "What does that mean?",
+                    "What do you mean by that?", "Um, I don't get it.", "samajh nahi aaya",
+                    "Sorry ma'am, I didn't understand what you said.", "It's too difficult.", "Can you say it simply?",
+                    "I didn\u{2019}t understand", "Simpler please.", "Say it simpler, Maya."]
         for t in lost {
             check(SpeakingSpeed.notUnderstood(t, name: "Maya"), "not understood: \(t)")
+            check(!SpeakingSpeed.repeatAsk(t, name: "Maya"), "'didn't understand' isn't a repeat request: \(t)")
         }
         let understood = ["I don't understand physics.", "I didn't understand the movie's ending",
                           "What is your name?", "What time is it?", "Sorry I'm late.", "Sorry.", "sorry",
@@ -69,12 +79,30 @@ struct CheckSpeed {
                           "What a day!", "Come here.", "I said it again and again", "I understand.",
                           "I don't understand why my boss shouts at me every day", "Excuse me, where is the station?",
                           "Yes, I understand you.", "I didn't hear the alarm this morning", "What about you?",
-                          "It's too difficult to find a job in Pune", "I didn't catch the bus"]
+                          "It's too difficult to find a job in Pune", "I didn't catch the bus",
+                          // Look-alikes of a repeat request: the brain answers them.
+                          "Say it again in past tense.", "I didn't hear about that news.", "I repeat the class",
+                          "What did you say to your boss?", "What was that movie called?", "Come again tomorrow.",
+                          "Can you say it again in a question?", "I didn't hear from him for a week", "kya baat hai"]
         for t in understood {
-            check(!SpeakingSpeed.notUnderstood(t, name: "Maya"), "an ordinary turn: \(t)")
+            check(!SpeakingSpeed.notUnderstood(t, name: "Maya") && !SpeakingSpeed.repeatAsk(t, name: "Maya"),
+                  "an ordinary turn: \(t)")
         }
+        // What each gets: a first repeat request replays her line (no brain); a second in a row, no line to
+        // replay, or not understanding goes to the brain's simpler line; anything else is an ordinary turn.
+        check(SpeakingSpeed.lost("Pardon?", afterReplay: false, canReplay: true) == .replay, "first repeat: replay")
+        check(SpeakingSpeed.lost("Say that again?", afterReplay: true, canReplay: true) == .simpler, "second repeat in a row: brain")
+        check(SpeakingSpeed.lost("Sorry?", afterReplay: false, canReplay: false) == .simpler, "nothing to replay: brain")
+        check(SpeakingSpeed.lost("I don't understand.", afterReplay: false, canReplay: true) == .simpler, "not understood: brain")
+        check(SpeakingSpeed.lost("What do you mean?", afterReplay: true, canReplay: true) == .simpler, "not understood after a replay: brain")
+        check(SpeakingSpeed.lost("Say it again in past tense.", afterReplay: false, canReplay: true) == nil, "look-alike: ordinary")
+        check(SpeakingSpeed.lost("I like cricket.", afterReplay: true, canReplay: true) == nil, "an answer after a replay: ordinary")
+        // The line replayed: the words heard, without a barge-in's "…"; nothing to say gives nil.
+        check(SpeakingSpeed.replayable("What do you do on weekends?") == "What do you do on weekends?", "whole line replayed")
+        check(SpeakingSpeed.replayable("So tell me about your…") == "So tell me about your", "cut line loses its ellipsis")
+        check(SpeakingSpeed.replayable("") == nil && SpeakingSpeed.replayable(" … ") == nil, "nothing to replay")
         // A speed request is never also read as "didn't understand".
-        for t in slower + faster where SpeakingSpeed.notUnderstood(t, name: "Maya") {
+        for t in slower + faster where SpeakingSpeed.notUnderstood(t, name: "Maya") || SpeakingSpeed.repeatAsk(t, name: "Maya") {
             check(false, "speed line read as not understood: \(t)")
         }
 

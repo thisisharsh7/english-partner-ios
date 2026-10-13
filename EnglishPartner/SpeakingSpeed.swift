@@ -160,16 +160,51 @@ enum SpeakingSpeed: String, CaseIterable, Identifiable {
         return Request(change: found.change, alsoAsks: asks)
     }
 
-    /// A turn that is only "I didn't understand" ("Sorry?", "What?", "Can you repeat?", "I didn't get
-    /// that", "Pardon?", "What do you mean?", "samajh nahi aaya"): she says it again simpler and one step
-    /// slower. The whole turn must be the phrase, give or take "sorry", "please", her name and a short
-    /// object ("that", "the question"), so "I don't understand physics", "what is your name", "sorry I'm
-    /// late" and "I didn't get the job" stay ordinary turns. A bare "sorry" or "excuse me" needs a "?".
+    /// A turn that only asks her to say it again because it wasn't heard ("Sorry?", "What?", "Pardon?",
+    /// "Can you repeat?", "Say that again?", "Come again?", "I didn't catch / hear that", "What did you
+    /// say?", "phir se bolo"): her last line is replayed a step slower, without the brain (`lost`). An
+    /// ambiguous "Sorry?" or "What?" counts here: the same words again are the cheaper first try. The
+    /// whole turn must be the phrase (see `notUnderstood`), so "say it again in past tense" and "I didn't
+    /// hear about that news" stay ordinary turns.
+    static func repeatAsk(_ text: String, name: String = "") -> Bool { ask(text, name: name) == .again }
+
+    /// A turn that is only "I didn't understand" ("I don't understand", "I didn't get that", "What do
+    /// you mean?", "What does that mean?", "It's too difficult", "Simpler please", "samajh nahi aaya"):
+    /// she says it again simpler and one step slower (the brain). The whole turn must be the phrase, give
+    /// or take "sorry", "please", her name and a short object ("that", "the question"), so "I don't
+    /// understand physics", "what is your name", "sorry I'm late" and "I didn't get the job" stay
+    /// ordinary turns. Never true for a `repeatAsk` line.
     static func notUnderstood(_ text: String, name: String = "") -> Bool {
+        ask(text, name: name) == .meaning
+    }
+
+    /// What a turn that didn't land gets. `.replay`: her last line again, a step slower, from code (a
+    /// repeat request, when there is a line to replay and the turn before wasn't one already).
+    /// `.simpler`: the brain says it again in simpler words (not understanding, or a second repeat
+    /// request in a row). nil: an ordinary turn.
+    enum Lost: Equatable { case replay, simpler }
+    static func lost(_ text: String, name: String = "", afterReplay: Bool, canReplay: Bool) -> Lost? {
+        switch ask(text, name: name) {
+        case .again?: return canReplay && !afterReplay ? .replay : .simpler
+        case .meaning?: return .simpler
+        case nil: return nil
+        }
+    }
+
+    /// Her last line as it is replayed: the words heard (a line cut by a barge-in loses its "…"), or nil
+    /// when there is nothing to say again.
+    static func replayable(_ heard: String) -> String? {
+        let line = heard.trimmingCharacters(in: CharacterSet(charactersIn: "…").union(.whitespacesAndNewlines))
+        return line.contains(where: \.isLetter) ? line : nil
+    }
+
+    private enum Ask { case again, meaning }
+
+    private static func ask(_ text: String, name: String) -> Ask? {
         let cleaned = text.lowercased().replacingOccurrences(of: "\u{2019}", with: "'")
         var words = cleaned.split(whereSeparator: { !($0.isLetter || $0 == "'") })
             .map { $0.replacingOccurrences(of: "'", with: "") }
-        guard !words.isEmpty, words.count <= 10 else { return false }
+        guard !words.isEmpty, words.count <= 10 else { return nil }
         let names = Set(name.lowercased().split(separator: " ").map(String.init))
         let lead: Set<String> = ["um", "umm", "uh", "oh", "sorry", "im", "ok", "okay", "so", "actually", "hey", "maam",
                                  "madam", "sir", "yaar", "ji", "but", "excuse", "me", "really", "very"]
@@ -177,7 +212,7 @@ enum SpeakingSpeed: String, CaseIterable, Identifiable {
         while let w = words.first, lead.contains(w) || names.contains(w) { words.removeFirst() }
         while let w = words.last, tail.contains(w) || names.contains(w) { words.removeLast() }
         if words.isEmpty {  // "Sorry?", "Excuse me?"
-            return cleaned.contains("?") && (cleaned.contains("sorry") || cleaned.contains("excuse"))
+            return cleaned.contains("?") && (cleaned.contains("sorry") || cleaned.contains("excuse")) ? .again : nil
         }
         let line = words.joined(separator: " ")
         // The phrase alone or with a word for what she said.
@@ -186,22 +221,28 @@ enum SpeakingSpeed: String, CaseIterable, Identifiable {
         func matches(_ phrases: [String], _ objects: [String]) -> Bool {
             phrases.contains { p in objects.contains { o in line == (o.isEmpty ? p : p + " " + o) } }
         }
-        let bare = ["what", "sorry what", "huh", "pardon", "pardon me", "beg your pardon", "i beg your pardon",
-                    "what did you say", "what was that", "what do you mean", "what does that mean",
-                    "what do you mean by that", "what did you ask", "too difficult", "too hard", "its too difficult",
-                    "thats too difficult", "can you say it simply", "say it simply", "in simple words", "simpler",
-                    "say it simpler", "samajh nahi aaya", "samajh nahi aya", "samjha nahi", "nahi samjha", "kya",
-                    "kya bola", "phir se bolo", "dobara bolo"]
-        let understand = ["i dont understand", "i didnt understand", "i do not understand", "i did not understand",
-                          "dont understand", "didnt understand", "i cant understand", "i couldnt understand",
-                          "not understood", "i dont get", "i didnt get", "didnt get", "i didnt catch",
-                          "didnt catch", "i didnt quite get", "i didnt quite catch", "i didnt hear", "i couldnt hear"]
+        // Not heard: the same words again.
+        let bareAgain = ["what", "sorry what", "huh", "pardon", "pardon me", "beg your pardon", "i beg your pardon",
+                         "what did you say", "what was that", "what did you ask", "kya", "kya bola", "phir se bolo",
+                         "phir se", "dobara bolo", "dobara"]
+        let hear = ["i didnt catch", "didnt catch", "i didnt quite catch", "i didnt hear", "didnt hear", "i couldnt hear",
+                    "i cant hear", "i did not hear"]
         let repeatAsk = ["can you repeat", "could you repeat", "can you please repeat", "could you please repeat",
                          "please repeat", "repeat"]
-        if bare.contains(line) || matches(understand, objects) || matches(repeatAsk, objects) { return true }
+        if bareAgain.contains(line) || matches(hear, objects) || matches(repeatAsk, objects) { return .again }
         // "Say that again", "can you say it once more", "come again" (the tail took "again").
         let again = cleaned.contains("again") || cleaned.contains("once more")
-        return again && matches(["can you say", "could you say", "can you please say", "say", "come"],
-                                ["", "that", "it", "this", "the question"])
+        if again && matches(["can you say", "could you say", "can you please say", "say", "come"],
+                            ["", "that", "it", "this", "the question"]) { return .again }
+        // Not understood: the brain says it again in simpler words.
+        let bareMeaning = ["what do you mean", "what does that mean", "what do you mean by that", "too difficult",
+                           "too hard", "its too difficult", "thats too difficult", "can you say it simply", "say it simply",
+                           "in simple words", "in simpler words", "simpler", "say it simpler", "more simply",
+                           "samajh nahi aaya", "samajh nahi aya", "samjha nahi", "nahi samjha"]
+        let understand = ["i dont understand", "i didnt understand", "i do not understand", "i did not understand",
+                          "dont understand", "didnt understand", "i cant understand", "i couldnt understand",
+                          "not understood", "i dont get", "i didnt get", "didnt get", "i didnt quite get"]
+        if bareMeaning.contains(line) || matches(understand, objects) { return .meaning }
+        return nil
     }
 }
