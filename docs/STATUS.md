@@ -4,7 +4,32 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 10 Oct 2026 (hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 13 Oct 2026 (route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## Route counts, "say that again" replayed from code (13 Oct; ai_once_replay_as_code.md R1)
+
+- `SpokenTurn.kind` (`TurnRoute`, Recap.swift): safety, speed, englishCheck, ladder, practice, repeat,
+  notUnderstood, brain, continued, set at each route in `CallEngine.respond`. `CallLog.routes` (counts per
+  route, unknown names dropped on save and load), `echoRetries` (`Tally` in Brain / LlamaBrain, taken at call
+  end) and `hintsGenerated` (`HintEngine.generatedTotal` minus the call's start). Numbers only; Copy My Practice
+  Stats adds "Turns answered by: ...; echo retries N, hint sets written N" for calls that have counts. Forget /
+  Reset delete the whole log; What Maya Remembers' log line already covers it. privacy.html and testflight.md
+  list the new fields. Asserts in check_lessons (keys, counts, filtering, summary line).
+- `SpeakingSpeed.notUnderstood` split: `repeatAsk` (sorry?, what?, pardon, say again, come again, didn't
+  hear / catch, what did you say, phir se) and `notUnderstood` (don't understand, what does that mean,
+  too difficult, simpler please). `SpeakingSpeed.lost(afterReplay:canReplay:)`: a first repeat request replays
+  her last line (`replayable`: the heard words, a cut line without its "…") via `speakGreeting` one step
+  slower, no brain call and nothing added to the brain's history (spoken as `.other`, so a barge-in over it
+  leaves the history alone); before the lesson hooks, so offers and lesson state wait as before; a safety
+  line replays with no hints or ladder. A second request in a row, a merged/continued turn, or not
+  understanding goes to the brain's simpler line as before. Log line `learner: ... (repeat: ...)`.
+- check_speed 224 checks (look-alikes "say it again in past tense", "I didn't hear about that news" and
+  others); mutations "repeatAsk always false" and "repeat goes to the brain" KILLED.
+- Mac (same day): `speed.repeat_ask` / `not_understood` / `lost` / `replayable`, the replay in `run_duplex`
+  (`finish` skips `messages` for a replay), `practice_log` `routes` / `echoRetries` / `hintsGenerated` with the
+  same summary line, test_speed 282 asserts, 2 mutation rows KILLED. The Mac has no englishCheck route.
+- **Not yet tried on the phone.** Next: read the route counts from real calls (R1's evidence) before R2-R4,
+  and grow the phrase lists from `(repeat)` / `(didn't understand)` log lines.
 
 ## Hand-drawn coach marks (10 Oct; hand_drawn_coach_marks.md)
 

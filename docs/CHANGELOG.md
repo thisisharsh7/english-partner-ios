@@ -3,6 +3,14 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 13 Oct 2026
+
+- Say "sorry?", "pardon?" or "say that again" and Maya repeats her last line a little slower, straight away,
+  without thinking up a new answer. "I don't understand" (or a second "sorry?") still gets it in simpler words.
+- Copy My Practice Stats now shows which part of the app answered your turns (Maya, a repeat, a speed change,
+  a lesson start, and so on), how often she rewrote a reply that began like an earlier one, and how many hint
+  sets were written. Still numbers only. Same on the Mac.
+
 ## 10 Oct 2026
 
 - Two hand-drawn coach marks, each shown once ever: the first time you're stuck, a rough circle round Hint with
