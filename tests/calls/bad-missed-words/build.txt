@@ -1,0 +1,4 @@
+captured: 2026-10-16T11:00:00+05:30
+platform: ios
+commit: def5678 (uncommitted changes)
+subject: fixture

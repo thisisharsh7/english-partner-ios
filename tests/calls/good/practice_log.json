@@ -1,0 +1,7 @@
+{"schema": 1, "firstUse": "2026-10-01T09:00:00Z", "calls": [
+ {"date": "2026-10-15T18:00:00Z", "seconds": 300, "spoken": 90, "turns": 12, "routes": {"brain": 12}},
+ {"date": "2026-10-16T04:30:09Z", "seconds": 25, "spoken": 9.5, "turns": 4, "ownTurns": 4, "hintsOpened": 0,
+  "hintVerbatim": 0, "lessons": [], "completed": [], "brain": "standard", "replies": 3, "firstWord": 2.1,
+  "replyAfter": 1.2, "bargeIns": 1, "droppedTurns": 0, "routes": {"brain": 3, "repeat": 1}, "echoRetries": 0,
+  "hintsGenerated": 1}
+]}

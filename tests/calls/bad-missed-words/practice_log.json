@@ -1,0 +1,5 @@
+{"schema": 1, "calls": [
+ {"date": "2026-10-16T05:30:12Z", "seconds": 44, "spoken": 3.0, "turns": 1, "brain": "standard", "replies": 1,
+  "firstWord": 4.4, "replyAfter": 2.3, "bargeIns": 0, "droppedTurns": 2, "routes": {"brain": 1}, "echoRetries": 1,
+  "hintsGenerated": 0}
+]}

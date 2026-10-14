@@ -1,0 +1,32 @@
+# console of 2026-10-16T10:00:00+05:30, each line +seconds since the capture started
++0.412 Launched application with com.thisisharsh7.saybol bundle identifier.
++1.020 speech locale en-IN
++2.950 timing: warm-up 1.62 s, free memory 2900 -> 2450 MB
++9.104 timing: call start: models 0.05 s, voice 0.01 s, brain 0.31 s, audio 0.22 s
++10.880 timing: tap to first word 1.78 s (warm: yes)
++10.900 maya: Hi, I'm Maya. How was your day?
++14.300 listen: recogniser started early
++14.810 listen: turn started (recogniser already running)
++14.900 listen: first words
++16.600 timing: learner stopped, turn end decided after 0.90 s (pacing wait)
++16.700 learner: It was fine, I went to the market.
++17.300 timing: brain first token 0.41 s (apple)
++17.900 reply after 1.2s (words 0.1, thinking 0.6, voice 0.5)
++17.910 timing: first word 2.10 s after the learner stopped (wait 0.90, words 0.10, first piece 0.60, voice 0.50)
++17.950 maya: Nice. What did you buy there?
++21.000 listen: turn started
++21.100 listen: first words
++22.300 pause: waiting ("Some mangoes and")
++23.900 timing: learner stopped, turn end decided after 1.60 s (pacing wait)
++24.000 learner: Some mangoes and a pen.
++24.700 timing: first word 2.30 s after the learner stopped (wait 1.60, words 0.10, first piece 0.40, voice 0.20)
++24.720 maya: Mangoes are lovely this time of year.
++25.400 barge-in: stop (heard "wait one thing"; fresh words)
++25.410 barge-in: she was cut off, heard "Mangoes are lovely"
++26.800 learner: Wait, one thing, I also bought tea.
++28.900 timing: first word 1.90 s after the learner stopped (wait 0.80, words 0.10, first piece 0.60, voice 0.40)
++28.950 maya: Tea and mangoes, a good trip!
++31.000 learner: Sorry? (repeat: her last line again, slower)
++31.300 maya: Tea and mangoes, a good trip!
++34.200 timing: call first word median 2.10 s, p90 2.30 s over 3 replies
++34.500 timing: recap ready 3.4 s for 4 lines (1 pairs, 0 unclear)

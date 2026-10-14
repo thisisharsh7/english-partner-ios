@@ -1,0 +1,23 @@
+# console of 2026-10-16T11:00:00+05:30, each line +seconds since the capture started
++0.400 Launched application with com.thisisharsh7.saybol bundle identifier.
++1.500 timing: Kokoro load 9.80 s (13 voices)
++3.200 timing: call start: models 0.40 s, voice 9.80 s, brain 0.90 s, audio 0.30 s
++16.100 timing: tap to first word 12.90 s (warm: no)
++16.120 maya: Hello! Where are you from?
++19.000 listen: unheard 3 chunks, prob 0.31 0.44 0.38, dB -52 -50 -51, floor -48
++20.500 listen: recogniser started early
++21.700 listen: early start dropped (no turn)
++23.000 listen: turn started
++23.900 pause: waiting ("")
++25.100 ignored a turn (no words from the recogniser)
++27.400 listen: unheard 2 chunks, prob 0.42 0.47, dB -50 -49, floor -48
++29.000 barge-in: ignored (heard "from pune"; her echo)
++31.800 listen: turn started
++33.900 timing: learner stopped, turn end decided after 2.10 s (pacing wait)
++34.000 learner: I am from Pune.
++37.000 timing: first word 4.40 s after the learner stopped (wait 2.10, words 0.20, first piece 1.70, voice 0.40)
++37.020 maya: Pune! What do you do there?
++38.100 brain: reply began like an earlier one, asking again
++40.000 ignored a turn (only fillers or backchannels, heard "umm")
++41.200 audio: route change 2, now Speaker
++44.000 reply failed (standard): timeout
