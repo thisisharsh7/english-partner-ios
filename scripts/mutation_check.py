@@ -4,7 +4,7 @@ in a temp copy of the repo; its check must then FAIL. A check that still passes 
 
     python3 scripts/mutation_check.py [--quick] [--only name,name] [--list]
 
---quick runs 8 (rules, garbled x2, sift, keepsFacts, Safety, TurnGate x2), as eval_all's logic step; the full
+--quick runs 9 (rules, garbled x2, sift, keepsFacts, Safety, TurnGate x2, call_summary), as eval_all's logic step; the full
 run takes ~10 min (one swiftc build per mutation). Per mutation: KILLED (the check failed or timed out),
 SURVIVED (it passed: blind), INVALID (the mutated code didn't compile), STALE (its `old` text isn't in the file
 exactly once, so a refactor can't retire it silently). Exit 0 when every mutation is killed, 1 on a survivor
@@ -35,6 +35,7 @@ CHECKS = {
     "check_corrections_stub": ["sh", "scripts/check_corrections_stub.sh"],
     "check_summary": ["python3", "tests/eval/check_summary.py"],
     "check_pins": ["python3", "scripts/check_pins.py"],
+    "check_call_summary": ["python3", "scripts/check_call_summary.py"],
 }
 
 L, J, T = "EnglishPartner/Lesson.swift", "EnglishPartner/LessonJudge.swift", "EnglishPartner/TurnGate.swift"
@@ -136,6 +137,11 @@ MUTATIONS = [
     ("Coach.next ignores the day", "EnglishPartner/Coach.swift",
      "if s.outranked || s.shownThisCall || s.lastDay == s.today { return nil }",
      "if s.outranked || s.shownThisCall { return nil }", "check_lessons", False),
+    # Added with the call capture kit (known_good_references_for_agents.md R1).
+    ("call_summary misreads the timestamps", "scripts/call_summary.py",
+     r'STAMP = re.compile(r"^\+(\d+(?:\.\d+)?) (.*)$")', r'STAMP = re.compile(r"^\+(\d+) (.*)$")', "check_call_summary", True),
+    ("call_summary counts no drops", "scripts/call_summary.py",
+     's["drops"] = sum(s[key] for key, *_ in DROPS)', 's["drops"] = 0', "check_call_summary", False),
 ]
 
 # Mutations a check can't catch yet: name -> "reason (date)". Empty since 9 Oct 2026.
