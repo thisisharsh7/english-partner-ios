@@ -3,6 +3,12 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 15 Oct 2026
+
+- For testing: one command keeps a real call from the iPhone (its console with timings, the practice numbers and
+  two lines of notes) in a private folder on the Mac, and another sums it up in numbers or puts a good and a bad
+  call side by side. Nothing from a call goes into the code or leaves the Mac. Same on the Mac app.
+
 ## 13 Oct 2026
 
 - Say "sorry?", "pardon?" or "say that again" and Maya repeats her last line a little slower, straight away,

@@ -4,7 +4,29 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 13 Oct 2026 (route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 15 Oct 2026 (call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## Call capture kit (14-15 Oct; known_good_references_for_agents.md R1)
+
+- `scripts/capture_call.sh <label> [notes]` (label `good` or `bad-<symptom>`): checks the phone is reachable and
+  unlocked, launches Saybol with its console attached (each line `+<seconds>` since the start), and after Ctrl+C
+  copies practice_log.json and progress.json from the app's container, writes build.txt (commit, build) and two
+  lines of notes into `~/saybol_eval/calls/<date>-<label>/` (private, never committed). Exits 3 unreachable,
+  4 locked, 5 launch failed.
+- `scripts/call_summary.py <dir> [<dir>]`: numbers only (turns, drops: unheard / early dropped / ignored /
+  barge-in ignored, empty first pause, errors, `timing:` p50/p90, learner line to her line, the call's
+  practice_log record and route counts), and a side-by-side with a difference column.
+- `scripts/check_call_summary.py` (eval_all logic step, ~2 s, 98 checks): the summary's numbers on the
+  hand-written tests/calls fixtures, no words in its output, every pattern still printed by the Swift sources,
+  capture_call.sh's files and exits against tests/calls/fake_devicectl.sh. Mutations "call_summary misreads the
+  timestamps" (quick) and "call_summary counts no drops" KILLED. CLAUDE.md rule: call-loop bugs start from a
+  captured call.
+- Mac (15 Oct): `scripts/capture_call.sh` copies the newest `logs/*.jsonl`, the recaps since (sessions/*.md) and
+  memory/practice_log.json / progress.json into the same `~/saybol_eval/calls/<date>-<label>/` (logs/ and
+  sessions/ inside); `scripts/call_summary.py` reads the timing log's events into the iOS script's keys and rows
+  ("-" for rows the Mac doesn't log); `scripts/test_call_summary.py` (91 asserts) on tests/calls; 2 mutation
+  rows KILLED.
+- **No real call captured yet.** Next: the owner captures one good call per installed build (and any bad one).
 
 ## Route counts, "say that again" replayed from code (13 Oct; ai_once_replay_as_code.md R1)
 
