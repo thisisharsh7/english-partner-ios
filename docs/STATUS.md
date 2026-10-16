@@ -444,7 +444,7 @@ streaks or promos; black 0.55, radius 20, no accent, so Call stays the one promi
 details, retry, fun, past date, every goal x date x lesson fits 30/43 characters, a goal change keeps
 finished lessons). Returning greetings (`Persona.greeting(returning:)`, from CallEngine when she's
 called before) never say "I'm {name}" or "{name} here". Card ~62 pt tall, so the dock grows ~76 pt.
-Static preview: scratchpad up_next_preview.html/.png. Not ported to the Mac app. On the
+Static preview: scratchpad up_next_preview.html/.png. Ported to the Mac (8 Oct, Mac 4314f9e). On the
 phone: two calls in a day, start a lesson from the card, change the goal from the pencil, the offline
 note after the first call, the dock against her chin on the smallest phone.
 
@@ -651,8 +651,8 @@ yourself? ...", interview today/tomorrow = Tell me about yourself again (quick m
 did it go?" once and the date is cleared. Offer order by goal (`LessonCatalog.ordered(for:)`, `pick`,
 `next`); the in-call lesson menu is unchanged. When the level question ("any learner" work)
 lands, the sheet order is level, goal, tune and the Settings row goes right after My Level. privacy.html
-bullet added. Checks: check_lessons (order, wording, past date, storage), compile. Not on the phone yet; Mac
-port not done.
+bullet added. Checks: check_lessons (order, wording, past date, storage), compile. Not on the phone yet; ported to the Mac
+(6 Oct, Mac 4f6321c).
 
 ## Practice log and "Copy My Practice Stats" (4 Oct; spec: spec_practice_log.md)
 
@@ -678,10 +678,10 @@ adapted hints count as own words, and "all in your own words" is only claimed wh
 The daily streak is gone: `LearnerProgress.streak` removed, `streakSeconds` -> `daySeconds`, new
 `daysSpoken` (days with a minute, never goes down); the stats line says "spoken on N days" from 2 days.
 progress.json unchanged (old files load; assert). Checks: check_lessons (new turns-line, days-spoken and
-old-file asserts), compile. Not on the phone yet; Mac app port not done (spec section 7). Open point:
+old-file asserts), compile. Not on the phone yet; ported to the Mac (6 Oct, Mac 548dae0). Open point:
 "you spoke 2:40" then "You spoke 14 times" repeats "spoke" (owner: keep as is).
 
-## Any learner (3 Oct, NOT committed; tracking: scratchpad tracking/any_learner.md)
+## Any learner (3 Oct, committed 8 Oct in f40e0fe; tracking: scratchpad tracking/any_learner.md)
 
 Owner-approved queue items 1-3. Persona (free talk + lessons) and the hint prompt say "a learner", not
 "a learner from India"; Indian characters keep Namaste and their topics; recap popover says regional
@@ -698,7 +698,7 @@ file, UserDefaults). CallEngine.applyLevel already reads progress.level (A2 = be
 level). Quick eval, Basic (Qwen3-1.7B), before -> after: flirt-backs 0 -> 0 /22, empty praise 3 -> 3 /22,
 repeated questions 2 -> 3 /36 turns, repeated openers 5 -> 4, corrections main/held-out unchanged 100%
 (after-run fresh step hung and was skipped; corrections don't use the persona). Logic checks and compile
-pass. Not on the phone yet (unavailable); not ported to the Mac app. Lesson scenes still set in India (Mumbai airport,
+pass. Not on the phone yet (unavailable); ported to the Mac (8 Oct, Mac dcc9d57). Lesson scenes still set in India (Mumbai airport,
 "colleague from the India office" in Office English) were left as scenes.
 With the 4-5 Oct features on top (committed 8 Oct): the sheet is level, then goal, then tuning
 (`TuneView` askLevel / askGoal / tuneAfter); Settings > Listening order is Tune, My Accent, My Level,
@@ -716,12 +716,11 @@ via `avatar.pause(kind)` (only "complete"; never filler/unfinished; 3 / 6 / 12 s
 measures it: listening eye contact 64% -> 78% / 86-88% / 92% (levels 0/1/2), end of her question 0% -> 100%,
 no nod after "umm" (before: every pause). AvatarView `level`/`pause` committed. CallEngine (pause kind
 from `TurnPacing.tail`, `avatar.level(highStakes ? 1 : 0)` in applyLevel, a 1.2 / 1.6 s first-word floor
-at level 1/2 logged as `timing: beat`) is in the working tree, NOT committed: CallEngine.swift also holds
-another agent's uncommitted edit; until it lands, the old `nod()` call nods at every pause, rate-limited. Level 2 has no trigger yet (the persona ladder, item 6). Device check
+at level 1/2 logged as `timing: beat`) was committed on 3 Oct in 0a9a631 with the brain quality work. Level 2 has no trigger yet (the persona ladder, item 6). Device check
 of the look (does the noting glance read as noting, any frown at level 1-2) still to do.
 
 
-## Brain quality, prompt + code only (3 Oct, NOT committed; tracking: scratchpad tracking/prompt_code.md)
+## Brain quality, prompt + code only (3 Oct, committed in 0a9a631; tracking: scratchpad tracking/prompt_code.md)
 
 One command: `SAYBOL_GGUF_DIR=<models> scripts/eval_all.sh [--quick]` (logic checks, then per brain that
 is here: corrections main / held-out / fresh, coach test, repetition calls, latency in full mode; one
@@ -751,11 +750,11 @@ The rerun is after the EchoGate lead-in fix; Apple repeated openers 5 -> 2 there
 ever ..." question frames). First token (Mac, shared, noisy): Basic 0.46 -> 0.39-0.66 s, Smarter 1.37 -> 0.81 s,
 Apple not usable as a figure on this Mac. Main and held-out recall are now mostly code rules written against those sets; fresh is the honest
 number. Flirt-backs 0 everywhere before and after. Two-step classify-then-fix not built: the rules leave
-the model little to find. Logic checks and the compile pass. Release build 202610030948 installed on the iPhone (launch failed: phone locked; includes the watching agent's uncommitted CallEngine edit); not yet tried on the phone. Not ported to the Mac app.
+the model little to find. Logic checks and the compile pass. Release build 202610030948 installed on the iPhone (launch failed: phone locked); not yet tried on the phone. Not ported to the Mac app (the Mac has the 2 Oct coach rules, not these rules, filler-opener cuts or the englishCheck line).
 
-## Uncommitted, awaiting owner review (1 Oct)
+## Calls and lessons polish (1 Oct; committed 2 Oct in 42702fd, lessons 30 Sep in 9921fe8)
 
-**She stops repeating herself** (1 Oct, NOT committed; harness + tables: scratchpad repetition/):
+**She stops repeating herself** (1 Oct; harness + tables: scratchpad repetition/):
 `ChatVariety` (Variety.swift, pure, `scripts/check_variety.sh`) in CallEngine for free talk: tracks her
 last 8 questions; after a repeated question, or a bland/dead-end answer ("Yes.", "I don't know"), the
 note names a fresh topic from the character's pool (`Persona.topics`, 3 per voice + 18 shared, none twice
@@ -766,9 +765,9 @@ last call's (UserDefaults `lastGreeting`). Example turns hold no learner facts (
 end in a question. Qwen penalties 64 / 1.1 / freq 0.1 / presence 0.3; `answer` (recap) is greedy and
 unpenalised. Long calls: Apple trims at ~9k transcript chars before overflow, Qwen on rebuild; both add
 `ChatVariety.summary` (what the learner told her, what she asked) to the next prompt. Mac harness:
-repeated questions per 72 turns Basic 24 -> 3, Apple 14 -> 9 (no more 20-turn verbatim loops), Smarter 4 -> 1; 48-turn call Basic 20 -> 7. Apple openers got worse (12 -> 20, "Okay. Do you..."). Not on the phone yet (it was unavailable).
+repeated questions per 72 turns Basic 24 -> 3, Apple 14 -> 9 (no more 20-turn verbatim loops), Smarter 4 -> 1; 48-turn call Basic 20 -> 7. Apple openers got worse (12 -> 20, "Okay. Do you..."). Not on the phone yet (it was unavailable). Ported to the Mac (2 Oct, Mac 4931310).
 
-**Lesson start and end redesign** (1 Oct, NOT committed; spec: lesson_start_end_ux.md 5, items 1-12):
+**Lesson start and end redesign** (1 Oct; spec: lesson_start_end_ux.md 5, items 1-12):
 one `CallRecapView` (RecapView.swift) over `CallRecap` (Recap.swift, pure, in check_lessons) replaces
 RecapView + ChatRecapView: fact-based headline, one stats line, <= 2 pairs, partial-only "Next time"
 goals, Lesson phrases / Your conversation disclosures (free-talk transcript in memory only), footer,
@@ -779,9 +778,9 @@ pairs timeout. In call: closer alone, then `lessonFinished` (header "Lesson done
 one-line chips, medium haptic + pulse, ring + "Goals 0/3", 3 s "Next: goal" peek, bridge/opener as
 caption beats, no "Great," without a yes, long-role bridges in lessons.json. No countdown; menu
 "About n min left"; time-up missing piece peeks once. Chat dividers (`CallEngine.marks`), VoiceOver
-announcements and header label. Checks + compile pass; not yet ported to the Mac app.
+announcements and header label. Checks + compile pass; ported to the Mac (2 Oct, Mac ff9188f).
 
-**Coach-only persona, honest praise** (1 Oct, NOT committed; competitor_lessons_improvements.md 2):
+**Coach-only persona, honest praise** (1 Oct; competitor_lessons_improvements.md 2):
 `Persona.coach` (coach never a date, teen-safe, praise only something specific) in both instruction
 sets, so it now reaches Apple FM too; `Persona.exampleTurns` always seeds one boundary and one honest
 turn; `Brain.unsafe` also blocks babe/sweetheart/love you/you're cute and now filters Apple FM output;
@@ -789,26 +788,27 @@ turn; `Brain.unsafe` also blocks babe/sweetheart/love you/you're cute and now fi
 `PraiseGate` drops "Great job!"/"You're doing great" anywhere, "That's great!" at the start after 1-3
 words, and an opening "Sure!" to a flirt; `Practice.stopped(spoken:)`. Mac test of all three brains (22 prompts x 2):
 scratchpad coach_test/results.md. Checks pass (check_lessons incl. the new asserts, turn gate, hints,
-compile). Not yet run on the phone; not yet ported to the Mac app.
+compile). Not yet run on the phone; ported to the Mac (2 Oct, Mac 01d1fbe, coach.py).
 
-**Speaking speed that works** (1 Oct, NOT committed; competitor_lessons_improvements.md 1):
+**Speaking speed that works** (1 Oct; competitor_lessons_improvements.md 1):
 Settings > Listening > Speaking Speed (Slower / Normal / Faster = Kokoro 0.8 / 0.95 / 1.08, UserDefaults
 `speakingSpeed`; A1 lessons 0.1 slower, min 0.75). In a call "slow down", "too fast", "dheere bolo",
 "speak faster", "you can go faster"... move it one step at once and save it; she says a fixed line at
 the new speed and the brain is skipped, unless the line also asks a question (then the brain answers
 at the new speed). Matching: `SpeakingSpeed.request` (SpeakingSpeed.swift), checked by
 `scripts/check_speed.sh` (incl. false positives). Mac Kokoro run: same sentence 4.97 / 4.15 / 3.83 s;
-lip sync follows (0.025 s per frame at every speed). Not yet run on the phone; not ported to the Mac app.
+lip sync follows (0.025 s per frame at every speed). Not yet run on the phone; ported to the Mac (2 Oct, Mac 25a0d32).
 
-**Free-talk "say it better" recap** (1 Oct, NOT committed; competitor_lessons_improvements.md 4):
+**Free-talk "say it better" recap** (1 Oct; competitor_lessons_improvements.md 4):
 after a call that stayed free talk (3+ learner turns, 20+ s spoken) a light recap: headline with the
 call length, up to 3 pairs from `LessonJudge.sayItBetter(lesson: nil)` playable in her voice, or "No
 corrections this time", Done. First one asks once "Want tips after chats? Yes / Not now"
 (UserDefaults `tipsAfterChats`, `ChatTips` in Progress.swift); Settings > Tips After Chats. Off skips
 the recap, minutes still saved. Pairs are not stored. Calls with a lesson: lesson recap as before.
-Checks pass (check_lessons incl. ChatTips, turn gate, hints, compile). Not yet run on the phone.
+Checks pass (check_lessons incl. ChatTips, turn gate, hints, compile). Not yet run on the phone. Ported to the Mac
+(2 Oct, Mac 21d9d3e).
 
-**UI clutter cuts and polish** (1 Oct, on top of 1b9d4d9, NOT committed; spec: ui_details_audit.md):
+**UI clutter cuts and polish** (1 Oct, on top of 1b9d4d9; spec: ui_details_audit.md):
 one header capsule (name, timer or lesson ring + goal count, "Muted"/long "Thinking…" only; tap
 for the Lessons menu with the goals, cue card, Stop Lesson, Other Lessons); 4-button bar (Captions
 only in Settings); one transient slot above the bar (`ContentView.transient`: error > hints > cue
@@ -819,10 +819,10 @@ button, first-download note is its subtitle, errors on a scrim; Settings 6 rows 
 pages; copy pass, "Lesson" wording, 44 pt targets, VoiceOver, radii/fills/timings, haptics on mute,
 Chat/Video, End; web "Loading…" gone. Not touched (the lesson polish work owns them): offer and
 mention chips' content, the switch moment, RecapView. Checks and compile pass; device run: see the
-session report.
+session report. Ported to the Mac (2 Oct, Mac 6bf6e7d).
 
 
-**Seamless lessons** (30 Sep, on top of 9921fe8, NOT committed; research: seamless_lessons_flow.md):
+**Seamless lessons** (30 Sep, committed in 9921fe8; research: seamless_lessons_flow.md):
 lessons now start inside a normal call. First call of the day: her greeting offers the next lesson
 (interviews first, next unfinished) with "Let's practise" / "Just chat" chips; yes (voice or chip)
 switches the same call (`CallEngine.startLesson`: brain `restart` on both brains, bridge line from
@@ -834,11 +834,11 @@ Practice > Start Practice Automatically (UserDefaults `autoPractice`). Removed: 
 pill, LessonsView.swift (sheet, detail, per-lesson character; `role.voice` dropped from the JSON).
 Checks pass (check_lessons incl. offer rules, yes/no, requests vs mentions, pick order;
 check_turn_gate; hints_check; compile). Not yet run on the phone; device test script in the
-session report. Not ported to the Mac app by this change (another agent is porting lessons there).
+session report. Ported to the Mac (1 Oct, Mac 9b44f1b, 56afca2, 00969b9).
 
 Lessons (12 lessons, lesson calls, recap), in-call hints (free talk + lessons) and the
 background-voice fix (TurnGate, Tune to Your Voice, Mic Mode, Hold to Talk, AGC off) are built,
-checks pass, installed on the phone, NOT committed. Owner said: commit and push only after review.
+checks pass, installed on the phone; committed 30 Sep in 9921fe8 (Mac 6c32afa, 53fef10, 31b31d5).
 Pending decisions:
 - Lessons entry: decided 30 Sep: seamless in-call flow (above), replacing the card and the
   lessons_entry_ux.md book button.
@@ -856,8 +856,9 @@ Pending decisions:
   Intelligence), Smarter (Qwen3-4B, 2.5 GB, optional).
 - 13 characters, all VRoid-based (see Characters below). Every character's voice is downloaded on
   the first call, so later calls work offline.
-- Mac app (`~/Developer/english-partner`, main) is in sync with iOS as of iOS `42702fd`
-  (Mac `21d9d3e`). Every iOS change gets ported there (see the memory rule / ask Claude).
+- Mac app (`~/Developer/english-partner`, main) is in sync with iOS as of iOS `39e506d`
+  (Mac `50535e2`, 15 Oct), except the 3 Oct brain quality rules and englishCheck line and the "Global calls"
+  label (see their sections). Every iOS change gets ported there (see the memory rule / ask Claude).
 - Landing page: https://saybol.pages.dev (Cloudflare Pages project `saybol`, D1 `saybol-waitlist`).
   Deploy with `site/deploy.sh`.
 
