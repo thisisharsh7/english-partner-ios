@@ -496,7 +496,9 @@ struct SayBetter: Hashable {
     /// a fix to a misheard line only makes the nonsense look right (recap_feedback_quality.md P2).
     /// A fix that only adds or drops a/an/the ranks last, and never shows in a clause of 12+ words
     /// (recognition drops articles more often than learners do).
-    static func sift(_ pairs: [SayBetter], isWord: (String) -> Bool = { _ in true }) -> (pairs: [SayBetter], skipped: Int) {
+    /// `strict` (a poorly heard call, `poorlyHeard`): the whole line must be clear with its capitalised words
+    /// checked too (no "Maria" passing as a name), no article-only fix, and at most one pair.
+    static func sift(_ pairs: [SayBetter], isWord: (String) -> Bool = { _ in true }, strict: Bool = false) -> (pairs: [SayBetter], skipped: Int) {
         var seen = Set<String>()
         var out: [SayBetter] = []
         var skipped = 0
@@ -505,17 +507,29 @@ struct SayBetter: Hashable {
             let better = p.better.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !said.isEmpty, isFix(said: said, better: better), !addsFacts(said: said, better: better) else { continue }
             if fragmented(said) { skipped += 1; continue }
+            if strict && garbled(said, isWord: isWord, strict: true) { skipped += 1; continue }
             let names = names(in: said)
             let candidates = trimmed(said: said, better: better, each: true).filter { isFix(said: $0.said, better: $0.better) }
             let clear = candidates.filter { c in !garbled(c.said, isWord: { names.contains($0) || isWord($0) }) }
             if clear.isEmpty && !candidates.isEmpty { skipped += 1 }
-            let fixes = clear.filter { !articleOnly(said: $0.said, better: $0.better) || words($0.said) < 12 }
+            let fixes = clear.filter { !articleOnly(said: $0.said, better: $0.better) || (!strict && words($0.said) < 12) }
                 .map { SayBetter(said: $0.said, better: $0.better, global: p.global, full: said) }
             guard let c = rank(fixes).first,
                   seen.insert(Lesson.normalized(c.said).joined(separator: " ")).inserted else { continue }
             out.append(c)
         }
-        return (Array(rank(out).prefix(3)), skipped)
+        return (Array(rank(out).prefix(strict ? 1 : 3)), skipped)
+    }
+
+    /// A call the recogniser heard poorly, so the recap should say less (accents_narrowing_raw_text.md 8:
+    /// conversational Nigerian, Kenyan and heavy L2 speech runs at 28-41% WER, half the clips over 30%): of the
+    /// learner's lines of 3+ words, at least `poorMinLines`, a third or more are `garbled` (fragmented, or a
+    /// lowercase non-word). Text only: the app reads no recogniser confidence. Used as `sift(strict:)`.
+    static let poorMinLines = 4
+    static func poorlyHeard(_ lines: [String], isWord: (String) -> Bool = { _ in true }) -> Bool {
+        let long = lines.filter { words($0) >= 3 }
+        guard long.count >= poorMinLines else { return false }
+        return long.filter { garbled($0, isWord: isWord) }.count * 3 >= long.count
     }
 
     /// The clearest fixes first (recap_feedback_quality.md P3): the code rules' fixes, then word-form
@@ -564,11 +578,12 @@ struct SayBetter: Hashable {
     /// least half of them 1-2 words ("Yeah, generate, I already tell you, genres are like, to the
     /// rhyme. FaceTime, I will, capital."), or a lowercase word that isn't English (not a number, not
     /// a name capitalised in the line, unknown to `isWord`).
-    static func garbled(_ clause: String, isWord: (String) -> Bool) -> Bool {
+    /// `strict`: capitalised words must be known words too (a poorly heard call; misheard words come back as names).
+    static func garbled(_ clause: String, isWord: (String) -> Bool, strict: Bool = false) -> Bool {
         if fragmented(clause) { return true }
-        let names = names(in: clause)
+        let names = strict ? [] : names(in: clause)
         for token in tokens(clause) {
-            guard let first = clause[token.range].first, first.isLowercase,
+            guard let first = clause[token.range].first, strict || first.isLowercase,
                   !token.key.contains(where: \.isNumber) else { continue }
             for part in token.key.split(separator: "-").map(String.init) where !names.contains(part) {
                 if !known(part, isWord) { return true }

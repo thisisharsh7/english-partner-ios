@@ -8,7 +8,7 @@ import Foundation
 @main
 struct CheckLessons {
     static var failures = 0, checks = 0
-    static let minChecks = 32467  // the cases this file has today; raise it when adding some
+    static let minChecks = 32487  // the cases this file has today; raise it when adding some
 
     static func expect(_ ok: Bool, _ what: String, line: Int = #line) {
         checks += 1
@@ -212,6 +212,38 @@ struct CheckLessons {
             expect(ranked.map(\.tier) == [0, 1, 2, 3], "rule, word form, other, article-only: \(ranked.map(\.said))")
             expect(SayBetter(said: "I go there", better: "I went there").tier == 2 && SayBetter(said: "I go there daily", better: "I went there daily").tier == 1,
                    "a word form needs a 4-15 word clause")
+            // A poorly heard call says less (accents_narrowing_raw_text.md 8): a third of its 3+ word lines
+            // garbled, over 4+ lines, turns on the strict sift (whole line, capitals too, no article-only, one pair).
+            let clean = ["I have also built open source projects", "And what is the excited thing about the college?", "Would you like to sit with me?",
+                         "I have worked with startups", "I did my B.Tech from Pune and joined Infosys", "this is the safest way home"]
+            let misheard = "this is the selfiest way"
+            expect(!SayBetter.poorlyHeard(clean, isWord: isWord), "a clear call isn't poorly heard")
+            expect(!SayBetter.poorlyHeard(Array(clean.prefix(5)) + [misheard], isWord: isWord), "one misheard line in six isn't poorly heard")
+            expect(SayBetter.poorlyHeard(Array(clean.prefix(4)) + [misheard, weekendLine], isWord: isWord), "two misheard lines in six (a third) is")
+            expect(!SayBetter.poorlyHeard([misheard, weekendLine, "Yeah, if the, this is selfiest way."], isWord: isWord), "under 4 lines is never poorly heard")
+            expect(!SayBetter.poorlyHeard(Array(clean.prefix(4)) + [misheard, "selfiest ok", "selfiest", "selfiest yes"], isWord: isWord),
+                   "1-2 word turns don't count")
+            expect(SayBetter.poorlyHeard([weekendLine, "Yes, I, went, there, today.", clean[1], clean[2]]),
+                   "a fragmented line counts with any word list")
+            expect(SayBetter.garbled("I did my B.Tech from Pune and joined Infosys", isWord: isWord, strict: true),
+                   "strict: an unknown capitalised word is unclear too")
+            expect(!SayBetter.garbled("And what is the excited thing about the college?", isWord: isWord, strict: true), "strict: a clear line passes")
+            let strictPhone = SayBetter.sift([
+                SayBetter(said: "Yeah, if the, this is selfiest way. Would you like to be sit with me?",
+                          better: "Yeah, if the, this is the selfiest way. Would you like to sit with me?"),
+                SayBetter(said: "Wait, what have you been studying lately? And what is the excited thing about the college?",
+                          better: "Wait, what have you been studying lately? And what is the exciting thing about the college?"),
+                SayBetter(said: "I have worked with startups and I have also build open source projects",
+                          better: "I have worked with startups and I have also built open source projects"),
+            ], isWord: isWord, strict: true)
+            expect(strictPhone.pairs.map(\.better) == ["What is the exciting thing about the college?"], "strict: one pair, the clearest: \(strictPhone.pairs.map(\.better))")
+            expect(strictPhone.skipped == 1, "strict: a line with any misheard clause is left out and counted, got \(strictPhone.skipped)")
+            expect(SayBetter.sift([SayBetter(said: "this is safest way", better: "this is the safest way")], isWord: isWord, strict: true).pairs.isEmpty,
+                   "strict: no article-only fix")
+            expect(SayBetter.sift([SayBetter(said: "I did my B.Tech from Pune and joined Infosys", better: "I did my B.Tech in Pune and joined Infosys")],
+                                  isWord: isWord, strict: true).skipped == 1, "strict: a line with an unknown name is left out")
+            expect(SayBetter.sift([SayBetter(said: "this is safest way", better: "this is the safest way")], isWord: isWord).pairs.count == 1,
+                   "not strict: the short article-only fix still shows")
         }
         // Invented facts never reach the recap card (checks_can_fail.md: spoken #11 with an inventing brain
         // showed "... and websites at Google in London since 2019"; keepsMeaning let the padded addition through).

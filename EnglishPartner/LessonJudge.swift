@@ -29,7 +29,7 @@ enum LessonJudge {
     }
 
     /// Up to 3 "said -> better" pairs over the learner's lines (the call's Qwen brain when it has one,
-    /// else Apple's model), and how many lines were left out as misheard. No pairs when it fails or
+    /// else Apple's model; 1 in a poorly heard call), and how many lines were left out as misheard. No pairs when it fails or
     /// finds nothing worth fixing. `lesson` gives the scene.
     static func sayItBetter(_ said: [String], lesson: Lesson? = nil, llama: LlamaBrain?) async -> (pairs: [SayBetter], skipped: Int) {
         // Skip 1-2 word turns, drop repeats, keep the last 12; misheard lines (fragments) never go to the model.
@@ -38,10 +38,13 @@ enum LessonJudge {
         let lines = all.filter { !SayBetter.fragmented($0) }
         guard !lines.isEmpty else { return ([], all.count) }
         let started = Date()  // speed budget (speed_budget.md)
-        let result = SayBetter.sift(await review(Array(lines), lesson: lesson, llama: llama), isWord: isWord)
+        // A poorly heard call (a third of its lines misheard): stricter garble filter, one pair at most.
+        let strict = SayBetter.poorlyHeard(Array(all), isWord: isWord)
+        let result = SayBetter.sift(await review(Array(lines), lesson: lesson, llama: llama), isWord: isWord, strict: strict)
         let skipped = result.skipped + all.count - lines.count
         print(String(format: "timing: recap ready %.1f s for %d lines (%d pairs, %d unclear)", Date().timeIntervalSince(started),
                      lines.count, result.pairs.count, skipped))
+        if strict { print("recap: poorly heard call, strict garble filter and one pair at most") }
         return (result.pairs, skipped)
     }
 
