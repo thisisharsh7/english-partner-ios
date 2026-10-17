@@ -4,7 +4,29 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 15 Oct 2026 (call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 17 Oct 2026 (poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## The recap says less for a poorly heard call (16-17 Oct; accents_narrowing_raw_text.md 8)
+
+- `SayBetter.poorlyHeard(lines, isWord:)`: of the learner's lines of 3+ words (at least 4), a third or more
+  `garbled` (fragmented or a lowercase non-word). Text only: the app reads no recogniser confidence.
+  `LessonJudge.sayItBetter` then calls `sift(strict: true)`: the whole line must be clear, capitalised words
+  checked too (`garbled(strict:)`, so a misheard "Maria" no longer passes as a name), no article-only fix, at
+  most one pair. Logs `recap: poorly heard call, ...`. 13 asserts in check_lessons; mutations "poorlyHeard never
+  true", "strict sift keeps three pairs", "strict garble skips capitals" KILLED.
+- Calibration (en-IN hypotheses from ~/saybol_eval/accents, 8-line calls; numbers only): Indian, British,
+  Scottish/Irish, US, heavy L2 and Kenyan 0 of 19 calls judged poor (at most 1 garbled line in 8); Nigerian
+  EdAcc 1/4, Nigerian AfriSpeech 1/1. The text signal is weak: Kenyan (38-41% WER) comes back as real words
+  (8% of lines garbled), so it isn't caught.
+- tests/corrections/spoken.json (stub brains, no model; the harness now applies the same rule per call and
+  prints "poorly heard calls"): 3 of 6 calls judged poor (a2-small-talk, a2-weekend, b2-hr-round; the set is
+  29% misheard lines by design). Before -> after: recall on fix lines unchanged-brain 2 -> 1/16, lazy 3 -> 2/16;
+  false corrections shown overcorrect 8 -> 4/18, lazy 1 -> 1; garbled shown 0 -> 0. Apple/Smarter not run
+  (Apple's eval hangs on this 8 GB Mac; no GGUFs here).
+- Mac (16 Oct): `corrections.poorly_heard`, `sift(strict=)`, `garbled(strict=)` in `say_it_better`, the same
+  asserts in test_lessons, 3 mutation rows KILLED.
+- Next: `.transcriptionConfidence` from SpeechTranscriber as a second signal (would catch Kenyan); a model run
+  on spoken.json for real recall.
 
 ## Call capture kit (14-15 Oct; known_good_references_for_agents.md R1)
 
@@ -259,8 +281,8 @@ Last updated: 15 Oct 2026 (call capture kit; route counts and repeat replay; han
 | Nigerian (AfriSpeech)      |    13 | 33.2% (54%) | 31.7% (46%) | 30.9% (46%) |
 
 - Locale barely matters. Conversation is the big cost (EdAcc US 26% vs VCTK US 1.4%); Nigerian (33%),
-  Kenyan (38-41%) and heavy L2 (28%) have half or more clips over 30%. Next: make the recap say less for
-  them (garble strictness, one pair), and measure `--context Harsh` and the mistakes-kept count.
+  Kenyan (38-41%) and heavy L2 (28%) have half or more clips over 30%. The recap now says less for a poorly
+  heard call (16 Oct, section above). Next: measure `--context Harsh` and the mistakes-kept count.
 - Missing: Filipino and Common Voice (viewer filter failed), AfriSpeech Hausa (viewer 500).
 
 ## n-best for intent turns (9 Oct; accents_narrowing_raw_text.md P3)
@@ -856,8 +878,8 @@ Pending decisions:
   Intelligence), Smarter (Qwen3-4B, 2.5 GB, optional).
 - 13 characters, all VRoid-based (see Characters below). Every character's voice is downloaded on
   the first call, so later calls work offline.
-- Mac app (`~/Developer/english-partner`, main) is in sync with iOS as of iOS `39e506d`
-  (Mac `50535e2`, 15 Oct), except the 3 Oct brain quality rules and englishCheck line and the "Global calls"
+- Mac app (`~/Developer/english-partner`, main) is in sync with iOS as of iOS `e31374c`
+  (Mac `ac404cb`, 17 Oct), except the 3 Oct brain quality rules and englishCheck line and the "Global calls"
   label (see their sections). Every iOS change gets ported there (see the memory rule / ask Claude).
 - Landing page: https://saybol.pages.dev (Cloudflare Pages project `saybol`, D1 `saybol-waitlist`).
   Deploy with `site/deploy.sh`.

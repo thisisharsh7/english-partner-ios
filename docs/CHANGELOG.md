@@ -3,6 +3,12 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 17 Oct 2026
+
+- When Saybol clearly struggled to hear you in a call (a third of your lines came out garbled), the recap
+  says less: at most one "say it better" pair, and only from a line that was heard clearly from start to
+  end. A fix to a misheard line only made nonsense look right. Same on the Mac.
+
 ## 15 Oct 2026
 
 - For testing: one command keeps a real call from the iPhone (its console with timings, the practice numbers and
