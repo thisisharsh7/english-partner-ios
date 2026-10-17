@@ -276,6 +276,7 @@ struct CheckCorrections {
         var outcomes: [Int: Outcome] = [:]
         let start = Date()
         var contexts: [String] = []
+        var calls = 0, poorCalls: [String] = []  // spoken: chunks judged poorly heard (strict recap, one pair)
         for i in items where !contexts.contains(i.context) { contexts.append(i.context) }
         for ctx in contexts {
             let group = items.filter { $0.context == ctx }
@@ -304,7 +305,11 @@ struct CheckCorrections {
                         if !spoken, SayBetter.isFix(said: p.said, better: p.better) { outcomes[it.id, default: Outcome()].final = p.better }
                     }
                     if spoken {
-                        for p in SayBetter.sift(raw, isWord: LessonJudge.isWord).pairs {
+                        // As LessonJudge.sayItBetter: a poorly heard call gets the strict filter and one pair.
+                        let strict = SayBetter.poorlyHeard(chunk.map(\.text), isWord: LessonJudge.isWord)
+                        calls += 1
+                        if strict { poorCalls.append(ctx) }
+                        for p in SayBetter.sift(raw, isWord: LessonJudge.isWord, strict: strict).pairs {
                             guard let it = chunk.first(where: { $0.text == p.line }) else { continue }
                             outcomes[it.id, default: Outcome()].final = p.better
                             outcomes[it.id, default: Outcome()].shownSaid = p.said
@@ -351,6 +356,7 @@ struct CheckCorrections {
             print("| recall on fix lines | \(valid)/\(fixes) = \(pct(valid, fixes)) | - |")
             print("| false corrections on fine lines (shown) | \(falseFine)/\(fines) | <= 1 |")
             print("| model failures | \(LessonJudge.modelFailures) | 0 |")
+            print("| poorly heard calls (strict recap) | \(poorCalls.count)/\(calls)\(poorCalls.isEmpty ? "" : ": " + poorCalls.joined(separator: ", ")) | - |")
             print("\nfailures:")
             for f in failures { print("  " + f) }
             // Recall floor: twice what a brain that does nothing gets (code alone: 2/16 = 12%); provisional
