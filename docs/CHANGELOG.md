@@ -3,6 +3,12 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 18 Oct 2026
+
+- The Smarter brain is offered only on iPhones with 8 GB of memory, so nobody downloads 2.5 GB that can never
+  load. If Smarter can't load on a call, the call carries on with Standard (Basic without Apple Intelligence)
+  and a short notice, instead of failing to start.
+
 ## 17 Oct 2026
 
 - When Saybol clearly struggled to hear you in a call (a third of your lines came out garbled), the recap

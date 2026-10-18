@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import call_summary  # noqa: E402
 
 CALLS = os.path.join(ROOT, "tests", "calls")
-MIN_CHECKS = 95
+MIN_CHECKS = 100
 failures, checks = [], 0
 
 
@@ -33,11 +33,11 @@ bad = call_summary.summarise(os.path.join(CALLS, "bad-missed-words"))
 want_good = {"lines": 31, "calls": 1, "turns": 4, "maya": 5, "turn_started": 2, "early": 1, "pause": 1, "pause_empty": 0,
              "bargein_stop": 1, "cut_off": 1, "echo_retry": 0, "drops": 0, "errors": 0, "tap_first_word": [1.78],
              "first_word": [2.1, 2.3, 1.9], "pacing_wait": [0.9, 1.6], "recap": [3.4], "kokoro": [], "span": 34.1,
-             "learner_to_maya": [1.25, 0.72, 2.15, 0.3], "build": "abc1234", "practice_calls": 1,
+             "learner_to_maya": [1.25, 0.72, 2.15, 0.3], "smarter_load": [], "smarter_free": [], "build": "abc1234", "practice_calls": 1,
              "routes": {"brain": 3, "repeat": 1}, "log_seconds": 25, "log_bargeIns": 1, "log_firstWord": 2.1}
-want_bad = {"lines": 22, "turns": 1, "maya": 2, "pause_empty": 1, "unheard": 2, "early_dropped": 1, "ignored_fillers": 1,
-            "ignored_no_words": 1, "ignored_echo": 0, "bargein_ignored": 1, "drops": 6, "errors": 1, "echo_retry": 1,
-            "route_change": 1, "kokoro": [9.8], "tap_first_word": [12.9], "first_token": [], "span": 43.6,
+want_bad = {"lines": 24, "turns": 1, "maya": 2, "pause_empty": 1, "unheard": 2, "early_dropped": 1, "ignored_fillers": 1,
+            "ignored_no_words": 1, "ignored_echo": 0, "bargein_ignored": 1, "drops": 6, "errors": 2, "echo_retry": 1,
+            "route_change": 1, "kokoro": [9.8], "smarter_load": [0.62], "smarter_free": [(3400, 3380)], "tap_first_word": [12.9], "first_token": [], "span": 43.6,
             "build": "def5678 (uncommitted changes)", "practice_calls": 1, "routes": {"brain": 1}, "log_droppedTurns": 2}
 for name, got, want in (("good", good, want_good), ("bad-missed-words", bad, want_bad)):
     for key, value in want.items():
@@ -61,6 +61,7 @@ check("Wait, one thing" not in out and "mangoes" not in out.lower(), "the summar
 rc, out = summary(os.path.join(CALLS, "good"), os.path.join(CALLS, "bad-missed-words"))
 row = next((line for line in out.splitlines() if "drops (all below)" in line), "")
 check(rc == 0 and row.split()[-1] == "+6", f"side by side shows the drops difference: {row!r}")
+check("3400 -> 3380 MB" in out and "correct format" not in out, "side by side shows free memory around the Smarter load")
 rc, out = summary(os.path.join(CALLS, "nowhere"))
 check(rc == 2, f"a missing folder is a usage error: rc {rc}")
 

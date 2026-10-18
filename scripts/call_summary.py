@@ -48,6 +48,7 @@ ERRORS = [
     ("voice failed", r"^voice failed on piece", 'print("voice failed on piece'),
     ("hints failed", r"^hints: generation failed", 'print("hints: generation failed'),
     ("audio gave up", r"^audio: gave up", 'print("audio: gave up'),
+    ("Smarter couldn't load", r"^brain: Smarter couldn't load", 'print("brain: Smarter couldn\'t load'),
     ("not saved", r"^(progress|practice log) not saved", 'not saved: \\(error)")'),
 ]
 # (key, label, regex whose first group is seconds, Swift source text)
@@ -60,8 +61,11 @@ TIMINGS = [
     ("first_token", "brain first token", r"^timing: brain first token ([\d.]+) s", '"timing: brain first token %.2f s'),
     ("warm_up", "warm-up", r"^timing: warm-up ([\d.]+) s", '"timing: warm-up %.2f s, free memory'),
     ("kokoro", "Kokoro load", r"^timing: Kokoro load ([\d.]+) s", '"timing: Kokoro load %.2f s'),
+    ("smarter_load", "Smarter load", r"^timing: Smarter load ([\d.]+) s", '"timing: Smarter load %.2f s, free memory'),
     ("recap", "recap ready", r"^timing: recap ready ([\d.]+) s", '"timing: recap ready %.1f s'),
 ]
+# Free memory (MB) before and after a Smarter load, from the same line (small_model_code_does_the_work.md 1).
+SMARTER_FREE = re.compile(r"^timing: Smarter load [\d.]+ s, free memory (\d+) -> (\d+) MB")
 STAMP = re.compile(r"^\+(\d+(?:\.\d+)?) (.*)$")
 PRACTICE_KEYS = ["seconds", "spoken", "turns", "replies", "firstWord", "replyAfter", "bargeIns", "droppedTurns",
                  "echoRetries", "hintsGenerated", "hintsOpened"]
@@ -127,6 +131,7 @@ def summarise(folder):
     s["errors"] = sum(1 for _, text in log for _, rx, _ in ERRORS if re.search(rx, text))
     for key, _, rx, _ in TIMINGS:
         s[key] = [float(m.group(1)) for _, text in log if (m := re.search(rx, text))]
+    s["smarter_free"] = [(int(m.group(1)), int(m.group(2))) for _, text in log if (m := SMARTER_FREE.search(text))]
     stamps = [t for t, _ in log if t is not None]
     s["span"] = round(stamps[-1] - stamps[0], 1) if len(stamps) > 1 else None
     # Learner line to her next line, from the capture's own timestamps (0 when the console had none).
@@ -172,6 +177,8 @@ def rows(s):
     out += [("errors", s["errors"])]
     out += [(label + " p50 / p90", timing(s[key])) for key, label, *_ in TIMINGS]
     out += [("learner line to her line p50 / p90", timing(s["learner_to_maya"]))]
+    low = min(s["smarter_free"], key=lambda ba: ba[1], default=None)
+    out += [("free memory around Smarter load (lowest)", f"{low[0]} -> {low[1]} MB" if low else "-")]
     pc = s["practice_calls"]
     out += [("practice_log calls", "missing" if pc is None else pc)]
     out += [("  log " + k, "-" if s["log_" + k] is None else s["log_" + k]) for k in PRACTICE_KEYS]
