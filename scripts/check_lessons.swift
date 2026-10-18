@@ -8,7 +8,7 @@ import Foundation
 @main
 struct CheckLessons {
     static var failures = 0, checks = 0
-    static let minChecks = 32487  // the cases this file has today; raise it when adding some
+    static let minChecks = 32502  // the cases this file has today; raise it when adding some
 
     static func expect(_ ok: Bool, _ what: String, line: Int = #line) {
         checks += 1
@@ -1415,6 +1415,37 @@ struct CheckLessons {
         expect(!Remembered.forgetKeys.contains(Coach.seenKey) && !Remembered.forgetKeys.contains(Coach.dayKey),
                "coach: Forget keeps the coach flags")
         cdefs.removePersistentDomain(forName: "check.coach")
+
+        // Brain and phone memory (BrainPick, small_model_code_does_the_work.md 1): Smarter only with ~8 GB, and a
+        // Smarter that can't load falls back to Standard (Basic without Apple Intelligence), never ends the call.
+        let gb8: UInt64 = 7_500_000_000, gb6: UInt64 = 5_600_000_000
+        expect(BrainPick.offersSmarter(physicalMemory: gb8) && !BrainPick.offersSmarter(physicalMemory: gb6),
+               "brain pick: Smarter offered on an 8 GB phone, hidden on a 6 GB one")
+        expect(!BrainPick.offersSmarter(physicalMemory: 6_999_999_999) && BrainPick.offersSmarter(physicalMemory: 7_000_000_000),
+               "brain pick: the line is about 7 GB")
+        func pick(smarter: Bool = true, ready: Bool = true, mem: UInt64 = gb8, apple: Bool = true, basic: Bool = false,
+                  failed: Bool = false) -> BrainPick.Kind? {
+            BrainPick.choose(wantsSmarter: smarter, smarterReady: ready, physicalMemory: mem, apple: apple, basicReady: basic,
+                             smarterFailed: failed)
+        }
+        expect(pick() == .smarter, "brain pick: Smarter chosen, downloaded, 8 GB: Smarter")
+        expect(pick(failed: true) == .standard, "brain pick: a Smarter load failure falls back to Standard")
+        expect(pick(apple: false, basic: true, failed: true) == .basic, "brain pick: ... or to Basic without Apple Intelligence")
+        expect(pick(apple: false, basic: false, failed: true) == nil, "brain pick: no brain at all only when neither can run")
+        expect(pick(mem: gb6) == .standard && pick(mem: gb6, apple: false, basic: true) == .basic,
+               "brain pick: a saved Smarter choice on a 6 GB phone uses Standard/Basic")
+        expect(pick(ready: false) == .standard && pick(ready: false, apple: false, basic: true) == .basic,
+               "brain pick: Smarter not downloaded yet: Standard/Basic")
+        expect(pick(smarter: false) == .standard && pick(smarter: false, apple: false, basic: true) == .basic
+               && pick(smarter: false, apple: false) == nil, "brain pick: Standard, Basic, or nothing without Smarter")
+        expect(pick(smarter: false, apple: false, basic: true, failed: true) == .basic, "brain pick: a failure flag without Smarter changes nothing")
+        expect(BrainPick.fallbackNotice(.standard, noRoom: true) == "Using Standard: not enough memory for Smarter."
+               && BrainPick.fallbackNotice(.basic, noRoom: false).hasPrefix("Using Basic:"), "brain pick: the notice names the brain used")
+        for kind in [BrainPick.Kind.standard, .basic] {
+            for noRoom in [true, false] {
+                expect(BrainPick.fallbackNotice(kind, noRoom: noRoom).count <= 50, "brain pick: notice fits 375 pt")
+            }
+        }
 
         // A check that ran fewer cases than it has (an emptied list, a skipped block) fails.
         print("\(checks) checks")

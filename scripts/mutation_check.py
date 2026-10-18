@@ -149,6 +149,11 @@ MUTATIONS = [
      r'STAMP = re.compile(r"^\+(\d+(?:\.\d+)?) (.*)$")', r'STAMP = re.compile(r"^\+(\d+) (.*)$")', "check_call_summary", True),
     ("call_summary counts no drops", "scripts/call_summary.py",
      's["drops"] = sum(s[key] for key, *_ in DROPS)', 's["drops"] = 0', "check_call_summary", False),
+    # Added with the brain and phone memory pick (small_model_code_does_the_work.md 1).
+    ("a Smarter load failure ends the call", "EnglishPartner/BrainPick.swift", "if !smarterFailed { return .smarter }",
+     "if !smarterFailed { return .smarter } else { return nil }", "check_lessons", False),
+    ("Smarter offered on every phone", "EnglishPartner/BrainPick.swift",
+     *early("static func offersSmarter(physicalMemory: UInt64) -> Bool {", "true"), "check_lessons", False),
 ]
 
 # Mutations a check can't catch yet: name -> "reason (date)". Empty since 9 Oct 2026.

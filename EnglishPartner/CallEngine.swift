@@ -38,9 +38,15 @@ final class CallEngine {
     }
     enum BrainChoice: String { case standard, smarter }
     /// Remembered across launches (it used to reset to Standard every time the app restarted).
-    var brainChoice = BrainChoice(rawValue: UserDefaults.standard.string(forKey: "brain") ?? "") ?? .standard {
+    /// A phone too small for Smarter never keeps it: Settings doesn't offer it there (BrainPick).
+    var brainChoice = {
+        let saved = BrainChoice(rawValue: UserDefaults.standard.string(forKey: "brain") ?? "") ?? .standard
+        return saved == .smarter && !CallEngine.offersSmarter ? .standard : saved
+    }() {
         didSet { UserDefaults.standard.set(brainChoice.rawValue, forKey: "brain") }
     }
+    /// This phone has the memory for Smarter at all (about 8 GB); checked again for room at each call.
+    static var offersSmarter: Bool { BrainPick.offersSmarter(physicalMemory: ProcessInfo.processInfo.physicalMemory) }
     /// Which brain this call is actually using, shown in the call header.
     var usingSmarter = false
 
@@ -326,10 +332,14 @@ final class CallEngine {
         coachCallIndex = PracticeLogStore.shared.log.calls.count
         do {
             notice = nil
-            let useSmarter = brainChoice == .smarter && ModelStore.shared.state == .ready
+            let brainFor = { (failed: Bool) in
+                BrainPick.choose(wantsSmarter: self.brainChoice == .smarter, smarterReady: ModelStore.shared.state == .ready,
+                                 physicalMemory: ProcessInfo.processInfo.physicalMemory, apple: Self.appleBrainAvailable,
+                                 basicReady: ModelStore.basic.state == .ready, smarterFailed: failed)
+            }
+            let useSmarter = brainFor(false) == .smarter
             // No Apple Intelligence on this phone: the Basic brain (downloaded once) instead.
-            let useBasic = !useSmarter && !Self.appleBrainAvailable
-            if useBasic && ModelStore.basic.state != .ready {
+            if brainFor(false) == nil {
                 phase = .failed(Self.appleBrainProblem)
                 return
             }
@@ -425,12 +435,26 @@ final class CallEngine {
                 if os_proc_available_memory() > 3_200_000_000 || llamaBrain != nil {
                     phase = .loading("Loading the Smarter brain…")
                     let path = ModelStore.shared.fileURL.path
+                    let t0 = Date(), free = os_proc_available_memory()
                     llamaBrain = nil
-                    llamaBrain = try await Task.detached { try LlamaBrain(modelPath: path, name: name, goal: brainNote, greeting: greeting) }.value
-                    brain = llamaBrain
-                    usingSmarter = true
-                } else {
-                    notice = "Using \(Self.appleBrainAvailable ? "Standard" : "Basic"): not enough memory for Smarter."
+                    do {
+                        // `-forceSmarterFail YES` makes the load throw, to test the fall back on the phone.
+                        if UserDefaults.standard.bool(forKey: "forceSmarterFail") { throw CocoaError(.fileReadCorruptFile) }
+                        llamaBrain = try await Task.detached { try LlamaBrain(modelPath: path, name: name, goal: brainNote, greeting: greeting) }.value
+                        brain = llamaBrain
+                        usingSmarter = true
+                    } catch {
+                        // Never end the call over it: Standard (or Basic) with a notice (BrainPick).
+                        llamaBrain = nil
+                        let fallback = brainFor(true)
+                        print("brain: Smarter couldn't load (\(error.localizedDescription)), using \(fallback?.rawValue ?? "nothing")")
+                        if let fallback { notice = BrainPick.fallbackNotice(fallback, noRoom: false) }
+                    }
+                    print(String(format: "timing: Smarter load %.2f s, free memory %d -> %d MB%@", Date().timeIntervalSince(t0),
+                                 free / 1_000_000, os_proc_available_memory() / 1_000_000, usingSmarter ? "" : " (failed)"))
+                } else if let fallback = brainFor(true) {
+                    print("brain: no room for Smarter (free memory \(os_proc_available_memory() / 1_000_000) MB), using \(fallback.rawValue)")
+                    notice = BrainPick.fallbackNotice(fallback, noRoom: true)
                 }
             } else {
                 llamaBrain = nil  // free its memory

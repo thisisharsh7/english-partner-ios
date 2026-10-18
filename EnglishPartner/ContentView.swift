@@ -523,11 +523,16 @@ struct ContentView: View {
             Form {
                 Section {
                     // Without Apple Intelligence, the first choice is the downloadable Basic brain.
-                    Picker("Brain", selection: $call.brainChoice) {
-                        Text(apple ? "Standard" : "Basic").tag(CallEngine.BrainChoice.standard)
-                        Text("Smarter").tag(CallEngine.BrainChoice.smarter)
+                    // Smarter only on phones with about 8 GB: elsewhere its 2.5 GB could never load (BrainPick).
+                    if CallEngine.offersSmarter {
+                        Picker("Brain", selection: $call.brainChoice) {
+                            Text(apple ? "Standard" : "Basic").tag(CallEngine.BrainChoice.standard)
+                            Text("Smarter").tag(CallEngine.BrainChoice.smarter)
+                        }
+                        .pickerStyle(.menu)
+                    } else {
+                        LabeledContent("Brain", value: apple ? "Standard" : "Basic")
                     }
-                    .pickerStyle(.menu)
                     if call.brainChoice == .smarter {
                         downloadControls(models, fallback: apple ? "Standard" : "Basic")
                     } else if !apple {
