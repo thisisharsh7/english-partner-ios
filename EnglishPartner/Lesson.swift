@@ -207,6 +207,31 @@ struct Lesson: Codable, Identifiable, Hashable {
         return met
     }
 
+    /// Small words that can't show a goal on their own: evidence needs two words beyond these.
+    private static let evidenceFillers: Set<String> = [
+        "i", "im", "you", "youre", "it", "its", "a", "an", "the", "is", "are", "am", "was", "be", "to", "of", "and",
+        "or", "in", "on", "at", "that", "this", "so", "yes", "yeah", "no", "do", "me", "my", "your", "we", "oh",
+        "um", "uh", "okay", "well", "like",
+    ]
+
+    /// The model's words for a goal really are the learner's (small_model_code_does_the_work.md 3.2): `evidence`,
+    /// normalised, appears as a run of whole words in `line`, with at least two words that aren't fillers.
+    static func verified(evidence: String, line: String) -> Bool {
+        let said = normalized(evidence), words = normalized(line)
+        guard said.filter({ !evidenceFillers.contains($0) }).count >= 2, words.count >= said.count else { return false }
+        return (0...(words.count - said.count)).contains { Array(words[$0..<$0 + said.count]) == said }
+    }
+
+    /// The goal check's claims (id plus the learner's exact words) that tick: a real open goal id, and
+    /// evidence that `verified` finds in the learner's line. A model "yes" alone never ticks a goal.
+    static func verifiedGoals(_ claims: [(id: String, evidence: String)], open ids: Set<String>, line: String) -> Set<String> {
+        var done = Set<String>()
+        for claim in claims where ids.contains(claim.id) && verified(evidence: claim.evidence, line: line) {
+            done.insert(claim.id)
+        }
+        return done
+    }
+
     // MARK: - Completion
 
     /// Completed = the time is up (or every goal is done early), the learner spoke enough of it

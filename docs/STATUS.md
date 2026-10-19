@@ -4,7 +4,23 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 19 Oct 2026 (Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 19 Oct 2026 (goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## Goal check backed by evidence (19 Oct; small_model_code_does_the_work.md 3.2)
+
+- The lesson goal check's `@Generable` answer (`GoalCheck.done`, LessonJudge.swift) is now a list of
+  `Done { words, id }`: the learner's exact words, written before the id, for each goal the model says the line
+  does. Code ticks a goal only through `Lesson.verifiedGoals` (an open goal id, and `Lesson.verified`: the words,
+  normalised like the keyword goals, appear as a run of whole words in the learner's line, with 2+ words outside
+  a small filler list). A model "yes" alone never ticks a goal; a claim that fails logs
+  `goal check: not ticked, words not in the line: <ids>`. Keyword goals are unchanged.
+- 43 asserts in check_lessons, including every judged goal's own "Try:" line passing the two-word floor;
+  mutations "goal evidence not checked", "goal evidence skips the filler floor" KILLED.
+- Mac (19 Oct): the same `lesson.verified` / `verified_goals` in lesson.py with the same asserts in test_lessons
+  and 2 mutation rows KILLED. The Mac's goals tick by keyword only (no model goal check yet), so it's unused there.
+- **Not yet tried on the phone or with Apple's model** (no goal-check eval exists). Next: watch the
+  `goal check: not ticked` line in captured lesson calls; a judged goal that never ticks means the model's quote
+  drifts from the transcript.
 
 ## Smarter and phone memory (18-19 Oct; small_model_code_does_the_work.md 1)
 

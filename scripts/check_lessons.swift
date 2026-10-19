@@ -8,7 +8,7 @@ import Foundation
 @main
 struct CheckLessons {
     static var failures = 0, checks = 0
-    static let minChecks = 32502  // the cases this file has today; raise it when adding some
+    static let minChecks = 32545  // the cases this file has today; raise it when adding some
 
     static func expect(_ ok: Bool, _ what: String, line: Int = #line) {
         checks += 1
@@ -1415,6 +1415,38 @@ struct CheckLessons {
         expect(!Remembered.forgetKeys.contains(Coach.seenKey) && !Remembered.forgetKeys.contains(Coach.dayKey),
                "coach: Forget keeps the coach flags")
         cdefs.removePersistentDomain(forName: "check.coach")
+
+        // Goal check backed by evidence (small_model_code_does_the_work.md 3.2): the model's quote must be the learner's.
+        let gline = "Umm, my name is Harsh, and I'm from Pune."
+        expect(Lesson.verified(evidence: "my name is Harsh", line: gline), "goal evidence: an exact quote holds")
+        expect(Lesson.verified(evidence: "My name is Harsh.", line: "umm my name is harsh and im from pune"),
+               "goal evidence: case and punctuation don't matter")
+        expect(Lesson.verified(evidence: "I’m from Pune", line: gline), "goal evidence: curly apostrophes normalise")
+        expect(!Lesson.verified(evidence: "my name is Rahul", line: gline), "goal evidence: words not in the line don't hold")
+        expect(!Lesson.verified(evidence: "I'm from Delhi", line: gline), "goal evidence: a changed word doesn't hold")
+        expect(!Lesson.verified(evidence: "Harsh my name is", line: gline), "goal evidence: the words must be in their order")
+        expect(!Lesson.verified(evidence: "name is Hars", line: gline), "goal evidence: whole words only")
+        expect(!Lesson.verified(evidence: "and I'm", line: gline) && !Lesson.verified(evidence: "yes", line: "Yes."),
+               "goal evidence: fillers alone prove nothing")
+        expect(!Lesson.verified(evidence: "", line: gline), "goal evidence: an empty quote proves nothing")
+        expect(!Lesson.verified(evidence: "my name is Harsh and I'm from Pune today", line: gline), "goal evidence: longer than the line")
+        expect(Lesson.verified(evidence: "How much is it", line: "Okay. How much is it?"), "goal evidence: a short question holds")
+        // Every judged goal's own sample answer (blanks filled) passes, so the two-word floor never blocks a real one.
+        for lesson in catalog.lessons {
+            for goal in lesson.goals where goal.judge {
+                let sample = goal.hint.replacingOccurrences(of: "Try: ", with: "").replacingOccurrences(of: "...", with: "Pune")
+                expect(Lesson.verified(evidence: sample, line: "So, " + sample + " Thanks."), "goal evidence: \(lesson.id)/\(goal.id) sample holds")
+            }
+        }
+        let gids: Set<String> = ["name", "from", "ask"]
+        expect(Lesson.verifiedGoals([("name", "my name is Harsh"), ("from", "I'm from Pune")], open: gids, line: gline) == ["name", "from"],
+               "goal evidence: verified claims tick")
+        expect(Lesson.verifiedGoals([("ask", "What about you?")], open: gids, line: gline).isEmpty,
+               "goal evidence: a claim whose words aren't in the line never ticks")
+        expect(Lesson.verifiedGoals([("name", "my name is Harsh"), ("ask", "and you")], open: gids, line: gline) == ["name"],
+               "goal evidence: one bad claim doesn't sink a good one")
+        expect(Lesson.verifiedGoals([("price", "my name is Harsh")], open: gids, line: gline).isEmpty, "goal evidence: unknown ids drop")
+        expect(Lesson.verifiedGoals([], open: gids, line: gline).isEmpty, "goal evidence: no claims, no ticks")
 
         // Brain and phone memory (BrainPick, small_model_code_does_the_work.md 1): Smarter only with ~8 GB, and a
         // Smarter that can't load falls back to Standard (Basic without Apple Intelligence), never ends the call.

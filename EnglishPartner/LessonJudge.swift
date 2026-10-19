@@ -4,8 +4,16 @@ import NaturalLanguage
 
 @Generable
 struct GoalCheck {
-    @Guide(description: "The ids of the tasks the learner's line clearly does. Empty if none.")
-    var done: [String]
+    @Generable
+    struct Done {
+        // Written before the id, so the model quotes the line first; code checks the quote (Lesson.verified).
+        @Guide(description: "The learner's exact words that do the task, copied from their line.")
+        var words: String
+        @Guide(description: "The id of the task those words do.")
+        var id: String
+    }
+    @Guide(description: "Each task the learner's line clearly does, with their exact words. Empty if none.")
+    var done: [Done]
 }
 
 /// Model checks that run in their own short sessions, so they never use the call's context:
@@ -13,15 +21,20 @@ struct GoalCheck {
 enum LessonJudge {
     static func check(_ goals: [Lesson.Goal], name: String, herLine: String, learnerLine: String) async -> Set<String> {
         let session = LanguageModelSession(instructions: """
-            You check a speaking practice call. Give the ids of the tasks that the learner's line \
-            clearly does. If it doesn't clearly do a task, leave it out.
+            You check a speaking practice call. For each task that the learner's line clearly does, copy \
+            the learner's exact words that do it, then give the task's id. If it doesn't clearly do a task, \
+            leave it out.
             """)
         let tasks = goals.map { "\($0.id): \(Lesson.named($0.text, name))" }.joined(separator: "\n")
         let prompt = "Tasks:\n\(tasks)\n\nThe other person said: \(herLine)\nThe learner said: \(learnerLine)"
         do {
             let answer = try await session.respond(to: prompt, generating: GoalCheck.self,
                                                    options: GenerationOptions(temperature: 0))
-            return Set(answer.content.done).intersection(goals.map(\.id))
+            let claims = answer.content.done.map { (id: $0.id, evidence: $0.words) }
+            let done = Lesson.verifiedGoals(claims, open: Set(goals.map(\.id)), line: learnerLine)
+            let unproven = Set(claims.map(\.id)).intersection(goals.map(\.id)).subtracting(done)
+            if !unproven.isEmpty { print("goal check: not ticked, words not in the line: \(unproven.sorted().joined(separator: ", "))") }
+            return done
         } catch {
             print("goal check failed: \(error)")
             return []

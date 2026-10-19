@@ -154,6 +154,11 @@ MUTATIONS = [
      "if !smarterFailed { return .smarter } else { return nil }", "check_lessons", False),
     ("Smarter offered on every phone", "EnglishPartner/BrainPick.swift",
      *early("static func offersSmarter(physicalMemory: UInt64) -> Bool {", "true"), "check_lessons", False),
+    # Added with the goal check backed by evidence (small_model_code_does_the_work.md 3.2).
+    ("goal evidence not checked", L, "for claim in claims where ids.contains(claim.id) && verified(evidence: claim.evidence, line: line) {",
+     "for claim in claims where ids.contains(claim.id) {", "check_lessons", False),
+    ("goal evidence skips the filler floor", L, "guard said.filter({ !evidenceFillers.contains($0) }).count >= 2, words.count >= said.count",
+     "guard !said.isEmpty, words.count >= said.count", "check_lessons", False),
 ]
 
 # Mutations a check can't catch yet: name -> "reason (date)". Empty since 9 Oct 2026.
