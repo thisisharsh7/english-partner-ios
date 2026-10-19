@@ -3,6 +3,11 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 19 Oct 2026
+
+- On a Mac with 16 GB of memory or more, Saybol starts with the Qwen3 4B brain instead of Llama 3B. Your own
+  choice in Settings still wins.
+
 ## 18 Oct 2026
 
 - The Smarter brain is offered only on iPhones with 8 GB of memory, so nobody downloads 2.5 GB that can never

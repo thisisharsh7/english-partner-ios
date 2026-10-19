@@ -4,9 +4,9 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 18 Oct 2026 (Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 19 Oct 2026 (Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
 
-## Smarter and phone memory (18 Oct; small_model_code_does_the_work.md 1)
+## Smarter and phone memory (18-19 Oct; small_model_code_does_the_work.md 1)
 
 - `BrainPick` (BrainPick.swift, pure): `offersSmarter(physicalMemory:)` is true from 7 GB (8 GB iPhones report
   ~7.5 GB, 6 GB ones ~5.6 GB); `choose(wantsSmarter:smarterReady:physicalMemory:apple:basicReady:smarterFailed:)`
@@ -20,6 +20,9 @@ Last updated: 18 Oct 2026 (Smarter and phone memory; poorly heard recap; call ca
   shows it as "Smarter load" p50/p90 and "free memory around Smarter load (lowest)", and counts "Smarter
   couldn't load" as an error (fixture: bad-missed-words). 15 asserts in check_lessons; mutations "a Smarter load
   failure ends the call", "Smarter offered on every phone" KILLED.
+- Mac (19 Oct): `brain_pick.default_model(sysctl hw.memsize)` picks the first brain (Llama 1B below 7.5 GB,
+  Llama 3B on 8 GB, Qwen3 4B from 15 GB); the learner's choice in Settings still wins. `scripts/test_brain_pick.py`;
+  mutation "default brain ignores memory" KILLED.
 - **Not yet tried on the phone.** Next: read the free-memory line from captured Smarter calls and set the
   3.2 GB threshold from file size + KV cache + margin (recommendation 1.3); a memory-pressure log.
 
