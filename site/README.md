@@ -22,6 +22,8 @@ from `Lessons/lessons.json` word for word; every `better` line must be exactly w
 (Lesson.swift) makes of that answer, and answers without one must get none (run the rules on them).
 The FAQ and other copy are in `index.html`; regenerate the FAQPage JSON-LD in its `<head>` when the FAQ changes.
 Every number on the page has a "?" link to `numbers.html` (/numbers): update its date and facts with the page.
+`measure.html` (/measure, linked from the footer and privacy.html) copies the accent and tips test numbers from
+docs/STATUS.md word for word: update it and its date when they change there, and never add a number STATUS doesn't have.
 `llms.txt` repeats the facts for AI assistants. "How a call works" still shows rebuilt small-talk screens:
 replace them with real lesson captures (TODO in index.html). `main.js` can play pre-rendered voice lines from
 `assets/voice/<key>.m4a` if `window.SAYBOL_VOICE` lists them; none are rendered yet, so Sound uses the browser's voice.

@@ -4,7 +4,14 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 19 Oct 2026 (goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 20 Oct 2026 (how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## "How we measure" page (20 Oct; moats_when_code_is_cheap.md 6.4)
+
+- site/measure.html (/measure, dated 20 Oct): the accent WER table (9 Oct), the poorly heard calibration, the
+  tips numbers (3 Oct quick eval before -> after, the 6 Oct recheck, the spoken.json stub numbers of 16-17 Oct)
+  copied from this file, the scripts that reproduce them, and what's untested. Linked from the site footer and
+  privacy.html. **Not deployed.** When these numbers change here, change the page and its date too.
 
 ## Goal check backed by evidence (19 Oct; small_model_code_does_the_work.md 3.2)
 

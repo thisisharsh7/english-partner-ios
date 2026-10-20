@@ -3,6 +3,12 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 20 Oct 2026
+
+- The website has a "How we measure" page: how well Saybol hears different accents, how its "Better" tips
+  are tested, the scripts to check it yourself, and what hasn't been tested. Linked from the footer and the
+  privacy page.
+
 ## 19 Oct 2026
 
 - A lesson goal judged by the on-device model now ticks only when the model quotes words you really said in
