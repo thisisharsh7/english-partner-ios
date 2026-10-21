@@ -8,7 +8,7 @@ import Foundation
 @main
 struct CheckLessons {
     static var failures = 0, checks = 0
-    static let minChecks = 32545  // the cases this file has today; raise it when adding some
+    static let minChecks = 32551  // the cases this file has today; raise it when adding some
 
     static func expect(_ ok: Bool, _ what: String, line: Int = #line) {
         checks += 1
@@ -646,6 +646,21 @@ struct CheckLessons {
         tipped.note = nil
         tipped.lesson = CallRecap.LessonPart(lesson: tmay, completed: false, goalsMet: [], next: nil, nextDeclined: false)
         expect(tipped.noteLine == nil, "no tip with Next time goals")
+        // "How did your interview go?" (moats_when_code_is_cheap.md 6.5): a finished interview lesson only, opt-in mailto.
+        expect(tipped.interviewFeedback == nil, "feedback: not after an unfinished interview lesson")
+        tipped.lesson = CallRecap.LessonPart(lesson: tmay, completed: true, goalsMet: [], next: nil, nextDeclined: false)
+        tipped.transcript = [.init(fromLearner: true, text: "I worked at Infosys for two years.")]
+        let fb = tipped.interviewFeedback
+        expect(fb?.scheme == "mailto" && fb?.absoluteString.hasPrefix("mailto:\(CallRecap.feedbackAddress)?") == true,
+               "feedback: a mailto to the owner after a finished interview lesson")
+        expect(fb.map { !$0.absoluteString.contains("Infosys") && !$0.absoluteString.contains("Maya") } == true,
+               "feedback: nothing from the call goes in the mail")
+        tipped.lesson = CallRecap.LessonPart(lesson: catalog.lesson("b2-hr-round")!, completed: true, goalsMet: [], next: nil, nextDeclined: false)
+        expect(tipped.interviewFeedback != nil, "feedback: the HR round counts")
+        tipped.lesson = CallRecap.LessonPart(lesson: cafe, completed: true, goalsMet: [], next: nil, nextDeclined: false)
+        expect(tipped.interviewFeedback == nil, "feedback: not after other lessons")
+        tipped.lesson = nil
+        expect(tipped.interviewFeedback == nil, "feedback: not after free talk")
         expect(catalog.lesson("b1-ielts-part1")!.coachesLength && catalog.lesson("b2-hr-round")!.coachesLength && !cafe.coachesLength, "interview and IELTS lessons note length")
         for (learner, reply) in Persona.boundaries + Persona.honest + Persona.examples {
             expect(reply.firstMatch(of: PraiseGate.filler) == nil, "example reply doesn't open with a filler: \(learner)")

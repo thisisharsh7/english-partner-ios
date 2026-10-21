@@ -249,6 +249,20 @@ struct CallRecap: Identifiable {
         return .tryAgain
     }
 
+    /// Where opt-in feedback goes (the owner's address, as in Report This Reply).
+    static let feedbackAddress = "9u.harsh@gmail.com"
+
+    /// "How did your interview go?" (moats_when_code_is_cheap.md 6.5): a mailto under a finished interview
+    /// lesson's recap only. It opens the learner's own Mail app with a subject and a blank question, nothing
+    /// from the call, and nothing is sent unless they press Send, so the label stays Data Not Collected.
+    var interviewFeedback: URL? {
+        guard let lesson, lesson.completed, lesson.lesson.isInterview else { return nil }
+        var c = URLComponents(string: "mailto:\(Self.feedbackAddress)")
+        c?.queryItems = [URLQueryItem(name: "subject", value: "Saybol: how my interview went"),
+                         URLQueryItem(name: "body", value: "How did your interview go? Did the practice help?\n\n")]
+        return c?.url
+    }
+
     /// Plain text buttons under it.
     var secondary: [Action] {
         guard lesson != nil else { return [] }

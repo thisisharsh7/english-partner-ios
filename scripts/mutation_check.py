@@ -159,6 +159,10 @@ MUTATIONS = [
      "for claim in claims where ids.contains(claim.id) {", "check_lessons", False),
     ("goal evidence skips the filler floor", L, "guard said.filter({ !evidenceFillers.contains($0) }).count >= 2, words.count >= said.count",
      "guard !said.isEmpty, words.count >= said.count", "check_lessons", False),
+    # Added with the opt-in interview feedback link (moats_when_code_is_cheap.md 6.5).
+    ("interview feedback after every recap", "EnglishPartner/Recap.swift",
+     "guard let lesson, lesson.completed, lesson.lesson.isInterview else { return nil }",
+     "guard let lesson else { return nil }", "check_lessons", False),
 ]
 
 # Mutations a check can't catch yet: name -> "reason (date)". Empty since 9 Oct 2026.

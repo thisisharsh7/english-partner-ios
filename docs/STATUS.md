@@ -4,7 +4,18 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 20 Oct 2026 (how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 21 Oct 2026 (interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## "How did your interview go?" link (21 Oct; moats_when_code_is_cheap.md 6.5)
+
+- `CallRecap.interviewFeedback` (Recap.swift, pure): a mailto to `CallRecap.feedbackAddress` (the owner's,
+  as in Report This Reply) with a subject and a blank question, only after a finished interview lesson
+  (`Lesson.isInterview`: Tell me about yourself, HR round). RecapView shows it as one caption link under the
+  footer line, no new card (details budget). Nothing from the call goes in it and nothing is sent unless the
+  learner sends it, so the label stays Data Not Collected; privacy.html (dated 21 Oct) and testflight.md say so.
+- 6 asserts in check_lessons; mutation "interview feedback after every recap" KILLED.
+- **Not yet tried on the phone** (look at 375 pt, Mail opening). The index page's privacy table doesn't list it
+  yet (it sends nothing by itself).
 
 ## "How we measure" page (20 Oct; moats_when_code_is_cheap.md 6.4)
 

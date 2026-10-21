@@ -41,6 +41,13 @@ struct CallRecapView: View {
                 Text("Practice feedback from on-device AI. It can be wrong, and it isn't a score.")
                     .font(.caption).foregroundStyle(.white.opacity(0.5))
                     .frame(maxWidth: .infinity, alignment: .leading)
+                // Opt-in, in the footer (details budget: no new card): opens Mail, sends nothing by itself.
+                if let mail = recap.interviewFeedback {
+                    Link("How did your interview go? Tell us", destination: mail)
+                        .font(.caption.weight(.medium)).foregroundStyle(.white.opacity(0.8))
+                        .frame(minHeight: 44).padding(.top, -16)
+                        .accessibilityHint("Opens Mail. Nothing is sent unless you send it.")
+                }
             }
             .padding(.horizontal, 20).padding(.top, 24).padding(.bottom, 16)
         }
