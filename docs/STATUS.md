@@ -14,6 +14,9 @@ Last updated: 21 Oct 2026 (interview feedback link; how we measure page; goal ch
   footer line, no new card (details budget). Nothing from the call goes in it and nothing is sent unless the
   learner sends it, so the label stays Data Not Collected; privacy.html (dated 21 Oct) and testflight.md say so.
 - 6 asserts in check_lessons; mutation "interview feedback after every recap" KILLED.
+- Mac (21 Oct): `recap.interview_feedback(part)` (same rule, `recap.FEEDBACK_ADDRESS`) as `feedback_mail` in
+  `recap.build`; the web recap shows it as `#recapMail` under the footer (target _blank, so the app's window
+  hands it to Mail). Same asserts in test_lessons; the same mutation row KILLED.
 - **Not yet tried on the phone** (look at 375 pt, Mail opening). The index page's privacy table doesn't list it
   yet (it sends nothing by itself).
 

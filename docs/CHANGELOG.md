@@ -6,7 +6,8 @@ people would notice (the full list is `git log`).
 ## 21 Oct 2026
 
 - After you finish an interview lesson, the recap has a small "How did your interview go? Tell us" link. It
-  opens your own Mail app; nothing is sent unless you send it, and nothing from your call is in it.
+  opens your own Mail app; nothing is sent unless you send it, and nothing from your call is in it. Same on
+  the Mac.
 
 ## 20 Oct 2026
 
