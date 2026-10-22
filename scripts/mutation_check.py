@@ -163,6 +163,9 @@ MUTATIONS = [
     ("interview feedback after every recap", "EnglishPartner/Recap.swift",
      "guard let lesson, lesson.completed, lesson.lesson.isInterview else { return nil }",
      "guard let lesson else { return nil }", "check_lessons", False),
+    # Added with the recap's "not sure" path (small_model_code_does_the_work.md 3.1).
+    ("recap conflict counts as agreement", L, "if ruled != nil { return .conflict }", "if ruled != nil { return .both }",
+     "check_lessons", False),
 ]
 
 # Mutations a check can't catch yet: name -> "reason (date)". Empty since 9 Oct 2026.

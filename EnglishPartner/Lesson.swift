@@ -454,6 +454,22 @@ struct SayBetter: Hashable {
         return dropped.allSatisfy { word in added.contains { related(word, $0) } }
     }
 
+    /// Where a recap line's fix comes from (small_model_code_does_the_work.md 3.1): the code rules only (`rule`:
+    /// the model gave no line back for it), the rules and the model agree (`both`: the model copied the ruled
+    /// line or answered OK), the model only (`model`: no rule fired), or a disagreement (`conflict`: the model
+    /// changed a ruled line further, or its edit fails keepsMeaning).
+    enum Source: String, CaseIterable { case rule, both, model, conflict }
+
+    /// The source of one line's fix, nil when nothing changed the line. `said` is the learner's line, `ruled`
+    /// the code rules' fix (nil when no rule fired), `model` the model's line for what it was shown (the ruled
+    /// line, else `said`; nil when it gave none). A model line with the same plain words counts as a copy.
+    static func agreement(said: String, ruled: String?, model: String?) -> Source? {
+        let shown = ruled ?? said
+        guard let model, plain(model) != plain(shown) else { return ruled == nil ? nil : (model == nil ? .rule : .both) }
+        if ruled != nil { return .conflict }
+        return keepsMeaning(from: said, to: model) ? .model : .conflict
+    }
+
     /// A fix that brings in something the learner never said: a number or a capitalised name that isn't
     /// in their line, or 3+ new words (grammar words aside) with nothing taken out. Recap pairs with new
     /// facts never show, whatever `isFix` allows on a long line (checks_can_fail.md 5.7).
@@ -936,6 +952,15 @@ struct SayBetter: Hashable {
             pairs.append(SayBetter(said: lines[n - 1], better: fixed))
         }
         return pairs
+    }
+
+    /// The line numbers (1...count) an answer to a numbered list gave a line for, OK or a fix.
+    static func answered(_ text: String, _ count: Int) -> Set<Int> {
+        var out = Set<Int>()
+        for raw in text.split(whereSeparator: \.isNewline) {
+            if let m = String(raw).firstMatch(of: /^[\s*#]*(\d+)[.):]+\**\s*(.+)$/), let n = Int(m.1), n >= 1, n <= count { out.insert(n) }
+        }
+        return out
     }
 }
 

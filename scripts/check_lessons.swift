@@ -8,7 +8,7 @@ import Foundation
 @main
 struct CheckLessons {
     static var failures = 0, checks = 0
-    static let minChecks = 32551  // the cases this file has today; raise it when adding some
+    static let minChecks = 32565  // the cases this file has today; raise it when adding some
 
     static func expect(_ ok: Bool, _ what: String, line: Int = #line) {
         checks += 1
@@ -365,6 +365,24 @@ struct CheckLessons {
         let parsed = SayBetter.numbered("1. OK\n2. I'm from Pune.\n**3.** Fixed: What do you do?\n4) ok", ["Hello there friend", "I am coming from Pune", "What is your work?", "Fine thank you"])
         expect(parsed == [SayBetter(said: "I am coming from Pune", better: "I'm from Pune."),
                           SayBetter(said: "What is your work?", better: "What do you do?")], "Qwen format parsed: \(parsed)")
+        expect(SayBetter.answered("1. OK\n**3.** Fixed: What do you do?\n7. extra\nno number", 4) == [1, 3], "answered: OK and fixes count, numbers past the list don't")
+        expect(SayBetter.answered("", 3).isEmpty && SayBetter.answered("1. OK", 0).isEmpty, "answered: nothing")
+        // Where a recap fix comes from (small_model_code_does_the_work.md 3.1): the rules, both, the model, or a conflict.
+        let tense = "Yesterday I go to the mall.", tenseRuled = "Yesterday I went to the mall."
+        expect(SayBetter.ruleFix(tense) == tenseRuled, "source: the rule line is ruled: \(SayBetter.ruleFix(tense) ?? "nil")")
+        expect(SayBetter.agreement(said: tense, ruled: tenseRuled, model: nil) == .rule, "source: a rule fix the model gave no line for")
+        expect(SayBetter.agreement(said: tense, ruled: tenseRuled, model: tenseRuled) == .both, "source: the model copies the ruled line")
+        expect(SayBetter.agreement(said: tense, ruled: tenseRuled, model: "yesterday i went to the mall") == .both, "source: a copy in other case and punctuation")
+        expect(SayBetter.agreement(said: tense, ruled: tenseRuled, model: "Yesterday I went to a mall.") == .conflict, "source: the model changes a ruled line further")
+        expect(SayBetter.agreement(said: tense, ruled: tenseRuled, model: tense) == .conflict, "source: the model undoes the rule's fix")
+        let sister = "Yesterday my sister tell me a funny story."
+        expect(SayBetter.ruleFix(sister) == nil, "source: the model line has no rule")
+        expect(SayBetter.agreement(said: sister, ruled: nil, model: "Yesterday my sister told me a funny story.") == .model, "source: a model fix no rule made")
+        expect(SayBetter.agreement(said: sister, ruled: nil, model: "My sister told me a story.") == .conflict, "source: a model edit that drops words")
+        expect(SayBetter.agreement(said: "I didn't ordered this.", ruled: nil, model: "I ordered this.") == .conflict, "source: a model edit that drops the negation")
+        expect(SayBetter.agreement(said: sister, ruled: nil, model: sister) == nil && SayBetter.agreement(said: sister, ruled: nil, model: nil) == nil,
+               "source: nothing changed the line")
+        expect(SayBetter.agreement(said: sister, ruled: nil, model: "yesterday my sister tell me a funny story") == nil, "source: a copy in other case is no fix")
 
         // Practice order: interview lessons first, then the next unfinished one.
         let ordered = catalog.ordered.map(\.id)
