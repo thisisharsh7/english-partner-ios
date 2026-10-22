@@ -128,15 +128,25 @@ enum LessonJudge {
         let globalOnly = lines.map { global && SayBetter.ruleFix($0) == nil && SayBetter.ruleFix($0, global: true) != nil }
         // Six lines at a time: in longer lists the models copy mistakes back unfixed.
         var pairs: [SayBetter] = []
+        var model = [String?](repeating: nil, count: lines.count)  // the model's line for each, nil = none back
         for start in stride(from: 0, to: ruled.count, by: 6) {
             let part = Array(ruled[start..<min(start + 6, ruled.count)])
-            pairs += SayBetter.numbered(await ask(part, rules: rules, apple: apple, llama: llama) ?? "", part)
+            let answer = await ask(part, rules: rules, apple: apple, llama: llama) ?? ""
+            pairs += SayBetter.numbered(answer, part)
+            for n in SayBetter.answered(answer, part.count) { model[start + n - 1] = part[n - 1] }  // OK or a copy
         }
         var fixed = [String?](repeating: nil, count: lines.count)
         for (i, line) in ruled.enumerated() where line != lines[i] { fixed[i] = line }
         for pair in pairs {
             if let i = ruled.firstIndex(of: pair.said), SayBetter.keepsMeaning(from: pair.said, to: pair.better) { fixed[i] = pair.better }
         }
+        // Where each fix comes from (rules, both, model, conflict), as numbers only.
+        for pair in pairs { if let i = ruled.firstIndex(of: pair.said) { model[i] = pair.better } }
+        let sources = lines.indices.compactMap { i in
+            SayBetter.agreement(said: lines[i], ruled: ruled[i] == lines[i] ? nil : ruled[i], model: model[i])
+        }
+        print("recap: sources " + SayBetter.Source.allCases.map { s in "\(s.rawValue) \(sources.filter { $0 == s }.count)" }
+            .joined(separator: ", "))
         return lines.indices.compactMap { i in
             fixed[i].map { SayBetter(said: lines[i], better: $0, global: globalOnly[i] && $0 == ruled[i]) }
         }
