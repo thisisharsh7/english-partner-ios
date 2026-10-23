@@ -796,12 +796,13 @@ final class CallEngine {
         guard let lesson = result.lesson?.lesson else { return }
         let llama = brain is LlamaBrain ? llamaBrain : nil
         Task { [weak self] in
-            let (pairs, skipped) = await LessonJudge.sayItBetter(said, lesson: lesson, llama: llama)
+            let (pairs, skipped, unsure) = await LessonJudge.sayItBetter(said, lesson: lesson, llama: llama)
             if !pairs.isEmpty {
                 ProgressStore.shared.update { $0.lessons[lesson.id]?.lastBetter = pairs.map { [$0.said, $0.better] } }
             }
             guard let self, self.recap?.id == result.id else { return }
             self.recap?.skipped = skipped
+            self.recap?.unsure = unsure
             self.recap?.better = pairs
             // Interview lessons: the longest answer of 30+ words, rewritten now / before / next.
             guard lesson.isInterview, let answer = said.max(by: { $0.split(separator: " ").count < $1.split(separator: " ").count }),
@@ -845,9 +846,10 @@ final class CallEngine {
         recap = result
         let llama = brain is LlamaBrain ? llamaBrain : nil
         Task { [weak self] in
-            let (pairs, skipped) = await LessonJudge.sayItBetter(said, lesson: nil, llama: llama)
+            let (pairs, skipped, unsure) = await LessonJudge.sayItBetter(said, lesson: nil, llama: llama)
             guard let self, self.recap?.id == result.id else { return }
             self.recap?.skipped = skipped
+            self.recap?.unsure = unsure
             self.recap?.better = pairs
         }
         pairsTimeout(result.id)

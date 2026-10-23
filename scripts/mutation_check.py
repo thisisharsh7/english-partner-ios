@@ -164,8 +164,12 @@ MUTATIONS = [
      "guard let lesson, lesson.completed, lesson.lesson.isInterview else { return nil }",
      "guard let lesson else { return nil }", "check_lessons", False),
     # Added with the recap's "not sure" path (small_model_code_does_the_work.md 3.1).
-    ("recap conflict counts as agreement", L, "if ruled != nil { return .conflict }", "if ruled != nil { return .both }",
-     "check_lessons", False),
+    ("recap conflict counts as agreement", L, "if let ruled { return keepsMeaning(from: ruled, to: model) ? .conflict : .rule }",
+     "if let ruled { return keepsMeaning(from: ruled, to: model) ? .both : .rule }", "check_lessons", False),
+    ("recap conflict shows as Better", J, "if sources[i] == .conflict { fixed[i] = nil; unsure += 1 }", "",
+     "check_corrections_stub", False),
+    ("recap second check ignored", J,
+     "if sources[i] == .model, let verify, await !verify(lines[i], better) { fixed[i] = nil; unsure += 1 }", "", "check_judge", False),
 ]
 
 # Mutations a check can't catch yet: name -> "reason (date)". Empty since 9 Oct 2026.

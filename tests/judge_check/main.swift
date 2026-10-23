@@ -15,10 +15,13 @@ struct CheckJudge {
         if !ok { failures += 1; print("FAIL (line \(line)): \(what)") }
     }
 
-    static func review(_ lines: [String], _ mode: String) async -> [SayBetter] {
+    static func review(_ lines: [String], _ mode: String) async -> [SayBetter] { await reviewed(lines, mode).pairs }
+
+    static func reviewed(_ lines: [String], _ mode: String, verify: LessonJudge.Verify? = nil) async -> (pairs: [SayBetter], unsure: Int) {
         let brain = try! LlamaBrain(modelPath: "stub:\(mode)", name: "Maya", greeting: "Hi!")
         // review hands back copies too (the brain wrote every line back); the recap keeps real fixes only.
-        return await LessonJudge.review(lines, lesson: nil, llama: brain).filter { SayBetter.isFix(said: $0.said, better: $0.better) }
+        let out = await LessonJudge.review(lines, lesson: nil, llama: brain, verify: verify)
+        return (out.pairs.filter { SayBetter.isFix(said: $0.said, better: $0.better) }, out.unsure)
     }
 
     static func main() async {
@@ -49,6 +52,17 @@ struct CheckJudge {
         pairs = await review(lines, "overcorrect")
         check(!pairs.contains { $0.said == indian }, "dropping only from valid Indian English isn't a fix: \(pairs.map(\.better))")
 
+        // Not sure (small_model_code_does_the_work.md 3.1): a model-only fix shows only when the second check
+        // confirms it, and a brain that changes a ruled line further is a conflict; both are left out and counted.
+        var out = await reviewed(lines, "lazy", verify: { _, _ in false })
+        check(out.pairs.map(\.said) == [rule] && out.unsure == 1, "an unconfirmed model fix is left out and counted: \(out)")
+        out = await reviewed(lines, "lazy", verify: { said, _ in said == brainOnly })
+        check(out.pairs.map(\.said) == [rule, brainOnly] && out.unsure == 0, "a confirmed model fix shows: \(out)")
+        out = await reviewed(lines, "lazy")
+        check(out.pairs.map(\.said) == [rule, brainOnly] && out.unsure == 0, "no second check: model fixes show as before: \(out)")
+        out = await reviewed(lines, "overcorrect", verify: { _, _ in true })
+        check(!out.pairs.contains { $0.said == rule } && out.unsure >= 1, "a brain that changes the rule's fix is a conflict, left out: \(out)")
+
         // A dead brain: counted, not silently scored as "nothing to fix".
         LessonJudge.modelFailures = 0
         pairs = await review(lines, "empty")
@@ -56,7 +70,7 @@ struct CheckJudge {
         check(pairs.map(\.said) == [rule], "the code rules still work without a brain")
 
         print("\(checks) checks")
-        if checks < 11 { print("FAIL: only \(checks) checks ran (expected 11+)"); exit(1) }
+        if checks < 15 { print("FAIL: only \(checks) checks ran (expected 15+)"); exit(1) }
         print(failures == 0 ? "judge checks passed" : "\(failures) judge check(s) failed")
         exit(failures == 0 ? 0 : 1)
     }

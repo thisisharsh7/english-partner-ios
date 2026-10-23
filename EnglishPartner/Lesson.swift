@@ -455,9 +455,10 @@ struct SayBetter: Hashable {
     }
 
     /// Where a recap line's fix comes from (small_model_code_does_the_work.md 3.1): the code rules only (`rule`:
-    /// the model gave no line back for it), the rules and the model agree (`both`: the model copied the ruled
-    /// line or answered OK), the model only (`model`: no rule fired), or a disagreement (`conflict`: the model
-    /// changed a ruled line further, or its edit fails keepsMeaning).
+    /// the model gave no line back for it, or its edit of the ruled line fails keepsMeaning), the rules and the
+    /// model agree (`both`: the model copied the ruled line or answered OK), the model only (`model`: no rule
+    /// fired), or a disagreement (`conflict`: the model changed a ruled line further and the edit keeps its
+    /// meaning, or its edit of a line no rule fixed fails keepsMeaning).
     enum Source: String, CaseIterable { case rule, both, model, conflict }
 
     /// The source of one line's fix, nil when nothing changed the line. `said` is the learner's line, `ruled`
@@ -466,7 +467,7 @@ struct SayBetter: Hashable {
     static func agreement(said: String, ruled: String?, model: String?) -> Source? {
         let shown = ruled ?? said
         guard let model, plain(model) != plain(shown) else { return ruled == nil ? nil : (model == nil ? .rule : .both) }
-        if ruled != nil { return .conflict }
+        if let ruled { return keepsMeaning(from: ruled, to: model) ? .conflict : .rule }
         return keepsMeaning(from: said, to: model) ? .model : .conflict
     }
 

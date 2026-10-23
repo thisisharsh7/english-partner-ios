@@ -177,7 +177,7 @@ func canaries(llama: LlamaBrain?) async -> Bool {
     var ok = true
     func report(_ pass: Bool, _ what: String) { print(pass ? "canary ok: \(what)" : "CANARY MISS: \(what)"); ok = ok && pass }
     let brainLine = "Yesterday my sister tell me a funny story.", indian = "My native place is Pune."
-    let pairs = await LessonJudge.review([brainLine, indian], lesson: nil, llama: llama)
+    let pairs = await LessonJudge.review([brainLine, indian], lesson: nil, llama: llama).pairs
         .filter { SayBetter.isFix(said: $0.said, better: $0.better) }
     report(SayBetter.ruleFix(brainLine) == nil && pairs.contains { $0.said == brainLine && $0.better.lowercased().contains("told") },
            "the brain fixes \"\(brainLine)\"")
@@ -276,6 +276,8 @@ struct CheckCorrections {
         var outcomes: [Int: Outcome] = [:]
         let start = Date()
         var contexts: [String] = []
+        var unsure = 0  // fixes review left out as not sure (a conflict, or a model fix the second check didn't confirm)
+        let verify = await LessonJudge.verifier()
         var calls = 0, poorCalls: [String] = []  // spoken: chunks judged poorly heard (strict recap, one pair)
         for i in items where !contexts.contains(i.context) { contexts.append(i.context) }
         for ctx in contexts {
@@ -297,7 +299,9 @@ struct CheckCorrections {
             } else {
                 for chunk in stride(from: 0, to: mixed.count, by: 12).map({ Array(mixed[$0..<min($0 + 12, mixed.count)]) }) {
                     let t0 = Date()
-                    let raw = await LessonJudge.review(chunk.map(\.text), lesson: lesson, llama: llama)
+                    let reviewed = await LessonJudge.review(chunk.map(\.text), lesson: lesson, llama: llama, verify: verify)
+                    let raw = reviewed.pairs
+                    unsure += reviewed.unsure
                     FileHandle.standardError.write("\(ctx): \(chunk.count) lines in \(String(format: "%.1f", Date().timeIntervalSince(t0))) s\n".data(using: .utf8)!)
                     for p in raw {
                         guard let it = chunk.first(where: { $0.text == p.said }) else { continue }
@@ -356,6 +360,7 @@ struct CheckCorrections {
             print("| recall on fix lines | \(valid)/\(fixes) = \(pct(valid, fixes)) | - |")
             print("| false corrections on fine lines (shown) | \(falseFine)/\(fines) | <= 1 |")
             print("| model failures | \(LessonJudge.modelFailures) | 0 |")
+            print("| lines left out as not sure | \(unsure) | - |")
             print("| poorly heard calls (strict recap) | \(poorCalls.count)/\(calls)\(poorCalls.isEmpty ? "" : ": " + poorCalls.joined(separator: ", ")) | - |")
             print("\nfailures:")
             for f in failures { print("  " + f) }
@@ -369,8 +374,11 @@ struct CheckCorrections {
 
         var s = Score()
         var byType: [String: (Int, Int)] = [:]
+        var overridden = 0  // a code rule's fix shown changed by the model (a conflict that should be left out)
         for it in items {
             let o = outcomes[it.id] ?? Outcome()
+            if let r = SayBetter.ruleFix(it.text, global: Lesson.globalCalls.contains(it.context)), let b = o.final,
+               SayBetter.plain(b) != SayBetter.plain(r) { overridden += 1 }
             if verbose, let r = o.raw { print("#\(it.id) [\(it.label)] \(it.text)\n    -> \(r)\(o.final == nil ? "   (dropped by code)" : "")") }
             if it.hasError {
                 s.errors += 1
@@ -413,6 +421,8 @@ struct CheckCorrections {
         print("| invented content (3+ new words) | \(s.invented) | 0 |")
         print("| filler/punctuation-only corrections (raw -> shown) | \(s.fillerRaw) -> \(s.fillerFinal) | 0 shown |")
         print("| model failures | \(LessonJudge.modelFailures) | 0 |")
+        print("| lines left out as not sure | \(unsure) | - |")
+        print("| rule fixes the model changed (shown) | \(overridden) | 0 |")
         print("\nrecall by error type: " + byType.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value.0)/\($0.value.1)" }.joined(separator: ", "))
         print("\nfailures:")
         for f in s.failures { print("  " + f) }

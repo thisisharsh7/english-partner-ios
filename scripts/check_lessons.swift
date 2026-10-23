@@ -8,7 +8,7 @@ import Foundation
 @main
 struct CheckLessons {
     static var failures = 0, checks = 0
-    static let minChecks = 32565  // the cases this file has today; raise it when adding some
+    static let minChecks = 32569  // the cases this file has today; raise it when adding some
 
     static func expect(_ ok: Bool, _ what: String, line: Int = #line) {
         checks += 1
@@ -375,6 +375,8 @@ struct CheckLessons {
         expect(SayBetter.agreement(said: tense, ruled: tenseRuled, model: "yesterday i went to the mall") == .both, "source: a copy in other case and punctuation")
         expect(SayBetter.agreement(said: tense, ruled: tenseRuled, model: "Yesterday I went to a mall.") == .conflict, "source: the model changes a ruled line further")
         expect(SayBetter.agreement(said: tense, ruled: tenseRuled, model: tense) == .conflict, "source: the model undoes the rule's fix")
+        expect(SayBetter.agreement(said: tense, ruled: tenseRuled, model: "Yesterday I went to the mall at Google in London since 2019.") == .rule,
+               "source: a model edit of a ruled line that fails keepsMeaning leaves the rule's fix")
         let sister = "Yesterday my sister tell me a funny story."
         expect(SayBetter.ruleFix(sister) == nil, "source: the model line has no rule")
         expect(SayBetter.agreement(said: sister, ruled: nil, model: "Yesterday my sister told me a funny story.") == .model, "source: a model fix no rule made")
@@ -621,6 +623,12 @@ struct CheckLessons {
         empty.skipped = 2
         empty.clearLine = nil
         expect(empty.emptyLines == ["Some lines weren't heard clearly, so I left them out."], "lines left out")
+        empty.unsure = 2
+        expect(empty.emptyLines == ["Some lines weren't heard clearly and 2 I wasn't sure about, so I left them out."], "misheard and not sure: \(empty.emptyLines)")
+        empty.skipped = 0
+        expect(empty.emptyLines == ["There were 2 lines I wasn't sure about, so I left them out."], "not sure: \(empty.emptyLines)")
+        empty.unsure = 1
+        expect(empty.emptyLines == ["There was 1 line I wasn't sure about, so I left it out."], "one line not sure: \(empty.emptyLines)")
         // One speaking note, measured in code (P5).
         expect(SpeechHabits.restarts(["I've been, I've been working, uh, 3 years"]) == 1, "restart")
         expect(SpeechHabits.fillers(["Could you tell me like, what is grammar?", "I actually basically agree"]).like == 1, "like before comma; actually/basically not counted")

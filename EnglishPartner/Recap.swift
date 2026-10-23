@@ -147,6 +147,9 @@ struct CallRecap: Identifiable {
     var better: [SayBetter]?
     /// Lines left out of the fixes because they weren't heard clearly (SayBetter.sift).
     var skipped = 0
+    /// Fixes left out because the code rules and the model disagreed, or no second check confirmed a fix only
+    /// the model made (LessonJudge.review; small_model_code_does_the_work.md 3.1).
+    var unsure = 0
     /// A line of the learner's that came across clearly, quoted when there's nothing to fix
     /// (SayBetter.clearLine; filled at hang-up, code only).
     var clearLine: String?
@@ -218,9 +221,20 @@ struct CallRecap: Identifiable {
 
     /// When there's nothing to fix (recap_feedback_quality.md P7): what happened, then a clear line.
     var emptyLines: [String] {
-        var out = [skipped > 0 ? "Some lines weren't heard clearly, so I left them out." : "No grammar fixes this time."]
+        var out = [leftOut ?? "No grammar fixes this time."]
         if let clearLine { out.append("This came across clearly: “\(clearLine).”") }
         return out
+    }
+
+    /// What was left out and why, in one line: misheard lines, and lines she wasn't sure about. Nil when none.
+    var leftOut: String? {
+        let lines = unsure == 1 ? "1 line" : "\(unsure) lines"
+        switch (skipped > 0, unsure > 0) {
+        case (true, true): return "Some lines weren't heard clearly and \(unsure) I wasn't sure about, so I left them out."
+        case (true, false): return "Some lines weren't heard clearly, so I left them out."
+        case (false, true): return "There \(unsure == 1 ? "was" : "were") \(lines) I wasn't sure about, so I left \(unsure == 1 ? "it" : "them") out."
+        case (false, false): return nil
+        }
     }
 
     /// The one line under the cards: the speaking note, else the lesson's tip when there's no upgrade
