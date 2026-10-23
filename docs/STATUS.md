@@ -4,7 +4,36 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 21 Oct 2026 (interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 23 Oct 2026 (recap "not sure"; interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## "Not sure" in the recap (22-23 Oct; small_model_code_does_the_work.md 3.1)
+
+- `SayBetter.agreement(said:ruled:model:)` (Lesson.swift, pure) tags each recap line's fix: `rule` (the model
+  gave no line back, or its edit of the ruled line fails keepsMeaning), `both` (it copied the ruled line or
+  answered OK; `SayBetter.answered` reads which numbers came back), `model` (no rule fired), `conflict` (it
+  changed a ruled line further and the edit keeps the meaning, or its edit of a line no rule fixed fails
+  keepsMeaning). `LessonJudge.review` logs `recap: sources rule N, both N, model N, conflict N, not sure N`.
+- Not sure means left out: a conflict, and a model-only fix the second check doesn't confirm. The second check
+  (`LessonJudge.verifier`, wherever Apple's model runs, so every Smarter phone too) is a `@Generable FixVerdict`
+  (wrong / fine / unsure) in its own session at temperature 0; only "wrong" confirms. Basic-only phones have no
+  second check and keep model-only fixes as before (logged "(no second check)"). The count goes to
+  `CallRecap.unsure` and into the existing left-out line ("There were 2 lines I wasn't sure about, so I left
+  them out."; one sentence with the misheard count). No new card; like the misheard count, it shows only when
+  there are no pairs.
+- Checks: 18 asserts in check_lessons (sources, answered, the left-out line), 4 in check_judge (unconfirmed,
+  confirmed, no second check, conflict), 2 stub expectations (overcorrect: "rule fixes the model changed
+  (shown) | 0", "lines left out as not sure" above 0; the harness prints both rows). Mutations "recap conflict
+  counts as agreement", "recap conflict shows as Better", "recap second check ignored" KILLED.
+- Stub numbers (no model), overcorrect brain before -> after: error recall sentences 39/50 -> 0/50 (49 not
+  sure), held-out 12/17 -> 0/17, fresh 12/23 -> 0/23: every ruled line it changed further is now left out.
+  False corrections unchanged (46/49, 17/19, 24/24: model-only, and the stub harness has no second check);
+  spoken 4 -> 5/18 (a slot of the 3 freed). The unchanged, lazy and invent brains score as before.
+- Mac (23 Oct): `corrections.agreement` / `answered`; `review` leaves conflicts out and counts them in
+  `Pairs.unsure`; `recap.left_out` and `empty_lines(..., unsure)`. No second check on the Mac (one MLX brain),
+  so model-only fixes show as before. Asserts in test_lessons; the two conflict mutation rows KILLED.
+- **Not measured with a model.** Next: `eval_all.sh` corrections on Apple and Smarter: false corrections on
+  fresh/spoken should fall and brain-only recall may fall; report both and the not-sure count. The second check
+  is one Apple call per model-only fix (at most 12): watch the recap timing line.
 
 ## "How did your interview go?" link (21 Oct; moats_when_code_is_cheap.md 6.5)
 

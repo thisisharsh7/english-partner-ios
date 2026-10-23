@@ -3,6 +3,12 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 23 Oct 2026
+
+- When Saybol's grammar rules and the on-device model disagree about a line, or only the model thinks a line
+  is wrong and a second check doesn't agree, the recap leaves that tip out instead of guessing, and says how
+  many lines it wasn't sure about. Same on the Mac, where it leaves out lines the rules and the model disagree on.
+
 ## 21 Oct 2026
 
 - After you finish an interview lesson, the recap has a small "How did your interview go? Tell us" link. It
