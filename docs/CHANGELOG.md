@@ -3,6 +3,11 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 24 Oct 2026
+
+- With the Standard brain, the recap's grammar check now gets a fixed list of lines back from Apple's model
+  instead of free text, so a line can no longer drop out of the check unnoticed.
+
 ## 23 Oct 2026
 
 - When Saybol's grammar rules and the on-device model disagree about a line, or only the model thinks a line

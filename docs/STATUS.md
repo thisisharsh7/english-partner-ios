@@ -4,7 +4,28 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 23 Oct 2026 (recap "not sure"; interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 24 Oct 2026 (Apple recap by guided generation; recap "not sure"; interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## Apple's recap by guided generation (24 Oct; small_model_code_does_the_work.md 2.1)
+
+- The Standard brain's recap answer (`LessonJudge.askApple`) is guided generation, not parsed text: a
+  `DynamicGenerationSchema` `RecapLines { lines: [String] }` with exactly as many lines as were sent (1-6 per
+  batch, `lineSchema`), each copied or fixed; the worked example is seeded as a structured answer.
+  `SayBetter.listed` turns it into pairs (nil on a wrong count). No "OK" or markdown leaks into a line and no
+  number goes missing. Every code filter after it is unchanged (agreement, keepsMeaning, sift). Qwen (Smarter,
+  Basic) keeps the numbered text path (`SayBetter.numbered`).
+- `LessonJudge.parseFailures` beside `modelFailures` (numbers only): an answer that came back without a line for
+  every line asked (Qwen: a number missing, `SayBetter.answered`; Apple: an unreadable list or a wrong count),
+  logged `recap: an answer didn't parse (k of n lines)`; tests/corrections prints "answers that didn't parse".
+  3 asserts in check_lessons (`listed`), 2 stub expectations (stub:short leaves the last line out of every
+  answer: 18 on sentences; unchanged: 0); mutation "recap parse failures not counted" KILLED.
+- Mac (24 Oct): `corrections.parse_failures` in `review` (the Mac's recap parses the brain's numbered text), 2
+  asserts in test_lessons, the same mutation row KILLED. No guided output on the Mac: Outlines would be a new
+  dependency, and the note says keep the parser until the counter shows losses.
+- **Compiled only, not run with Apple's model.** Next: `eval_all.sh` corrections main/held-out/fresh/spoken on
+  Apple before -> after (brain-only recall and false corrections must not drop; Tam et al. says they shouldn't
+  for this kind of task, but measure), and try one recap on the phone. Then read parseFailures from Smarter runs
+  to decide on the GBNF grammar (2.2).
 
 ## "Not sure" in the recap (22-23 Oct; small_model_code_does_the_work.md 3.1)
 
