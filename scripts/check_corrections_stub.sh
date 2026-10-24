@@ -37,6 +37,9 @@ expect lazy spoken fail 'recall on fix lines \| [0-3]/16' 'CANARY MISS'
 for set in sentences heldout fresh spoken upgrade; do expect empty $set fail 'model failures \| [1-9]'; done
 # Rewrites every line, correct Indian English included.
 for set in sentences heldout fresh spoken; do expect overcorrect $set fail 'false corrections on (correct|fine) lines \(shown\) \| [1-9]'; done
+# Leaves a line out of every answer: counted as an answer that didn't parse; a brain that answers every line isn't.
+expect short sentences fail "answers that didn't parse \\| [1-9]"
+expect unchanged heldout fail "answers that didn't parse \\| 0 "
 # Changes every line, ruled ones too: the code rule and the model disagree, so not one of those shows, and they are
 # counted as not sure (small_model_code_does_the_work.md 3.1).
 expect overcorrect sentences fail 'rule fixes the model changed \(shown\) \| 0 '
@@ -48,5 +51,5 @@ expect invent fresh fail 'invented content \(3\+ new words\) \| 0 '
 expect invent spoken fail '' 'shown: .*Google'
 expect invent upgrade fail 'dropped for new facts \| 10 '
 echo "$n expectations"
-[ $n -ge 23 ] || { echo "FAIL: only $n expectations ran, expected 23"; exit 1; }
+[ $n -ge 25 ] || { echo "FAIL: only $n expectations ran, expected 25"; exit 1; }
 [ $misses = 0 ] && echo "stub brains: all caught" || { echo "$misses stub brain(s) not caught: the eval is blind to them"; exit 1; }

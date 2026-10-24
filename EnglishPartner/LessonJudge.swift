@@ -116,10 +116,16 @@ enum LessonJudge {
     /// scores like one that found nothing to fix (tests/corrections counts these).
     nonisolated(unsafe) static var modelFailures = 0
 
+    /// Answers that came back but didn't give a line for every line asked (a number missing from Qwen's text,
+    /// a wrong count or unreadable list from Apple): those lines lose their check silently otherwise. Numbers
+    /// only; tests/corrections prints it next to model failures (small_model_code_does_the_work.md 2.1).
+    nonisolated(unsafe) static var parseFailures = 0
+
     /// The model's fixes, one per line it found a mistake in, before the code filters
     /// (tests/corrections scores this). `said` is always the learner's own line.
-    /// Both brains get the same numbered list and one worked example and write every line back,
-    /// fixed or copied, so a line that is fine is copied on purpose; code then keeps real changes only.
+    /// Both brains get the same numbered list and one worked example. Apple writes every line back, fixed or
+    /// copied, as a fixed-count list (guided generation); Qwen answers each number with OK or the fixed line as
+    /// text (`numbered`). Code then keeps real changes only.
     /// `verify` (`verifier()`) is the second check a model-only fix needs; nil keeps them all. `unsure` counts
     /// the fixes left out because the checks disagreed.
     static func review(_ lines: [String], lesson: Lesson?, llama: LlamaBrain?, verify: Verify? = nil) async -> (pairs: [SayBetter], unsure: Int) {
@@ -143,9 +149,18 @@ enum LessonJudge {
         var model = [String?](repeating: nil, count: lines.count)  // the model's line for each, nil = none back
         for start in stride(from: 0, to: ruled.count, by: 6) {
             let part = Array(ruled[start..<min(start + 6, ruled.count)])
-            let answer = await ask(part, rules: rules, apple: apple, llama: llama) ?? ""
+            if apple {  // guided generation: one line back per line, copied or fixed (no text to parse)
+                pairs += await askApple(part, rules: rules) ?? []
+                continue
+            }
+            let answer = await ask(part, rules: rules, llama: llama) ?? ""
             pairs += SayBetter.numbered(answer, part)
-            for n in SayBetter.answered(answer, part.count) { model[start + n - 1] = part[n - 1] }  // OK or a copy
+            let got = SayBetter.answered(answer, part.count)
+            for n in got { model[start + n - 1] = part[n - 1] }  // OK or a copy
+            if !answer.isEmpty && got.count < part.count {
+                parseFailures += 1
+                print("recap: an answer didn't parse (\(got.count) of \(part.count) lines)")
+            }
         }
         var fixed = [String?](repeating: nil, count: lines.count)
         for (i, line) in ruled.enumerated() where line != lines[i] { fixed[i] = line }
@@ -200,22 +215,45 @@ enum LessonJudge {
         fixes, fine if the line was already correct, and unsure if you can't tell.
         """
 
-    private static func ask(_ lines: [String], rules: String, apple: Bool, llama: LlamaBrain?) async -> String? {
-        if apple {
-            let session = LanguageModelSession(transcript: Transcript(entries: [
-                .instructions(Transcript.Instructions(segments: [.text(.init(content: rules))], toolDefinitions: [])),
-                .prompt(Transcript.Prompt(segments: [.text(.init(content: numberedList(example.map(\.0))))])),
-                .response(Transcript.Response(assetIDs: [], segments: [.text(.init(content: exampleAnswer(copy: true)))])),
-            ]))
-            do {
-                return try await session.respond(to: numberedList(lines), options: GenerationOptions(temperature: 0)).content
-            } catch {
-                print("recap failed: \(error)")
-                modelFailures += 1
-                return nil
-            }
+    /// Apple's answer by guided generation (small_model_code_does_the_work.md 2.1): the schema asks for exactly
+    /// as many lines as were sent, each copied or fixed, so no "OK", markdown or missing number gets through.
+    /// The worked example is seeded as a structured answer. Nil when the call fails (modelFailures) or the list
+    /// can't be read or has the wrong count (parseFailures).
+    private static func askApple(_ lines: [String], rules: String) async -> [SayBetter]? {
+        let exampleLines = GeneratedContent(properties: ["lines": example.map { $0.1 ?? $0.0 }])
+        let session = LanguageModelSession(transcript: Transcript(entries: [
+            .instructions(Transcript.Instructions(segments: [.text(.init(content: rules))], toolDefinitions: [])),
+            .prompt(Transcript.Prompt(segments: [.text(.init(content: numberedList(example.map(\.0))))])),
+            .response(Transcript.Response(assetIDs: [], segments: [.structure(.init(source: "RecapLines", content: exampleLines))])),
+        ]))
+        let answer: [String]
+        do {
+            let response = try await session.respond(to: numberedList(lines), schema: try lineSchema(lines.count),
+                                                      options: GenerationOptions(temperature: 0))
+            answer = (try? response.content.value([String].self, forProperty: "lines")) ?? []
+        } catch {
+            print("recap failed: \(error)")
+            modelFailures += 1
+            return nil
         }
-        let system = rules + "\n\nExample lines:\n\(numberedList(example.map(\.0)))\n\nExample answer:\n\(exampleAnswer(copy: false))"
+        guard let pairs = SayBetter.listed(answer, lines) else {
+            parseFailures += 1
+            print("recap: an answer didn't parse (\(answer.count) of \(lines.count) lines)")
+            return nil
+        }
+        return pairs
+    }
+
+    /// The recap's answer shape for Apple: `lines`, a list of exactly `count` strings.
+    static func lineSchema(_ count: Int) throws -> GenerationSchema {
+        let lines = DynamicGenerationSchema(arrayOf: DynamicGenerationSchema(type: String.self), minimumElements: count, maximumElements: count)
+        return try GenerationSchema(root: DynamicGenerationSchema(name: "RecapLines", properties: [
+            .init(name: "lines", description: "Every line in order, copied exactly or with its mistake fixed.", schema: lines)]),
+                                    dependencies: [])
+    }
+
+    private static func ask(_ lines: [String], rules: String, llama: LlamaBrain?) async -> String? {
+        let system = rules + "\n\nExample lines:\n\(numberedList(example.map(\.0)))\n\nExample answer:\n\(exampleAnswer())"
         let answer = await llama?.answer(system: system, user: numberedList(lines), maxTokens: 30 * lines.count + 20)
         if answer == nil { modelFailures += 1 }
         return answer
@@ -237,15 +275,15 @@ enum LessonJudge {
         ("Nice to meet you, I'm from Chennai only.", nil),
     ]
     static let copyTask = """
-        Write every line back with its number. If it has a grammar or word mistake, fix it and change as \
-        few words as you can; otherwise copy it exactly.
+        Write every line back in order, without its number. If it has a grammar or word mistake, fix it and \
+        change as few words as you can; otherwise copy it exactly.
         """
     static let okTask = """
         Answer every line with its number and OK if it is correct English, or its number and the line \
         with the mistake fixed, changing as few words as you can.
         """
-    static func exampleAnswer(copy: Bool) -> String {
-        example.enumerated().map { "\($0.offset + 1). \($0.element.1 ?? (copy ? $0.element.0 : "OK"))" }.joined(separator: "\n")
+    static func exampleAnswer() -> String {
+        example.enumerated().map { "\($0.offset + 1). \($0.element.1 ?? "OK")" }.joined(separator: "\n")
     }
     static func numberedList(_ lines: [String]) -> String {
         lines.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n")

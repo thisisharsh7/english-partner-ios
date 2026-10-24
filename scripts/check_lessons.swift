@@ -8,7 +8,7 @@ import Foundation
 @main
 struct CheckLessons {
     static var failures = 0, checks = 0
-    static let minChecks = 32569  // the cases this file has today; raise it when adding some
+    static let minChecks = 32572  // the cases this file has today; raise it when adding some
 
     static func expect(_ ok: Bool, _ what: String, line: Int = #line) {
         checks += 1
@@ -367,6 +367,15 @@ struct CheckLessons {
                           SayBetter(said: "What is your work?", better: "What do you do?")], "Qwen format parsed: \(parsed)")
         expect(SayBetter.answered("1. OK\n**3.** Fixed: What do you do?\n7. extra\nno number", 4) == [1, 3], "answered: OK and fixes count, numbers past the list don't")
         expect(SayBetter.answered("", 3).isEmpty && SayBetter.answered("1. OK", 0).isEmpty, "answered: nothing")
+        // Apple's guided recap answer (LessonJudge.lineSchema): one line back per line, no text to parse.
+        let two = ["I am agree with you.", "Just water, thanks."]
+        expect(SayBetter.listed(["I agree with you.", "Just water, thanks."], two)
+               == [SayBetter(said: two[0], better: "I agree with you."), SayBetter(said: two[1], better: "Just water, thanks.")],
+               "guided answer: one pair per line, copies too")
+        expect(SayBetter.listed(["I agree with you."], two) == nil && SayBetter.listed(["a", "b", "c"], two) == nil,
+               "guided answer: a wrong count doesn't parse")
+        expect(SayBetter.listed(["\"I agree with you.\" ", ""], two) == [SayBetter(said: two[0], better: "I agree with you.")],
+               "guided answer: quotes trimmed, an empty line is no answer")
         // Where a recap fix comes from (small_model_code_does_the_work.md 3.1): the rules, both, the model, or a conflict.
         let tense = "Yesterday I go to the mall.", tenseRuled = "Yesterday I went to the mall."
         expect(SayBetter.ruleFix(tense) == tenseRuled, "source: the rule line is ruled: \(SayBetter.ruleFix(tense) ?? "nil")")

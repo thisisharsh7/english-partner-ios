@@ -3,7 +3,8 @@
 // Mode from the model path: stub:unchanged (copies every line back), stub:empty (every call fails, like
 // "recap failed"), stub:overcorrect (rewrites every line, correct Indian English included), stub:invent
 // (adds "at Google in London since 2019"; for an upgrade, "I also led a team of 40 people at Google in London"),
-// stub:lazy (fixes only tell -> told, enough for the brain canary, and copies the rest).
+// stub:lazy (fixes only tell -> told, enough for the brain canary, and copies the rest), stub:short (copies every
+// line but leaves the last number out, an answer that doesn't parse).
 // Compiled instead of EnglishPartner/LlamaBrain.swift (no llama framework needed).
 import Foundation
 
@@ -14,7 +15,8 @@ final class LlamaBrain {
     func answer(system: String, user: String, maxTokens: Int = 160) async -> String? {
         if mode == "empty" { return nil }
         if !user.hasPrefix("1. ") { return mode == "invent" ? user + " I also led a team of 40 people at Google in London." : user }
-        return user.split(separator: "\n").compactMap { raw -> String? in
+        let asked = user.split(separator: "\n")
+        return (mode == "short" ? asked.dropLast() : asked[...]).compactMap { raw -> String? in
             guard let m = String(raw).firstMatch(of: /^(\d+)\. (.*)$/) else { return nil }
             var line = String(m.2)
             if mode == "overcorrect" { line = Self.overcorrect(line) }

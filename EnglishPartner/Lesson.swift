@@ -963,6 +963,17 @@ struct SayBetter: Hashable {
         }
         return out
     }
+
+    /// Pairs from Apple's guided answer (LessonJudge.lineSchema): one line back per line asked, in order, each
+    /// copied or fixed. Nil when the count is wrong (a parse failure; the schema should make that impossible);
+    /// an empty line is no answer for that line.
+    static func listed(_ answer: [String], _ lines: [String]) -> [SayBetter]? {
+        guard answer.count == lines.count else { return nil }
+        return zip(lines, answer).compactMap { said, raw in
+            let better = raw.trimmingCharacters(in: CharacterSet(charactersIn: " \n*\"“”"))
+            return better.isEmpty ? nil : SayBetter(said: said, better: better)
+        }
+    }
 }
 
 struct LessonCatalog: Codable {

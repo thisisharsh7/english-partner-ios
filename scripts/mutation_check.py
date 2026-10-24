@@ -170,6 +170,9 @@ MUTATIONS = [
      "check_corrections_stub", False),
     ("recap second check ignored", J,
      "if sources[i] == .model, let verify, await !verify(lines[i], better) { fixed[i] = nil; unsure += 1 }", "", "check_judge", False),
+    # Added with Apple's recap by guided generation (small_model_code_does_the_work.md 2.1).
+    ("recap parse failures not counted", J, "if !answer.isEmpty && got.count < part.count {", "if false {",
+     "check_corrections_stub", False),
 ]
 
 # Mutations a check can't catch yet: name -> "reason (date)". Empty since 9 Oct 2026.
