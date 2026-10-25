@@ -4,7 +4,23 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 24 Oct 2026 (Apple recap by guided generation; recap "not sure"; interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 25 Oct 2026 (saved eval numbers; Apple recap by guided generation; recap "not sure"; interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## Saved eval numbers (25 Oct; known_good_references_for_agents.md R4)
+
+- `tests/eval/baseline/<brain>.txt` holds the last trusted run recorded here, numbers only, with its date,
+  commit and mode: Apple and Basic from the 6 Oct quick eval (c74186e; Basic without repetition numbers, that
+  run was cut at 20 of 36 turns), Smarter from the 3 Oct quick eval (0a9a631). The 8 Oct Apple run isn't used
+  (coach lost, repetition incomplete). Change a file only after a run the owner trusts.
+- `tests/eval/summary.py --against DIR` (eval_all.sh passes tests/eval/baseline) prints, after the table, each
+  number the baseline has next to this run's, with the change and better / worse (recall higher is better,
+  the rest lower; a share against a percent or a set that changed size is compared in percent points). The
+  deltas never change the exit code; a number missing on either side is left out.
+- 11 new checks in tests/eval/check_summary.py on a made-up baseline (worse, better, same, percent against
+  share, changed set size, no baseline, no flag); mutation "baseline deltas better and worse swapped" KILLED.
+- Mac: nothing to port; the Mac app has no model eval, so this file has no Mac numbers to save.
+- **Not run with a model** (only fixtures). Next: the first `eval_all.sh --quick` on a Mac with room prints its
+  deltas; the spoken set and brain-only recall have no baseline yet (no model run on them is recorded).
 
 ## Apple's recap by guided generation (24 Oct; small_model_code_does_the_work.md 2.1)
 

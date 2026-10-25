@@ -3,6 +3,11 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 25 Oct 2026
+
+- For testing: the brain eval now prints each brain's numbers next to the last run we trusted (saved in
+  tests/eval/baseline), with what got better or worse, instead of leaving the comparison to memory.
+
 ## 24 Oct 2026
 
 - With the Standard brain, the recap's grammar check now gets a fixed list of lines back from Apple's model
