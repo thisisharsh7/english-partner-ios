@@ -1,0 +1,15 @@
+# Standard (Apple FM): the last trusted eval run recorded in docs/STATUS.md, numbers only.
+# Quick eval on the 8 GB Mac, 6 Oct 2026 (STATUS: "Apple's token count decides when the Standard brain trims").
+# Change this file only after a run the owner trusts, with its date and commit.
+brain: apple
+date: 2026-10-06
+commit: c74186e
+mode: quick
+false corrections: 1/92
+recall main: 100%
+recall held-out: 100%
+recall fresh: 91%
+empty praise: 3/22
+repeated questions: 1/36
+repeated openers: 8
+first token median: 6.58 s

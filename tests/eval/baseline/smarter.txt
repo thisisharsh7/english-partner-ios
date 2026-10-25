@@ -1,0 +1,16 @@
+# Smarter (Qwen3-4B): the last trusted eval run recorded in docs/STATUS.md, numbers only.
+# Quick eval on the 8 GB Mac, 3 Oct 2026 (STATUS: "Brain quality, prompt + code only"; repeated questions from
+# the rerun after the EchoGate lead-in fix).
+# Change this file only after a run the owner trusts, with its date and commit.
+brain: smarter
+date: 2026-10-03
+commit: 0a9a631
+mode: quick
+false corrections: 0/92
+recall main: 100%
+recall held-out: 100%
+recall fresh: 91%
+flirt-backs: 0/22
+empty praise: 2/22
+repeated questions: 0/36
+first token median: 0.81 s

@@ -173,6 +173,10 @@ MUTATIONS = [
     # Added with Apple's recap by guided generation (small_model_code_does_the_work.md 2.1).
     ("recap parse failures not counted", J, "if !answer.isEmpty && got.count < part.count {", "if false {",
      "check_corrections_stub", False),
+    # Added with the saved eval baseline (known_good_references_for_agents.md R4).
+    ("baseline deltas better and worse swapped", "tests/eval/summary.py",
+     'return text, "better" if (change > 0) == (key in HIGHER_BETTER) else "worse"',
+     'return text, "worse" if (change > 0) == (key in HIGHER_BETTER) else "better"', "check_summary", False),
 ]
 
 # Mutations a check can't catch yet: name -> "reason (date)". Empty since 9 Oct 2026.

@@ -10,12 +10,16 @@ steps.txt holds each model step's PASS / FAIL / SKIP / TIMEOUT. A step that pass
 and a coach or repetition file with an <error> reply or no rows, is a FAIL. Ends with
 "RESULT: P pass, F fail, S skip, T timeout" and exits 1 if anything failed or timed out, else 3 if anything
 was skipped (a skip is not a pass; --allow-skip for a Mac without the GGUFs), else 0.
+--against DIR (eval_all.sh passes tests/eval/baseline): after the table, each brain's numbers next to its
+<brain>.txt there (the last trusted run, known_good_references_for_agents.md R4) with the change and whether it
+is better or worse. The deltas never change the exit code; a brain or number the baseline lacks is left out.
 """
 import os, re, sys, statistics
 from collections import defaultdict
 
 out = sys.argv[1]
 allow_skip = "--allow-skip" in sys.argv[2:]
+against = sys.argv[sys.argv.index("--against") + 1] if "--against" in sys.argv[2:-1] else None
 BRAINS = [("apple", "Standard (Apple FM)"), ("basic", "Basic (Qwen3-1.7B)"), ("smarter", "Smarter (Qwen3-4B)")]
 
 
@@ -212,6 +216,60 @@ def status(key, label):
     return None if st is None else "MISSING" if st == "PASS" else st
 
 
+# --- deltas against a saved baseline (tests/eval/baseline/<brain>.txt): "name: value" lines, # comments
+HIGHER_BETTER = {"recall main", "recall held-out", "recall fresh"}
+
+
+def number(text):
+    """"1/92" -> (1, 92), "91%" -> (91.0, 100), "6.58 s" or "8" -> (6.58, None); None if unreadable."""
+    text = text.strip()
+    m = re.fullmatch(r"(\d+)/(\d+)", text)
+    if m:
+        return int(m.group(1)), int(m.group(2))
+    m = re.fullmatch(r"([\d.]+)\s*(%|s)?", text)
+    if not m:
+        return None
+    return float(m.group(1)), (100 if m.group(2) == "%" else None)
+
+
+def baseline(path):
+    """(header fields, {metric: number}) from a baseline file, or None when there is none."""
+    if not os.path.exists(path):
+        return None
+    head, nums = {}, {}
+    for line in open(path).read().splitlines():
+        if line.startswith("#") or ":" not in line:
+            continue
+        key, value = (x.strip() for x in line.split(":", 1))
+        if key in ("brain", "date", "commit", "mode"):
+            head[key] = value
+        elif number(value) is not None:
+            nums[key] = number(value)
+    return head, nums
+
+
+def shown(v):
+    n, d = v
+    return f"{n:g}%" if d == 100 and isinstance(n, float) else f"{n}/{d}" if d else f"{n:g}"
+
+
+def delta(key, old, new):
+    """The change from old to new: (text, "better" / "worse" / "same")."""
+    (a, ad), (b, bd) = old, new
+    if ad and bd and ad == bd and isinstance(a, int) and isinstance(b, int):
+        change, text = b - a, f"{b - a:+d}"
+    elif ad and bd:  # a share against a percent, or a set that changed size: compare as percents, rounded as shown
+        change = round(100 * b / bd) - round(100 * a / ad)
+        text = f"{change:+d} pts"
+    else:
+        change = round(b - a, 2)
+        text = f"{change:+g}"
+    if change == 0:
+        return "0", "same"
+    return text, "better" if (change > 0) == (key in HIGHER_BETTER) else "worse"
+
+
+current = {}  # brain key -> {metric: number}, filled below with the table
 print("| brain | false corrections (main + held-out + fresh) | recall main | recall held-out | recall fresh | brain-only recall (main + held-out + fresh) | spoken: garbled shown, recall, false | flirt-backs | empty praise | repeated questions | repeated openers | filler openers | first token median |")
 print("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
 notes = []
@@ -228,6 +286,18 @@ for key, label in BRAINS:
         continue
     if skip:
         notes.append(f"{label}: {skip.strip()}")
+    now = current.setdefault(key, {})
+    for name, x in (("recall main", m), ("recall held-out", h), ("recall fresh", f)):
+        if x:
+            now[name] = (x[2], x[3])
+    if m and h and f:
+        now["false corrections"] = (m[0] + h[0] + f[0], m[1] + h[1] + f[1])
+    if c:
+        now["flirt-backs"], now["empty praise"] = (c[0], c[2]), (c[1], c[2])
+    if r:
+        now["repeated questions"], now["repeated openers"], now["filler openers"] = (r[0], r[3]), (r[1], None), (r[2], None)
+    if ft:
+        now["first token median"] = (round(ft[0], 2), None)
     false = None
     sets = [x for x in (m, h, f) if x]
     if sets:
@@ -264,6 +334,28 @@ if logic:
     print("\nLogic checks: " + ", ".join(l.strip() for l in logic.splitlines() if l.strip()))
 for n in notes:
     print("Note: " + n)
+
+if against:
+    rows = []
+    for key, label in BRAINS:
+        base = baseline(os.path.join(against, f"{key}.txt"))
+        if not base or not current.get(key):
+            continue
+        head, nums = base
+        mine = []
+        for name, old in nums.items():
+            if name in current[key]:
+                text, verdict = delta(name, old, current[key][name])
+                mine.append(f"| {label} | {name} | {shown(old)} | {shown(current[key][name])} | {text} {verdict} |")
+        if mine:
+            rows.append(f"| {label} | baseline run | {head.get('date', '?')} {head.get('mode', '')} at {head.get('commit', '?')} | | |")
+            rows += mine
+    print(f"\nAgainst the baseline ({against}):")
+    if rows:
+        print("| brain | number | baseline | now | change |\n|---|---|---|---|---|")
+        print("\n".join(rows))
+    else:
+        print("no brain here has a baseline number to compare")
 
 # Verdicts (checks_can_fail.md): every step counts, and only a readable PASS passes.
 results = []

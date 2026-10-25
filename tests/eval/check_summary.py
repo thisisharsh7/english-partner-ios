@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Asserts on summary.py's verdicts with made-up result folders, no model (checks_can_fail.md 5.5): a failed,
-timed-out, skipped, missing or <error> step never ends as a pass.
+timed-out, skipped, missing or <error> step never ends as a pass. Also its --against deltas on a made-up baseline:
+worse and better each the right way round, a changed set size compared as percents, and no exit code change.
     python3 tests/eval/check_summary.py
 """
 import os
@@ -17,8 +18,10 @@ failures, checks = [], 0
 def summary(files, *flags):
     with tempfile.TemporaryDirectory() as d:
         for name, text in files.items():
+            os.makedirs(os.path.dirname(os.path.join(d, name)), exist_ok=True)
             with open(os.path.join(d, name), "w") as f:
                 f.write(text)
+        flags = [os.path.join(d, x[5:]) if x.startswith("@dir/") else x for x in flags]
         p = subprocess.run([sys.executable, os.path.join(HERE, "summary.py"), d, *flags], capture_output=True, text=True)
         return p.returncode, p.stdout
 
@@ -56,8 +59,32 @@ check(rc == 1 and "FAIL: logic check_lessons" in out, f"check_lessons without ca
 rc, out = summary({k: v for k, v in ok.items() if k != "logic.txt"})
 check(rc == 1 and "FAIL: logic checks" in out, f"no logic results fails: rc {rc}")
 
+# Deltas against a baseline: the run above has 0/49 false corrections (main only, so no sum) and recall main 49/50.
+HELD = "canary ok: x\n== Apple FM\n| false corrections on correct lines (shown) | 0/19 | <= 1 |\n| error recall (flagged with a valid fix) | 17/17 = 100% | >= 85% |\n"
+FRESH = "canary ok: x\n== Apple FM\n| false corrections on correct lines (shown) | 2/24 | <= 1 |\n| error recall (flagged with a valid fix) | 20/23 = 87% | >= 85% |\n"
+three = {**ok, "apple.corr_heldout.txt": HELD, "apple.corr_fresh.txt": FRESH}
+BASE = "# made up\nbrain: apple\ndate: 2026-10-06\ncommit: abc1234\nmode: quick\nfalse corrections: 1/92\n" \
+       "recall main: 96%\nrecall fresh: 91%\nempty praise: 1/1\nfirst token median: 6.58 s\n"
+rc, out = summary({**three, "base/apple.txt": BASE}, "--against", "@dir/base")
+table = out.split("Against the baseline", 1)[-1]
+check(rc == 0, f"deltas never change the exit code: rc {rc}")
+check("| Standard (Apple FM) | baseline run | 2026-10-06 quick at abc1234 |" in table, "the baseline's date and commit show")
+check("| false corrections | 1/92 | 2/92 | +1 worse |" in table, f"more false corrections is worse:\n{table}")
+check("| recall main | 96% | 49/50 | +2 pts better |" in table, f"higher recall is better, a percent against a share:\n{table}")
+check("| recall fresh | 91% | 20/23 | -4 pts worse |" in table, f"lower recall is worse:\n{table}")
+check("| empty praise | 1/1 | 0/1 | -1 better |" in table, f"less empty praise is better:\n{table}")
+check("first token" not in table and "recall held-out" not in table, "a number missing on either side is left out")
+rc, out = summary({**three, "base/apple.txt": BASE.replace("1/92", "2/92")}, "--against", "@dir/base")
+check("| false corrections | 2/92 | 2/92 | 0 same |" in out, "an unchanged number is the same")
+rc, out = summary({**three, "base/apple.txt": BASE.replace("1/92", "1/80")}, "--against", "@dir/base")
+check("| false corrections | 1/80 | 2/92 | +1 pts worse |" in out, f"a set that changed size is compared as percents:\n{out}")
+rc, out = summary(three, "--against", "@dir/none")
+check("no brain here has a baseline number" in out and rc == 0, "no baseline file: said so, run unaffected")
+rc, out = summary(three)
+check("Against the baseline" not in out, "no --against: no deltas")
+
 print(f"{checks} checks")
-if checks < 11:
-    sys.exit(f"FAIL: only {checks} checks ran, expected at least 11")
+if checks < 22:
+    sys.exit(f"FAIL: only {checks} checks ran, expected at least 22")
 print("summary checks passed" if not failures else f"{len(failures)} summary check(s) failed")
 sys.exit(1 if failures else 0)

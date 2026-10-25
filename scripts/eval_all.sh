@@ -2,7 +2,8 @@
 # One command for the brains' quality on this Mac: the logic checks, then for each brain that is here
 # (Apple's model if this Mac has Apple Intelligence; Basic and Smarter if their GGUFs are found) the
 # corrections test (main, held-out, fresh and spoken), the coach test, the repetition calls (also with goal=jobInterview) and
-# (full mode) the latency bench, all compiled from the app's own files. Prints one table (tests/eval/summary.py).
+# (full mode) the latency bench, all compiled from the app's own files. Prints one table (tests/eval/summary.py)
+# and each brain's numbers against the last trusted run in tests/eval/baseline/<brain>.txt (better / worse).
 #   scripts/eval_all.sh [--quick] [--only apple,basic,smarter] [--out DIR] [--allow-skip]
 #   --quick  1 coach sample per prompt and 12 turns per scripted call, no latency bench (8 GB Macs)
 #   --allow-skip  skipped steps don't make the run fail (exit 3); for a Mac without the GGUFs
@@ -150,6 +151,6 @@ for brain in apple basic smarter; do
   fi
 done
 
-python3 tests/eval/summary.py "$out" $allow > "$out/summary.md" && rc=0 || rc=$?
+python3 tests/eval/summary.py "$out" $allow --against tests/eval/baseline > "$out/summary.md" && rc=0 || rc=$?
 cat "$out/summary.md"
 exit $rc
