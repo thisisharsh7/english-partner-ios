@@ -4,7 +4,35 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 25 Oct 2026 (saved eval numbers; Apple recap by guided generation; recap "not sure"; interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 26 Oct 2026 (recorded recap answers and replay; saved eval numbers; Apple recap by guided generation; recap "not sure"; interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## Recorded recap answers and their replay (26 Oct; known_good_references_for_agents.md R4)
+
+- Format: `tests/corrections/recorded/<brain>.json` (format 1): brain, path (`text`: a Qwen brain's numbered
+  answer; `lines`: Apple's guided list), and per labelled set the date, commit, `prompt_hash` (the recap prompts
+  for the set's scenes: `LessonJudge.instructions`, `system`, the worked example, the upgrade prompt),
+  `rules_hash` (the code rules' fix of every line and the canaries, i.e. what the model is shown) and every
+  question with the raw answer (numbered lists, upgrade answers, canaries).
+- Recorder: `scripts/record_recap.sh <apple|basic|smarter> [set ...]` runs the corrections harness with `--record`
+  on the model (LessonJudge's `heard` hook sees each raw answer). **Nothing real is recorded yet**; run it one
+  model at a time on a Mac with room. The second check (Apple's verifier) isn't recorded.
+- Replay: `main <set> replay:<file>` in the corrections harness (LessonJudge's `replay` hook answers instead of
+  the model; no second check), or `scripts/record_recap.sh --replay <brain> [set ...]`. It prints STALE and exits
+  3, never PASS, when either hash differs or the run asks a question the recording lacks.
+- Fixture: `tests/corrections/recorded/sample.json`, hand-made (no model) for two small sets beside it
+  (sample_spoken.json: 10 lines from spoken.json as one free-talk call; sample_upgrade.json: 2 answers). It covers
+  a ruled line changed further (not sure 1), a misheard line fixed (garbled, left out), fixes keepsMeaning
+  rejects (buyed -> bought, sleeped -> slept: real losses, the label's fix never shows), an article added to a
+  fine line (ranked last of four, not shown) and a rewrite with new facts (dropped). 8 expectations in
+  check_corrections_stub (33 now: the sample's numbers, STALE for a changed prompt hash, rules hash and a missing
+  question); mutations "replay passes a stale recording", "replay passes a question it has no answer for", "recap
+  rank keeps the model's order" KILLED.
+- Mac (26 Oct): `scripts/replay_recap.py` (same format; replay through `say_it_better` / `upgrade`, or `--record
+  <model>` with an MLX brain) and `scripts/test_replay.py` (11 asserts) on its own hand-made sample (the same
+  sets plus one line a Mac rule fixes; the Mac's questions and hashes differ from iOS). The same 3 mutation rows
+  KILLED. The Mac has no labelled sets of its own: record against the iOS ones.
+- Next: record Smarter and Basic on all five sets on a Mac with the GGUFs, read the files, commit; then Apple on
+  the phone-class Mac. A recap change is then judged on the replay's numbers before a model run.
 
 ## Saved eval numbers (25 Oct; known_good_references_for_agents.md R4)
 

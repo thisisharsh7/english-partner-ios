@@ -3,6 +3,12 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 26 Oct 2026
+
+- For testing: a brain's raw answers to the recap's grammar check can be recorded once and played back without
+  the model, so changes to the code that picks and ranks the tips are checked in seconds. A recording made
+  with older prompts or rules says STALE instead of passing. Same on the Mac.
+
 ## 25 Oct 2026
 
 - For testing: the brain eval now prints each brain's numbers next to the last run we trusted (saved in
