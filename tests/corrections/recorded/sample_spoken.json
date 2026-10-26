@@ -1,0 +1,100 @@
+{
+ "about": "Hand-picked from spoken.json (ids 30 43 20 33 41 36 3 35 47 31, one free-talk call) for the hand-made sample recording in sample.json; not a scored set.",
+ "items": [
+  {
+   "context": "free",
+   "text": "Last weekend I go to my cousin's wedding in Jaipur and we danced the whole night, it was really fun.",
+   "label": "fix",
+   "type": "spoken",
+   "fix": [
+    "went"
+   ],
+   "bad": [],
+   "accept": [],
+   "id": 1
+  },
+  {
+   "context": "free",
+   "text": "Today morning I went for a walk, and then I made tea and read the news for some time.",
+   "label": "fine",
+   "type": "spoken",
+   "id": 2
+  },
+  {
+   "context": "free",
+   "text": "On Sunday we went to the mall and saw the trangler movie with my cousins.",
+   "label": "skip",
+   "type": "spoken",
+   "id": 3
+  },
+  {
+   "context": "free",
+   "text": "Yesterday my friend and me went to the market, and we buyed some vegetables for the week.",
+   "label": "fix",
+   "type": "spoken",
+   "fix": [
+    "bought"
+   ],
+   "bad": [],
+   "accept": [],
+   "id": 4
+  },
+  {
+   "context": "free",
+   "text": "I'm looking for a role where I can learn more and also take some ownership of the product.",
+   "label": "fine",
+   "type": "spoken",
+   "id": 5
+  },
+  {
+   "context": "free",
+   "text": "On Saturday I was very tired, so I sleeped the whole afternoon and then watched a movie at night.",
+   "label": "fix",
+   "type": "spoken",
+   "fix": [
+    "slept"
+   ],
+   "bad": [],
+   "accept": [],
+   "id": 6
+  },
+  {
+   "context": "free",
+   "text": "Yeah, generate, I already tell you, genres are like, to the rhyme. FaceTime, I will, capital.",
+   "label": "skip",
+   "type": "spoken",
+   "id": 7
+  },
+  {
+   "context": "free",
+   "text": "In my last company I was handling a team of five peoples and we delivered every project on time.",
+   "label": "fix",
+   "type": "spoken",
+   "fix": [
+    "five people"
+   ],
+   "bad": [],
+   "accept": [],
+   "id": 8
+  },
+  {
+   "context": "free",
+   "text": "Yeah, I live nearby, it takes me about ten minutes to walk here from my flat.",
+   "label": "fine",
+   "type": "spoken",
+   "id": 9
+  },
+  {
+   "context": "free",
+   "text": "I think my weakness is that sometimes I takes too much time on small details, but I am working on it.",
+   "label": "fix",
+   "type": "spoken",
+   "fix": [
+    "take too much"
+   ],
+   "bad": [],
+   "accept": [],
+   "id": 10
+  }
+ ]
+}

@@ -91,17 +91,21 @@ enum LessonJudge {
 
     /// The model's rewrite before the filters (tests/corrections scores this with upgrade.json).
     static func rewrite(_ answer: String, llama: LlamaBrain?) async -> String? {
+        if let replay { return replay(answer)?.first }
         let apple = llama == nil ? await MainActor.run(body: { CallEngine.appleBrainAvailable }) : false
+        var text: String?
         if apple {
             do {
                 let session = LanguageModelSession(instructions: upgradeInstructions)
-                return try await session.respond(to: answer, options: GenerationOptions(temperature: 0)).content
+                text = try await session.respond(to: answer, options: GenerationOptions(temperature: 0)).content
             } catch {
                 print("recap: upgrade failed: \(error)")
-                return nil
             }
+        } else {
+            text = await llama?.answer(system: upgradeInstructions, user: answer, maxTokens: 120)
         }
-        return await llama?.answer(system: upgradeInstructions, user: answer, maxTokens: 120)
+        if let text { heard?(answer, [text]) }
+        return text
     }
 
     static func keepsFacts(_ rewrite: String, from lines: [String]) -> Bool { SayBetter.keepsFacts(rewrite, from: lines) }
@@ -129,15 +133,10 @@ enum LessonJudge {
     /// `verify` (`verifier()`) is the second check a model-only fix needs; nil keeps them all. `unsure` counts
     /// the fixes left out because the checks disagreed.
     static func review(_ lines: [String], lesson: Lesson?, llama: LlamaBrain?, verify: Verify? = nil) async -> (pairs: [SayBetter], unsure: Int) {
-        let scene = lesson.map { " Scene: \($0.role.scene) The learner is \($0.role.learner)." } ?? ""
         // The call's Qwen brain when there is one: Smarter (Qwen3-4B) corrects better than Apple's model
         // (correction_quality.md), and Basic only runs where Apple's model can't.
         let apple = llama == nil ? await MainActor.run(body: { CallEngine.appleBrainAvailable }) : false
-        let rules = """
-            You check lines a learner said out loud in an English speaking practice call.\(scene) \
-            The lines come from speech recognition, so punctuation, capital letters and filler words \
-            like um or uh don't matter, and casual spoken English is fine. \(apple ? copyTask : okTask)
-            """
+        let rules = instructions(lesson, apple: apple)
         // Code fixes the patterns it knows first; the model sees those lines already fixed and
         // looks for anything else. A pair always shows the learner's own line.
         // Indian English (prepone, revert back...) is valid: only the global-calls lesson flags it.
@@ -186,6 +185,23 @@ enum LessonJudge {
         }, unsure)
     }
 
+    /// The recap check's instructions for a call in `lesson` (nil: free talk), for Apple's model or a Qwen brain.
+    static func instructions(_ lesson: Lesson?, apple: Bool) -> String {
+        let scene = lesson.map { " Scene: \($0.role.scene) The learner is \($0.role.learner)." } ?? ""
+        return """
+            You check lines a learner said out loud in an English speaking practice call.\(scene) \
+            The lines come from speech recognition, so punctuation, capital letters and filler words \
+            like um or uh don't matter, and casual spoken English is fine. \(apple ? copyTask : okTask)
+            """
+    }
+
+    /// tests/corrections only, nil in the app (known_good_references_for_agents.md R4): `replay` answers a recap
+    /// question in place of the model from a recording (nil: not in it), `heard` sees each raw answer for one.
+    /// The question is the numbered list (or the answer to rewrite); the answer is Qwen's text as one element,
+    /// or Apple's lines.
+    nonisolated(unsafe) static var replay: ((_ question: String) -> [String]?)?
+    nonisolated(unsafe) static var heard: ((_ question: String, _ answer: [String]) -> Void)?
+
     /// A second check on one model-only fix (the learner's line, the fix): true confirms it.
     typealias Verify = @Sendable (String, String) async -> Bool
 
@@ -227,15 +243,21 @@ enum LessonJudge {
             .response(Transcript.Response(assetIDs: [], segments: [.structure(.init(source: "RecapLines", content: exampleLines))])),
         ]))
         let answer: [String]
-        do {
-            let response = try await session.respond(to: numberedList(lines), schema: try lineSchema(lines.count),
-                                                      options: GenerationOptions(temperature: 0))
-            answer = (try? response.content.value([String].self, forProperty: "lines")) ?? []
-        } catch {
-            print("recap failed: \(error)")
-            modelFailures += 1
-            return nil
+        if let replay {
+            guard let recorded = replay(numberedList(lines)) else { modelFailures += 1; return nil }
+            answer = recorded
+        } else {
+            do {
+                let response = try await session.respond(to: numberedList(lines), schema: try lineSchema(lines.count),
+                                                          options: GenerationOptions(temperature: 0))
+                answer = (try? response.content.value([String].self, forProperty: "lines")) ?? []
+            } catch {
+                print("recap failed: \(error)")
+                modelFailures += 1
+                return nil
+            }
         }
+        heard?(numberedList(lines), answer)
         guard let pairs = SayBetter.listed(answer, lines) else {
             parseFailures += 1
             print("recap: an answer didn't parse (\(answer.count) of \(lines.count) lines)")
@@ -253,10 +275,17 @@ enum LessonJudge {
     }
 
     private static func ask(_ lines: [String], rules: String, llama: LlamaBrain?) async -> String? {
-        let system = rules + "\n\nExample lines:\n\(numberedList(example.map(\.0)))\n\nExample answer:\n\(exampleAnswer())"
-        let answer = await llama?.answer(system: system, user: numberedList(lines), maxTokens: 30 * lines.count + 20)
+        let answer = if let replay { replay(numberedList(lines))?.first } else {
+            await llama?.answer(system: system(rules), user: numberedList(lines), maxTokens: 30 * lines.count + 20)
+        }
         if answer == nil { modelFailures += 1 }
+        if let answer { heard?(numberedList(lines), [answer]) }
         return answer
+    }
+
+    /// A Qwen brain's system prompt for the recap check: the instructions and the worked example.
+    static func system(_ rules: String) -> String {
+        rules + "\n\nExample lines:\n\(numberedList(example.map(\.0)))\n\nExample answer:\n\(exampleAnswer())"
     }
 
     /// The worked example: learner lines and their fix (nil = fine, copied back). Its mistakes are kept apart

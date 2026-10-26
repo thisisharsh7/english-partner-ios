@@ -1,6 +1,6 @@
 #!/bin/sh
 # Known-wrong brains through the corrections harness, no model (~15 s; checks_can_fail.md 5.2): each must
-# score the way a wrong brain should, or the eval is blind to it. Compiles tests/corrections/main.swift with
+# score the way a wrong brain should, or the eval is blind to it. Then the replay of a recorded brain. Compiles tests/corrections/main.swift with
 # tests/corrections/StubLlama.swift in place of LlamaBrain.swift. One line per expectation; exit 1 on a miss.
 # main and held-out are almost all code-rule lines (brain-only recall over 1 and 0 lines): a brain that copies
 # every line back scores 98% / 100% on the rules alone, and only the brain canary (a mistake no rule fixes)
@@ -13,11 +13,13 @@ swiftc -parse-as-library -enable-bare-slash-regex -o "$bin" EnglishPartner/Lesso
   tests/corrections/StubLlama.swift tests/corrections/main.swift
 set +e
 misses=0; n=0
-expect() {  # expect <mode> <set> <pass|fail> [pattern the output must have] [pattern it must not have]
+expect() {  # expect <mode|replay:file> <set|path> <pass|fail|stale> [pattern the output must have] [pattern it must not have]
   n=$((n + 1))
-  log="$bin.$1.$2"
-  "$bin" "tests/corrections/$2.json" "stub:$1" --verbose > "$log" 2>/dev/null; rc=$?
-  case $rc in 0) got=pass ;; 1) got=fail ;; *) got="exit $rc" ;; esac
+  case $1 in replay:*) brain=$1 ;; *) brain="stub:$1" ;; esac
+  case $2 in */*) set=$2 ;; *) set="tests/corrections/$2.json" ;; esac
+  log="$bin.$(basename "$1").$(basename "$set")"
+  "$bin" "$set" "$brain" --verbose > "$log" 2>/dev/null; rc=$?
+  case $rc in 0) got=pass ;; 1) got=fail ;; 3) got=stale ;; *) got="exit $rc" ;; esac
   if [ "$got" = "$3" ] && { [ -z "$4" ] || grep -Eq "$4" "$log"; } && { [ -z "$5" ] || ! grep -Eq "$5" "$log"; }; then
     echo "ok   $1 $2 $got"
   else
@@ -50,6 +52,22 @@ expect invent heldout fail 'invented content \(3\+ new words\) \| 0 '
 expect invent fresh fail 'invented content \(3\+ new words\) \| 0 '
 expect invent spoken fail '' 'shown: .*Google'
 expect invent upgrade fail 'dropped for new facts \| 10 '
+# Replays the hand-made sample recording (tests/corrections/recorded/sample.json; known_good_references_for_agents.md
+# R4): fixed answers through the code after the brain. A changed number means agreement, sift, rank or keepsFacts
+# changed; re-read the sample's note before changing an expectation.
+rec=tests/corrections/recorded/sample.json; sp=tests/corrections/recorded/sample_spoken.json
+expect "replay:$rec" "$sp" pass 'lines left out as not sure \| 1 '
+expect "replay:$rec" "$sp" pass 'garbled pairs shown \| 0/2 ' 'shown: .*strangler'
+expect "replay:$rec" "$sp" pass 'false corrections on fine lines \(shown\) \| 0/3 '
+expect "replay:$rec" "$sp" pass 'recall on fix lines \| 2/5 '
+expect "replay:$rec" tests/corrections/recorded/sample_upgrade.json pass 'dropped for new facts \| 1 '
+# A recording made with other prompts or rules, or missing a question asked now, is STALE, never PASS.
+sed -E 's/("prompt_hash": ")[0-9a-f]+/\1000/' "$rec" > "$bin.prompts.json"
+expect "replay:$bin.prompts.json" "$sp" stale 'STALE: the recap prompts changed' 'PASS'
+sed -E 's/("rules_hash": ")[0-9a-f]+/\1000/' "$rec" > "$bin.rules.json"
+expect "replay:$bin.rules.json" "$sp" stale 'STALE: the code rules changed' 'PASS'
+sed 's/my sister tell me/my sister tells me/' "$rec" > "$bin.missing.json"
+expect "replay:$bin.missing.json" "$sp" stale 'STALE: 1 question' 'PASS'
 echo "$n expectations"
-[ $n -ge 25 ] || { echo "FAIL: only $n expectations ran, expected 25"; exit 1; }
+[ $n -ge 33 ] || { echo "FAIL: only $n expectations ran, expected 33"; exit 1; }
 [ $misses = 0 ] && echo "stub brains: all caught" || { echo "$misses stub brain(s) not caught: the eval is blind to them"; exit 1; }

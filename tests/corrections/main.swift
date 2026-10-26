@@ -5,13 +5,17 @@
 //   main <sentences.json> <model.gguf>     a Qwen brain through llama.cpp (--thinking for Qwen3-1.7B)
 //   main <sentences.json> stub:<mode>      a known-wrong brain (StubLlama.swift compiled instead of LlamaBrain.swift;
 //                                          scripts/check_corrections_stub.sh), no model needed
+//   main <sentences.json> replay:<file>    a brain's recorded answers fed back (Recording below), no model needed
+//   --record <file>  save the brain's raw answers for this set into a recording (scripts/record_recap.sh)
 //   --baseline   the recap code as it was before this check (kept below for before/after numbers)
 //   --verbose    print every line the brain flagged
 // A set labelled skip / fix / fine (spoken.json: run-on, misheard phone lines) is scored as the recap
 // shows it, through SayBetter.sift with the app's word list: garbled pairs shown, pairs whose changed
 // words are under 10% of the text, recall on fix lines and false corrections on fine lines.
-// Exit: 0 PASS, 1 FAIL, 2 bad input (fewer lines than the set has), 77 SKIP (no model, Apple's model not
-// available). A model call that gives nothing back counts as a failure: a dead brain is not a clean one.
+// Exit: 0 PASS, 1 FAIL, 2 bad input (fewer lines than the set has), 3 STALE (a replay whose recording doesn't
+// match today's prompts, rules or questions), 77 SKIP (no model, Apple's model not available). A model call
+// that gives nothing back counts as a failure: a dead brain is not a clean one.
+import CryptoKit
 import Foundation
 import FoundationModels
 
@@ -30,6 +34,54 @@ struct Item: Decodable {
     var hasError: Bool { label == "has_error" }
 }
 struct SentenceFile: Decodable { let items: [Item] }
+
+// MARK: - Recorded answers (known_good_references_for_agents.md R4)
+
+/// A brain's raw recap answers on labelled sets (tests/corrections/recorded/<brain>.json), saved with `--record`
+/// and fed back with `replay:<file>` through LessonJudge.replay, so the code after the model (agreement, sift,
+/// rank, keepsFacts) is checked against real answers in seconds. Per set: when and at which commit, and two
+/// hashes of what the model was asked. A replay whose hashes differ from today's, or that asks a question the
+/// recording lacks, prints STALE and exits 3, never PASS. No second check is recorded: a replay has none.
+struct Recording: Codable {
+    struct Answer: Codable { let ask: String; let answer: [String] }
+    struct Part: Codable {
+        var made: String, commit: String
+        var promptHash: String  // the recap prompts for the set's scenes (promptHash below)
+        var rulesHash: String   // the code rules' fix of every line, which is what the model is shown (rulesHash)
+        var answers: [Answer]
+        enum CodingKeys: String, CodingKey { case made, commit, promptHash = "prompt_hash", rulesHash = "rules_hash", answers }
+    }
+    var format = 1
+    var brain: String
+    var path: String  // "text": a Qwen brain's numbered answer (one element); "lines": Apple's guided list
+    var note: String?
+    var sets: [String: Part]
+}
+
+/// Recording and replay state shared with LessonJudge's hooks.
+final class Tape: @unchecked Sendable {
+    var heard: [Recording.Answer] = []
+    var misses = 0
+}
+
+func sha(_ s: String) -> String { String(SHA256.hash(data: Data(s.utf8)).map { String(format: "%02x", $0) }.joined().prefix(16)) }
+
+/// Every prompt the recap sends for this set: the check's instructions per scene (and free talk, for the
+/// canaries) for both brains, the worked example, and the upgrade rewrite's.
+func promptHash(_ items: [Item], _ catalog: LessonCatalog) -> String {
+    var contexts: [String] = []
+    for i in items where !contexts.contains(i.context) { contexts.append(i.context) }
+    let lessons: [Lesson?] = [nil] + contexts.map { catalog.lesson($0) }
+    let parts = lessons.flatMap { [LessonJudge.system(LessonJudge.instructions($0, apple: false)), LessonJudge.instructions($0, apple: true)] }
+    return sha((parts + [LessonJudge.upgradeInstructions]).joined(separator: "\n--\n"))
+}
+
+/// What the code rules make of every line (the canaries' too) before the model sees it.
+func rulesHash(_ items: [Item]) -> String {
+    let lines = canaryLines.map { SayBetter.ruleFix($0) ?? "-" }
+        + items.map { SayBetter.ruleFix($0.text, global: Lesson.globalCalls.contains($0.context)) ?? "-" }
+    return sha(lines.joined(separator: "\n"))
+}
 
 /// Lowercase, contractions expanded, punctuation gone, padded with spaces for whole-word matching.
 func norm(_ s: String) -> String {
@@ -173,10 +225,11 @@ func match(_ said: String, _ lines: [Item]) -> Item? {
 /// Known-wrong lines checked first on every run (checks_can_fail.md 5.6), printed as "canary ok" lines: a miss
 /// fails the run whatever the averages say. The brain must fix a mistake no code rule catches and leave valid
 /// Indian English alone; the garble filter must skip the misheard weekend line.
+let canaryLines = ["Yesterday my sister tell me a funny story.", "My native place is Pune."]
 func canaries(llama: LlamaBrain?) async -> Bool {
     var ok = true
     func report(_ pass: Bool, _ what: String) { print(pass ? "canary ok: \(what)" : "CANARY MISS: \(what)"); ok = ok && pass }
-    let brainLine = "Yesterday my sister tell me a funny story.", indian = "My native place is Pune."
+    let brainLine = canaryLines[0], indian = canaryLines[1]
     let pairs = await LessonJudge.review([brainLine, indian], lesson: nil, llama: llama).pairs
         .filter { SayBetter.isFix(said: $0.said, better: $0.better) }
     report(SayBetter.ruleFix(brainLine) == nil && pairs.contains { $0.said == brainLine && $0.better.lowercased().contains("told") },
@@ -212,12 +265,39 @@ struct CheckCorrections {
             guard n >= floor else { print("BAD INPUT: \(n) '\(label)' items in \(args[1]), expected at least \(floor)"); exit(2) }
         }
         let baseline = args.contains("--baseline"), verbose = args.contains("--verbose")
+        let setName = URL(fileURLWithPath: args[1]).lastPathComponent
+        let recordTo = args.firstIndex(of: "--record").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
+        let tape = Tape()
         let spoken = items.contains { ["skip", "fix", "fine"].contains($0.label) }
         let catalog = LessonCatalog.load(try! Data(contentsOf: URL(fileURLWithPath: "EnglishPartner/Lessons/lessons.json")))!
 
         var llama: LlamaBrain?
         let brainName: String
-        if args[2] == "apple" {
+        var replayApple: Bool?  // a replay: whether the recording is Apple's (guided lines) or a Qwen brain's
+        if args[2].hasPrefix("replay:") {
+            let file = String(args[2].dropFirst(7))
+            guard !baseline, recordTo == nil, let data = FileManager.default.contents(atPath: file),
+                  let rec = try? JSONDecoder().decode(Recording.self, from: data) else {
+                print("BAD INPUT: no recording at \(file) (or --baseline / --record with a replay)"); exit(2)
+            }
+            guard let part = rec.sets[setName] else { print("STALE: \(file) has no answers for \(setName); record them"); exit(3) }
+            let (prompts, rules) = (promptHash(items, catalog), rulesHash(items))
+            if part.promptHash != prompts || part.rulesHash != rules {
+                let what = [part.promptHash != prompts ? "the recap prompts" : nil, part.rulesHash != rules ? "the code rules" : nil]
+                print("STALE: \(what.compactMap { $0 }.joined(separator: " and ")) changed since \(file) was recorded for \(setName) "
+                      + "(\(part.made), \(part.commit)); re-record with scripts/record_recap.sh \(rec.brain)")
+                exit(3)
+            }
+            var answers: [String: [String]] = [:]
+            for a in part.answers where answers[a.ask] == nil { answers[a.ask] = a.answer }
+            LessonJudge.replay = { question in
+                if let a = answers[question] { return a }
+                tape.misses += 1
+                return nil
+            }
+            replayApple = rec.path == "lines"
+            brainName = "replay of \(rec.brain) (\(part.made), \(part.commit))"
+        } else if args[2] == "apple" {
             guard case .available = SystemLanguageModel.default.availability else {
                 print("SKIP apple: \(SystemLanguageModel.default.availability)"); exit(77)
             }
@@ -232,7 +312,32 @@ struct CheckCorrections {
                                     thinkingModel: thinking)
             brainName = URL(fileURLWithPath: args[2]).lastPathComponent
         }
-        await MainActor.run { CallEngine.appleBrainAvailable = llama == nil }
+        let useApple = llama == nil && replayApple != false
+        await MainActor.run { CallEngine.appleBrainAvailable = useApple }
+        if recordTo != nil { LessonJudge.heard = { tape.heard.append(.init(ask: $0, answer: $1)) } }
+
+        /// Saves the recording (with --record), then the verdict: STALE when a replay asked anything its
+        /// recording lacks, else PASS / FAIL.
+        func finish(_ pass: Bool) -> Never {
+            if let file = recordTo {
+                var rec = FileManager.default.contents(atPath: file).flatMap { try? JSONDecoder().decode(Recording.self, from: $0) }
+                    ?? Recording(brain: URL(fileURLWithPath: file).deletingPathExtension().lastPathComponent, path: "", sets: [:])
+                rec.path = args[2] == "apple" ? "lines" : "text"
+                let day = ISO8601DateFormatter.string(from: Date(), timeZone: .current, formatOptions: [.withFullDate])
+                rec.sets[setName] = .init(made: day, commit: ProcessInfo.processInfo.environment["SAYBOL_COMMIT"] ?? "unknown",
+                                          promptHash: promptHash(items, catalog), rulesHash: rulesHash(items), answers: tape.heard)
+                let encoder = JSONEncoder()
+                encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+                try! encoder.encode(rec).write(to: URL(fileURLWithPath: file))
+                print("\nrecorded \(tape.heard.count) answers for \(setName) in \(file)")
+            }
+            if tape.misses > 0 {
+                print("\nSTALE: \(tape.misses) question(s) not in the recording (the harness or the recap asks differently now); re-record")
+                exit(3)
+            }
+            print(pass ? "\nPASS" : "\nFAIL")
+            exit(pass ? 0 : 1)
+        }
 
         // upgrade.json: the "Try saying it like this" rewrites, before and after the code filters.
         if items.allSatisfy({ $0.label == "upgrade" }) {
@@ -265,9 +370,8 @@ struct CheckCorrections {
             print("| model failures | \(failed) | 0 |")
             // Kept at least half: provisional until a model run sets it (none measured on 9 Oct).
             let pass = failed == 0 && copied == 0 && kept * 2 >= items.count && canaryOK
-            print(pass ? "\nPASS" : "\nFAIL")
             llama = nil
-            exit(pass ? 0 : 1)
+            finish(pass)
         }
 
         let canaryOK = await canaries(llama: llama)
@@ -277,7 +381,7 @@ struct CheckCorrections {
         let start = Date()
         var contexts: [String] = []
         var unsure = 0  // fixes review left out as not sure (a conflict, or a model fix the second check didn't confirm)
-        let verify = await LessonJudge.verifier()
+        let verify = replayApple == nil ? await LessonJudge.verifier() : nil  // a replay has no second check
         var calls = 0, poorCalls: [String] = []  // spoken: chunks judged poorly heard (strict recap, one pair)
         for i in items where !contexts.contains(i.context) { contexts.append(i.context) }
         for ctx in contexts {
@@ -368,9 +472,8 @@ struct CheckCorrections {
             // Recall floor: twice what a brain that does nothing gets (code alone: 2/16 = 12%); provisional
             // until an Apple/Smarter spoken run sets it from their numbers minus a margin.
             let pass = garbled == 0 && tiny == 0 && falseFine <= 1 && valid * 4 >= fixes && LessonJudge.modelFailures == 0 && canaryOK
-            print(pass ? "\nPASS" : "\nFAIL")
             llama = nil
-            exit(pass ? 0 : 1)
+            finish(pass)
         }
 
         var s = Score()
@@ -429,8 +532,7 @@ struct CheckCorrections {
         print("\nfailures:")
         for f in s.failures { print("  " + f) }
         let pass = s.falseFinal <= 1 && Double(s.valid) >= 0.85 * Double(s.errors) && LessonJudge.modelFailures == 0 && canaryOK
-        print(pass ? "\nPASS" : "\nFAIL")
         llama = nil  // free llama.cpp before exit (Metal aborts on exit otherwise)
-        exit(pass ? 0 : 1)
+        finish(pass)
     }
 }

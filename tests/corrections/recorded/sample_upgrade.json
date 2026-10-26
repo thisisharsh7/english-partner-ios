@@ -1,0 +1,19 @@
+{
+ "about": "Two answers from upgrade.json for the hand-made sample recording in sample.json; not a scored set.",
+ "items": [
+  {
+   "id": 1,
+   "context": "b1-tell-me-about-yourself",
+   "text": "Yeah, I'm Harsh, and I'm a software engineer based in India, and I have worked with 5 startups and I have also build open source projects, and have contributed to several other orgs as well.",
+   "label": "upgrade",
+   "type": "interview"
+  },
+  {
+   "id": 2,
+   "context": "b1-tell-me-about-yourself",
+   "text": "So currently I am working in Infosys as a system engineer, it's been two years, before that I did my B.Tech from Pune in computer science, and now I want to move into a product company where I can learn more.",
+   "label": "upgrade",
+   "type": "interview"
+  }
+ ]
+}

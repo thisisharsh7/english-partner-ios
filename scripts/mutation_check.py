@@ -177,6 +177,13 @@ MUTATIONS = [
     ("baseline deltas better and worse swapped", "tests/eval/summary.py",
      'return text, "better" if (change > 0) == (key in HIGHER_BETTER) else "worse"',
      'return text, "worse" if (change > 0) == (key in HIGHER_BETTER) else "better"', "check_summary", False),
+    # Added with recorded brain answers and their replay (known_good_references_for_agents.md R4).
+    ("replay passes a stale recording", "tests/corrections/main.swift",
+     "if part.promptHash != prompts || part.rulesHash != rules {", "if false {", "check_corrections_stub", False),
+    ("replay passes a question it has no answer for", "tests/corrections/main.swift", "if tape.misses > 0 {", "if false {",
+     "check_corrections_stub", False),
+    ("recap rank keeps the model's order", L, *early("static func rank(_ pairs: [SayBetter]) -> [SayBetter] {", "pairs"),
+     "check_corrections_stub", False),
 ]
 
 # Mutations a check can't catch yet: name -> "reason (date)". Empty since 9 Oct 2026.

@@ -1,0 +1,54 @@
+{
+  "brain": "sample",
+  "format": 1,
+  "note": "Hand-made, not from a model: answers in a Qwen brain's numbered style for sample_spoken.json and sample_upgrade.json, so the replay check runs with no model (scripts/check_corrections_stub.sh). Covers a ruled line the brain changes further (left out as not sure), a misheard line it fixes (garbled, left out), fixes keepsMeaning doesn't accept (buyed, sleeped), an article added to a fine line (ranked last of four, so not shown), and two rewrites, one with new facts.",
+  "path": "text",
+  "sets": {
+    "sample_spoken.json": {
+      "answers": [
+        {
+          "answer": [
+            "1. Yesterday my sister told me a funny story.\n2. OK"
+          ],
+          "ask": "1. Yesterday my sister tell me a funny story.\n2. My native place is Pune."
+        },
+        {
+          "answer": [
+            "1. Last weekend I went to my cousin's wedding in Jaipur and we dance the whole night, it was really fun.\n2. Today morning I went for a walk, and then I made a tea and read the news for some time.\n3. On Sunday we went to the mall and saw the strangler movie with my cousins.\n4. Yesterday my friend and I went to the market, and we buyed some vegetables for the week.\n5. OK\n6. On Saturday I was very tired, so I slept the whole afternoon and then watched a movie at night."
+          ],
+          "ask": "1. Last weekend I went to my cousin's wedding in Jaipur and we danced the whole night, it was really fun.\n2. Today morning I went for a walk, and then I made tea and read the news for some time.\n3. On Sunday we went to the mall and saw the trangler movie with my cousins.\n4. Yesterday my friend and me went to the market, and we buyed some vegetables for the week.\n5. I'm looking for a role where I can learn more and also take some ownership of the product.\n6. On Saturday I was very tired, so I sleeped the whole afternoon and then watched a movie at night."
+        },
+        {
+          "answer": [
+            "1. OK\n2. OK\n3. OK\n4. I think my weakness is that sometimes I take too much time on small details, but I am working on it."
+          ],
+          "ask": "1. Yeah, generate, I already tell you, genres are like, to the rhyme. FaceTime, I will, capital.\n2. In my last company I was handling a team of five people and we delivered every project on time.\n3. Yeah, I live nearby, it takes me about ten minutes to walk here from my flat.\n4. I think my weakness is that sometimes I takes too much time on small details, but I am working on it."
+        }
+      ],
+      "commit": "hand-made",
+      "made": "2026-10-26",
+      "prompt_hash": "796b9c6aaf08ed01",
+      "rules_hash": "90ac5e6cc85efb05"
+    },
+    "sample_upgrade.json": {
+      "answers": [
+        {
+          "answer": [
+            "I'm a software engineer based in India, and I have contributed to several other orgs. Before that, I worked with 5 startups and I also built open source projects. Next, I want to build more open source projects as a software engineer."
+          ],
+          "ask": "Yeah, I'm Harsh, and I'm a software engineer based in India, and I have worked with 5 startups and I have also build open source projects, and have contributed to several other orgs as well."
+        },
+        {
+          "answer": [
+            "I am a system engineer at Infosys, and I have been there two years. Before that, I did my B.Tech in computer science from Pune. Next, I want to move to a product company like Google in London where I can learn more."
+          ],
+          "ask": "So currently I am working in Infosys as a system engineer, it's been two years, before that I did my B.Tech from Pune in computer science, and now I want to move into a product company where I can learn more."
+        }
+      ],
+      "commit": "hand-made",
+      "made": "2026-10-26",
+      "prompt_hash": "d02ee5cc06e3ea36",
+      "rules_hash": "e930123180ccb89f"
+    }
+  }
+}
