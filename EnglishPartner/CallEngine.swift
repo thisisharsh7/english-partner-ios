@@ -190,7 +190,13 @@ final class CallEngine {
     private var beats = false
     private(set) var captionSkip = 0
 
+    #if DEBUG
+    /// -saybolFixture (Fixture.swift): the call screen with no audio, mic or brain behind it.
+    var fixtureCall = false
+    var inCall: Bool { audio != nil || fixtureCall }
+    #else
     var inCall: Bool { audio != nil }
+    #endif
 
     init() { avatar.voice = voiceId }  // the remembered character is the first one the page shows
 

@@ -37,6 +37,9 @@ struct ContentView: View {
     @State private var offlineNote = false  // "works offline now", once after the first call (UserDefaults, so Reset clears it)
     private static let offlineNoteKey = "offlineNoteShown"
     @State private var goalSheet = false  // the "Up next" card's pencil: the Welcome goal question again
+    #if DEBUG
+    @State private var fixtureRemembered = false  // -saybolFixture remembered: Settings opens on that page
+    #endif
     @AppStorage("captions") private var captions = true
     @AppStorage("holdToTalk") private var holdToTalk = false
     @AppStorage(CallEngine.autoPracticeKey) private var autoPractice = false
@@ -108,6 +111,9 @@ struct ContentView: View {
             }
         }
         .onAppear { call.avatar.onStill = { still in withAnimation(.easeInOut(duration: 0.3)) { chatStill = still } } }
+        #if DEBUG
+        .task { if let fixture = Fixture.current { openFixture(fixture) } }
+        #endif
         .sheet(isPresented: $tuneBeforeCall, onDismiss: {
             let go = pendingCall
             pendingCall = nil
@@ -563,6 +569,9 @@ struct ContentView: View {
             .onAppear { micMode = MicMode.name }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
+            #if DEBUG
+            .navigationDestination(isPresented: $fixtureRemembered) { rememberedSettings }
+            #endif
         }
         .sheet(isPresented: $tuneInSettings) {
             TuneView(call: call) { tuneInSettings = false }
@@ -1495,3 +1504,27 @@ private struct GoalSettingsView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 }
+
+#if DEBUG
+extension ContentView {
+    /// -saybolFixture <name> (Fixture.swift): the screen in its set state, the avatar stopped on one frame.
+    fileprivate func openFixture(_ fixture: Fixture) {
+        call.avatar.freeze()
+        switch fixture {
+        case .start, .startReturning:
+            break
+        case .recapLesson, .recapFree, .recapEmpty:
+            call.recap = fixture.recap(voiceId: call.voiceId ?? Persona.voices[0].id, name: name)
+        case .coachHint, .coachMic:
+            call.fixtureCall = true
+            call.lines = fixture.lines
+            call.phase = fixture == .coachMic ? .speaking : .listening
+            coachDraw = 1
+            call.coach = fixture == .coachMic ? .talkOver : .hint
+        case .remembered, .rememberedEmpty:
+            showSettings = true
+            fixtureRemembered = true
+        }
+    }
+}
+#endif

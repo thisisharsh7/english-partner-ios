@@ -194,7 +194,12 @@ enum SpeakingComfort: String, CaseIterable, Identifiable {
 /// Loads progress.json at launch and writes it after every change (a few KB, atomic writes).
 @MainActor @Observable
 final class ProgressStore {
-    static let shared = ProgressStore()
+    static let shared: ProgressStore = {
+        #if DEBUG
+        if let fixture = Fixture.current { return ProgressStore(fixture: fixture.progress) }  // never saved
+        #endif
+        return ProgressStore()
+    }()
     private(set) var progress: LearnerProgress
     private let url: URL?
 
@@ -213,6 +218,14 @@ final class ProgressStore {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
             .appendingPathComponent("progress.json")
     }
+
+    #if DEBUG
+    /// A fixture's made-up progress, in memory only (no file: `save` does nothing).
+    init(fixture: LearnerProgress) {
+        url = nil
+        progress = fixture
+    }
+    #endif
 
     func update(_ change: (inout LearnerProgress) -> Void) {
         change(&progress)

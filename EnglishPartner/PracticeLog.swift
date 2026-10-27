@@ -129,7 +129,12 @@ struct PracticeLog: Codable, Equatable {
 /// Loads practice_log.json at launch and writes it after every call (mirrors ProgressStore).
 @MainActor @Observable
 final class PracticeLogStore {
-    static let shared = PracticeLogStore()
+    static let shared: PracticeLogStore = {
+        #if DEBUG
+        if let fixture = Fixture.current { return PracticeLogStore(fixture: fixture.log) }  // never saved
+        #endif
+        return PracticeLogStore()
+    }()
     private(set) var log: PracticeLog
     private let url: URL?
 
@@ -151,6 +156,14 @@ final class PracticeLogStore {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
             .appendingPathComponent("practice_log.json")
     }
+
+    #if DEBUG
+    /// A fixture's made-up log, in memory only (no file: `save` does nothing).
+    init(fixture: PracticeLog) {
+        url = nil
+        log = fixture
+    }
+    #endif
 
     func append(_ c: CallLog) {
         log.append(c)

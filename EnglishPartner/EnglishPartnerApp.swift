@@ -11,6 +11,9 @@ struct EnglishPartnerApp: App {
             "FluidInference/kokoro-82m-coreml": "d93c5f3eed11847fb81bd6d6a76665e133d7ca77",
             "FluidInference/silero-vad-coreml": "b419383c55c110e2c9271fa6ee0ea83d03c70d96",
         ]
+        #if DEBUG
+        Fixture.current?.install()  // -saybolFixture <name>: made-up data before any view reads it
+        #endif
     }
 
     var body: some Scene {

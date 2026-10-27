@@ -52,6 +52,10 @@ final class Avatar {
     func frame(_ name: String) { run("avatar.frame('\(name)')") }
     /// Pause the 3D animation while it's hidden (chat mode) to save battery and GPU.
     func visible(_ on: Bool) { run("avatar.visible(\(on))") }
+    #if DEBUG
+    /// -saybolFixture (Fixture.swift): no gestures, and the page stops drawing once she has stood still.
+    func freeze() { run("avatar.freeze()") }
+    #endif
 
     private func run(_ js: String) {
         guard ready, let webView else { queued.append(js); return }

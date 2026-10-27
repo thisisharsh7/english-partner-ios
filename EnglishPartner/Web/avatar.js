@@ -115,6 +115,7 @@ let streaming = false;
 let hidden = false;  // chat mode: the face is paused, so mouth shapes are skipped, not queued
 let pieces = [];
 let calm = false;  // she may be being interrupted: her mouth moves less while her voice is ducked
+let frozen = false;  // a debug fixture screen: the page stopped drawing for good (freeze)
 let reduceMotion = false;  // Reduce Motion (Swift): no gestures, face reactions only
 let switched = Promise.resolve();  // the latest character switch, so a hello waves on the new character
 let roomImage = null;  // the current room photo, drawn under the avatar in chat snapshots     // spoken pieces still playing or coming up, to resync when the face shows again
@@ -462,6 +463,7 @@ window.avatar = {
     if (!head) return;
     hidden = !on;
     if (!on) { snapshot(); head.stop(); return; }
+    if (frozen) return;
     head.start();
     // Back from chat: drop what was skipped and pick up the current piece at the spot being
     // heard now, so the lips match the voice (nothing moves if she has already finished).
@@ -470,6 +472,14 @@ window.avatar = {
     if (loaded) head.streamInterrupt();
     pieces = pieces.filter((q) => q.end > Date.now());
     pieces.forEach(schedule);
+  },
+  // Debug fixture screens (-saybolFixture, Fixture.swift): no gestures, and 2.5 s after she is on screen the page
+  // stops drawing, so screenshots hold one frame. Nothing starts it again.
+  freeze() {
+    reduceMotion = true;
+    frozen = true;
+    const stop = () => setTimeout(loaded ? () => head.stop() : stop, loaded ? 2500 : 200);
+    stop();
   },
   frame(name) {
     frame = name;
@@ -598,7 +608,7 @@ function post(type, detail) {
 
 document.addEventListener("visibilitychange", () => {
   if (!head) return;
-  if (document.hidden) head.stop(); else head.start();
+  if (document.hidden) head.stop(); else if (!frozen) head.start();
 });
 
 ready = init().then(() => post("ready")).catch((e) => post("error", String(e)));
