@@ -16,6 +16,7 @@ Target: iPhone 16, iOS 26+. Research notes: ~/Developer/research_notes/Offline A
 - Install on the iPhone (Release is several times faster than Debug for FluidAudio): `xcodebuild ... -configuration Release -destination 'id=00008140-000878A93CDB801C' -derivedDataPath build -allowProvisioningUpdates build`, then `xcrun devicectl device install app --device 00008140-000878A93CDB801C build/Build/Products/Release-iphoneos/EnglishPartner.app` and `xcrun devicectl device process launch --terminate-existing --device 00008140-000878A93CDB801C com.thisisharsh7.saybol`.
 - Lesson logic checks (catalogue, keyword goals, completion rule, days spoken, progress file): `scripts/check_lessons.sh` (swiftc needs `-enable-bare-slash-regex` for the app's regex literals).
 - Only iOS 18.2 simulators are installed; the app needs iOS 26, so test on the device.
+- Test screens (Debug only): launch with `-saybolFixture <name>` (start, start-returning, recap-lesson, recap-free, recap-empty, coach-hint, coach-mic, remembered, remembered-empty; Fixture.swift, docs/STATUS.md). They use made-up data in memory and never touch the learner's files; keep every fixture hook inside `#if DEBUG`.
 
 ## Rules learned the hard way
 

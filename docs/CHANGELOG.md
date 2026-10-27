@@ -3,6 +3,13 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 27 Oct 2026
+
+- For testing: development builds can open the start screen, the recap, the two coach marks and What Maya
+  Remembers straight away with made-up data and the character holding still, so each screen can be looked at
+  and screenshotted without making a call. Your own progress is never touched, and none of it is in the App
+  Store build.
+
 ## 26 Oct 2026
 
 - For testing: a brain's raw answers to the recap's grammar check can be recorded once and played back without

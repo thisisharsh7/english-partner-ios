@@ -4,7 +4,29 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 26 Oct 2026 (recorded recap answers and replay; saved eval numbers; Apple recap by guided generation; recap "not sure"; interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 27 Oct 2026 (test screens; recorded recap answers and replay; saved eval numbers; Apple recap by guided generation; recap "not sure"; interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## Test screens: `-saybolFixture <name>` (27 Oct; known_good_references_for_agents.md R3)
+
+- Debug builds only (Fixture.swift and every hook are inside `#if DEBUG`; a Release build has none of it). Launch
+  with `xcrun devicectl device process launch --terminate-existing --device <id> com.thisisharsh7.saybol
+  -saybolFixture <name>` (or the scheme's arguments in Xcode). The app opens the screen with made-up data and
+  the avatar stops drawing 2.5 s after she is on screen (`avatar.freeze()`, no gestures).
+- Names:
+  - `start`: first visit, nothing kept.
+  - `start-returning`: a returning learner (Asha, job interview in 9 days, two lessons done) with the Up next card.
+  - `recap-lesson`: Tell me about yourself done, two pairs, the rewrite card, next lesson HR round.
+  - `recap-free`: free talk with two pairs. `recap-empty`: free talk, nothing to fix, a clear line quoted.
+  - `coach-hint`: in a call (no audio, mic or brain: `CallEngine.fixtureCall`), coach mark A round Hint.
+  - `coach-mic`: in a call while she talks, coach mark B round the mic.
+  - `remembered`: Settings open on What Maya Remembers with every line. `remembered-empty`: the same, nothing kept.
+- The learner's data is never read or written: `ProgressStore.shared` and `PracticeLogStore.shared` are made-up and
+  in memory only (no file), and the learner's UserDefaults (character, coach marks seen, accent, voice level,
+  greeting, tips) get a volatile argument-domain layer. Downloads and Apple Intelligence stay real. An unknown name
+  logs `fixture: no <name>; one of ...` and opens the app as normal.
+- **Compiled (Debug and Release), not yet opened on the phone.** Next: `scripts/screens.sh` to launch each one and
+  `devicectl device capture screenshot` into design/screens/ (R3), strings checked at 375 pt; the Mac web UI's
+  fixture replay (R3, scripts/screens.mjs) is not built.
 
 ## Recorded recap answers and their replay (26 Oct; known_good_references_for_agents.md R4)
 
