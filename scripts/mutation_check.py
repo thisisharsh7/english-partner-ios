@@ -36,6 +36,7 @@ CHECKS = {
     "check_summary": ["python3", "tests/eval/check_summary.py"],
     "check_pins": ["python3", "scripts/check_pins.py"],
     "check_call_summary": ["python3", "scripts/check_call_summary.py"],
+    "check_screens": ["python3", "scripts/check_screens.py"],
 }
 
 L, J, T = "EnglishPartner/Lesson.swift", "EnglishPartner/LessonJudge.swift", "EnglishPartner/TurnGate.swift"
@@ -184,6 +185,9 @@ MUTATIONS = [
      "check_corrections_stub", False),
     ("recap rank keeps the model's order", L, *early("static func rank(_ pairs: [SayBetter]) -> [SayBetter] {", "pairs"),
      "check_corrections_stub", False),
+    # Added with the fixture screenshots (known_good_references_for_agents.md R3).
+    ("screens.sh carries on with a locked phone", "scripts/screens.sh", 'if [ "$state" = locked ]; then', "if false; then",
+     "check_screens", False),
 ]
 
 # Mutations a check can't catch yet: name -> "reason (date)". Empty since 9 Oct 2026.
