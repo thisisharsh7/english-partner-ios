@@ -3,6 +3,12 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 28 Oct 2026
+
+- For testing: one command screenshots every test screen on the iPhone, and the Mac app's page and the website
+  can be screenshotted in each state (start, call, hints, coach mark, recap) with no models running. The
+  pictures are only of made-up data and aren't saved in the project until they're approved.
+
 ## 27 Oct 2026
 
 - For testing: development builds can open the start screen, the recap, the two coach marks and What Maya

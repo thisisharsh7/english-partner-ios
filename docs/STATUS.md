@@ -4,7 +4,26 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 27 Oct 2026 (test screens; recorded recap answers and replay; saved eval numbers; Apple recap by guided generation; recap "not sure"; interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 28 Oct 2026 (fixture screenshots; test screens; recorded recap answers and replay; saved eval numbers; Apple recap by guided generation; recap "not sure"; interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## Fixture screenshots (28 Oct; known_good_references_for_agents.md R3)
+
+- iPhone: `scripts/screens.sh [--no-build] [name ...]` checks the phone is there and unlocked (lockState, 20 s
+  limit: exit 3 absent, 4 locked, never a hang), builds and installs Debug, then per fixture (names read from
+  Fixture.swift) launches `-saybolFixture <name>`, waits 8 s (SCREENS_WAIT) and saves `devicectl device capture
+  screenshot` (Xcode 27.2) as design/screens/<name>.png. Dark only: the app forces dark, so there is no light
+  picture to take. `scripts/check_screens.py` (21 checks, no phone) runs it against tests/calls/fake_devicectl.sh
+  (now also fakes install and screenshot): one PNG per fixture, named screens only, exits 2/3/4, nothing saved
+  when the phone is absent or locked. Mutation "screens.sh carries on with a locked phone" KILLED.
+- **Not run on the phone** (it was unavailable on 28 Oct) and no picture is committed: the owner runs it,
+  looks, and commits the ones he approves (strings checked at 375 pt still needs the iOS 26 simulator).
+- Mac: `scripts/screens.mjs` (puppeteer-core, as check_gaze.mjs) serves web/ and plays a fake app.py on :8766
+  from `scripts/screen_events.py` (made-up hello, call, hints, coach mark A and a lesson recap built by the real
+  recap/hints code; no models, the learner's files never read): start, start-returning, call, call-hints, coach,
+  recap at 1280x800 and 480x700, plus this repo's site/ pages at 375 and 393 px, light and dark (both UIs are
+  dark only today, so the pairs match), avatar stopped on one frame, requests off the Mac blocked. 44 pictures in
+  ~4 min into its git-ignored design/screens/. `test_screens.py` (73 asserts: --help, every event is a case in
+  app.js, each state's shape); mutation "screen events leave out the recap" KILLED.
 
 ## Test screens: `-saybolFixture <name>` (27 Oct; known_good_references_for_agents.md R3)
 
@@ -24,9 +43,7 @@ Last updated: 27 Oct 2026 (test screens; recorded recap answers and replay; save
   in memory only (no file), and the learner's UserDefaults (character, coach marks seen, accent, voice level,
   greeting, tips) get a volatile argument-domain layer. Downloads and Apple Intelligence stay real. An unknown name
   logs `fixture: no <name>; one of ...` and opens the app as normal.
-- **Compiled (Debug and Release), not yet opened on the phone.** Next: `scripts/screens.sh` to launch each one and
-  `devicectl device capture screenshot` into design/screens/ (R3), strings checked at 375 pt; the Mac web UI's
-  fixture replay (R3, scripts/screens.mjs) is not built.
+- **Compiled (Debug and Release), not yet opened on the phone.** Screenshots: see Fixture screenshots above.
 
 ## Recorded recap answers and their replay (26 Oct; known_good_references_for_agents.md R4)
 
