@@ -504,28 +504,45 @@ struct SayBetter: Hashable {
     /// usual fix in learner English.
     static func related(_ a: String, _ b: String) -> Bool {
         if a.count >= 3 && b.count >= 3 && (a.prefix(4) == b.prefix(4) || a.contains(b) || b.contains(a)) { return true }
-        let pairs: [[String]] = [
-            ["go", "goes", "went", "gone"], ["come", "came"], ["do", "did", "done"], ["see", "saw", "seen"],
-            ["eat", "ate", "eaten"], ["take", "took", "taken"], ["give", "gave", "given"], ["get", "got"],
-            ["buy", "bought"], ["bring", "brought"], ["think", "thought"], ["teach", "taught"], ["catch", "caught"],
-            ["make", "made"], ["say", "said"], ["tell", "told"], ["know", "knew", "known"], ["write", "wrote", "written"],
-            ["speak", "spoke", "spoken"], ["run", "ran"], ["begin", "began", "begun"], ["drink", "drank", "drunk"],
-            ["sing", "sang", "sung"], ["swim", "swam", "swum"], ["meet", "met"], ["leave", "left"], ["feel", "felt"],
-            ["keep", "kept"], ["sleep", "slept"], ["send", "sent"], ["spend", "spent"], ["lose", "lost"],
-            ["find", "found"], ["hear", "heard"], ["pay", "paid"], ["sit", "sat"], ["stand", "stood"],
-            ["understand", "understood"], ["win", "won"], ["break", "broke", "broken"], ["choose", "chose", "chosen"],
-            ["fall", "fell", "fallen"], ["forget", "forgot", "forgotten"], ["wear", "wore", "worn"], ["fly", "flew", "flown"],
-            ["drive", "drove", "driven"], ["ride", "rode", "ridden"], ["rise", "rose", "risen"], ["grow", "grew", "grown"],
-            ["throw", "threw", "thrown"], ["draw", "drew", "drawn"], ["build", "built"], ["lend", "lent"],
-            ["man", "men"], ["woman", "women"], ["child", "children"], ["person", "people"], ["foot", "feet"],
-            ["tooth", "teeth"], ["good", "well", "better", "best"], ["bad", "badly", "worse", "worst"],
-            ["much", "many"], ["less", "fewer"], ["borrow", "lend", "lent"], ["till", "until"], ["say", "tell", "told"],
-            ["see", "watch"], ["make", "do"], ["since", "for"], ["two", "twice", "times"], ["can", "could", "able"],
-            ["will", "would"], ["this", "these"], ["that", "those"], ["i", "me", "my"], ["he", "him", "his"],
-            ["she", "her"], ["we", "us", "our"], ["they", "them", "their"],
-        ]
-        return pairs.contains { $0.contains(a) && $0.contains(b) }
+        if wrongPast(a)?.contains(b) == true || wrongPast(b)?.contains(a) == true { return true }
+        return (verbForms + otherForms).contains { $0.contains(a) && $0.contains(b) }
     }
+
+    /// A regular past made of an irregular verb ("buyed", "sleeped", "goed", "maked", "runned"): that verb's forms,
+    /// so its fix ("bought", "slept") keeps the meaning (a loss found replaying recorded answers, 26 Oct). Only a
+    /// verb's base form counts as the stem: "brought" for "buyed" is another verb and stays rejected.
+    static func wrongPast(_ word: String) -> [String]? {
+        guard word.count >= 4, word.hasSuffix("ed") else { return nil }
+        let stem = String(word.dropLast(2))
+        var stems = [stem]
+        if !stem.hasSuffix("e") { stems.append(stem + "e") }  // maked -> make; not seed -> see
+        if let last = stem.last, stem.count >= 3, stem.dropLast().last == last { stems.append(String(stem.dropLast())) }  // runned
+        return verbForms.first { stems.contains($0[0]) }
+    }
+
+    /// Irregular verbs, base form first.
+    private static let verbForms: [[String]] = [
+        ["go", "goes", "went", "gone"], ["come", "came"], ["do", "did", "done"], ["see", "saw", "seen"],
+        ["eat", "ate", "eaten"], ["take", "took", "taken"], ["give", "gave", "given"], ["get", "got"],
+        ["buy", "bought"], ["bring", "brought"], ["think", "thought"], ["teach", "taught"], ["catch", "caught"],
+        ["make", "made"], ["say", "said"], ["tell", "told"], ["know", "knew", "known"], ["write", "wrote", "written"],
+        ["speak", "spoke", "spoken"], ["run", "ran"], ["begin", "began", "begun"], ["drink", "drank", "drunk"],
+        ["sing", "sang", "sung"], ["swim", "swam", "swum"], ["meet", "met"], ["leave", "left"], ["feel", "felt"],
+        ["keep", "kept"], ["sleep", "slept"], ["send", "sent"], ["spend", "spent"], ["lose", "lost"],
+        ["find", "found"], ["hear", "heard"], ["pay", "paid"], ["sit", "sat"], ["stand", "stood"],
+        ["understand", "understood"], ["win", "won"], ["break", "broke", "broken"], ["choose", "chose", "chosen"],
+        ["fall", "fell", "fallen"], ["forget", "forgot", "forgotten"], ["wear", "wore", "worn"], ["fly", "flew", "flown"],
+        ["drive", "drove", "driven"], ["ride", "rode", "ridden"], ["rise", "rose", "risen"], ["grow", "grew", "grown"],
+        ["throw", "threw", "thrown"], ["draw", "drew", "drawn"], ["build", "built"], ["lend", "lent"],
+    ]
+    private static let otherForms: [[String]] = [
+        ["man", "men"], ["woman", "women"], ["child", "children"], ["person", "people"], ["foot", "feet"],
+        ["tooth", "teeth"], ["good", "well", "better", "best"], ["bad", "badly", "worse", "worst"],
+        ["much", "many"], ["less", "fewer"], ["borrow", "lend", "lent"], ["till", "until"], ["say", "tell", "told"],
+        ["see", "watch"], ["make", "do"], ["since", "for"], ["two", "twice", "times"], ["can", "could", "able"],
+        ["will", "would"], ["this", "these"], ["that", "those"], ["i", "me", "my"], ["he", "him", "his"],
+        ["she", "her"], ["we", "us", "our"], ["they", "them", "their"],
+    ]
 
     /// Keeps real fixes only (see isFix; learners distrust "corrections" of lines that were fine),
     /// each trimmed to the clause that changed (the whole line stays in `full`). Duplicates go, at

@@ -8,7 +8,7 @@ import Foundation
 @main
 struct CheckLessons {
     static var failures = 0, checks = 0
-    static let minChecks = 32572  // the cases this file has today; raise it when adding some
+    static let minChecks = 32579  // the cases this file has today; raise it when adding some
 
     static func expect(_ ok: Bool, _ what: String, line: Int = #line) {
         checks += 1
@@ -361,6 +361,15 @@ struct CheckLessons {
         expect(!SayBetter.keepsMeaning(from: "It's been raining since morning.", to: "It's been raining since dawn."), "word swapped")
         expect(!SayBetter.keepsMeaning(from: "Can we move it to three?", to: "Can we move it to three o'clock?"), "detail added")
         expect(SayBetter.keepsMeaning(from: "Yesterday I go to the mall.", to: "Yesterday I went to the mall."), "irregular past kept")
+        // A regular past of an irregular verb, fixed (lost in the recorded replay, 26 Oct); look-alikes that change
+        // the verb, or a word that only ends in -ed, stay rejected.
+        expect(SayBetter.keepsMeaning(from: "We buyed some vegetables.", to: "We bought some vegetables."), "buyed -> bought kept")
+        expect(SayBetter.keepsMeaning(from: "I sleeped the whole afternoon.", to: "I slept the whole afternoon."), "sleeped -> slept kept")
+        expect(SayBetter.keepsMeaning(from: "I runned to the bus.", to: "I ran to the bus."), "runned -> ran kept")
+        expect(SayBetter.keepsMeaning(from: "She maked tea for us.", to: "She made tea for us."), "maked -> made kept")
+        expect(!SayBetter.keepsMeaning(from: "We buyed some vegetables.", to: "We brought some vegetables."), "buyed -> brought rejected")
+        expect(!SayBetter.keepsMeaning(from: "I sleeped early.", to: "I slipped early."), "sleeped -> slipped rejected")
+        expect(!SayBetter.keepsMeaning(from: "The seed is small.", to: "The saw is small."), "seed isn't a past of see")
         expect(SayBetter.keepsMeaning(from: "I am engineer.", to: "I am an engineer."), "article added kept")
         let parsed = SayBetter.numbered("1. OK\n2. I'm from Pune.\n**3.** Fixed: What do you do?\n4) ok", ["Hello there friend", "I am coming from Pune", "What is your work?", "Fine thank you"])
         expect(parsed == [SayBetter(said: "I am coming from Pune", better: "I'm from Pune."),

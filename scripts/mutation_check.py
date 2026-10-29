@@ -185,6 +185,9 @@ MUTATIONS = [
      "check_corrections_stub", False),
     ("recap rank keeps the model's order", L, *early("static func rank(_ pairs: [SayBetter]) -> [SayBetter] {", "pairs"),
      "check_corrections_stub", False),
+    # Added with irregular verbs' regular pasts in keepsMeaning (buyed -> bought; known_good_references_for_agents.md R4).
+    ("keepsMeaning rejects buyed -> bought", L, *early("static func wrongPast(_ word: String) -> [String]? {", "nil"),
+     "check_lessons", False),
     # Added with the fixture screenshots (known_good_references_for_agents.md R3).
     ("screens.sh carries on with a locked phone", "scripts/screens.sh", 'if [ "$state" = locked ]; then', "if false; then",
      "check_screens", False),

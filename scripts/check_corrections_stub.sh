@@ -60,6 +60,8 @@ expect "replay:$rec" "$sp" pass 'lines left out as not sure \| 1 '
 expect "replay:$rec" "$sp" pass 'garbled pairs shown \| 0/2 ' 'shown: .*strangler'
 expect "replay:$rec" "$sp" pass 'false corrections on fine lines \(shown\) \| 0/3 '
 expect "replay:$rec" "$sp" pass 'recall on fix lines \| 2/5 '
+# sleeped -> slept: the brain's fix was lost to keepsMeaning until 29 Oct (wrongPast); it shows now.
+expect "replay:$rec" "$sp" pass 'shown: I sleeped .* -> I slept the whole afternoon'
 expect "replay:$rec" tests/corrections/recorded/sample_upgrade.json pass 'dropped for new facts \| 1 '
 # A recording made with other prompts or rules, or missing a question asked now, is STALE, never PASS.
 sed -E 's/("prompt_hash": ")[0-9a-f]+/\1000/' "$rec" > "$bin.prompts.json"
@@ -69,5 +71,5 @@ expect "replay:$bin.rules.json" "$sp" stale 'STALE: the code rules changed' 'PAS
 sed 's/my sister tell me/my sister tells me/' "$rec" > "$bin.missing.json"
 expect "replay:$bin.missing.json" "$sp" stale 'STALE: 1 question' 'PASS'
 echo "$n expectations"
-[ $n -ge 33 ] || { echo "FAIL: only $n expectations ran, expected 33"; exit 1; }
+[ $n -ge 34 ] || { echo "FAIL: only $n expectations ran, expected 34"; exit 1; }
 [ $misses = 0 ] && echo "stub brains: all caught" || { echo "$misses stub brain(s) not caught: the eval is blind to them"; exit 1; }
