@@ -37,6 +37,7 @@ CHECKS = {
     "check_pins": ["python3", "scripts/check_pins.py"],
     "check_call_summary": ["python3", "scripts/check_call_summary.py"],
     "check_screens": ["python3", "scripts/check_screens.py"],
+    "check_mine_rules": ["python3", "scripts/check_mine_rules.py"],
 }
 
 L, J, T = "EnglishPartner/Lesson.swift", "EnglishPartner/LessonJudge.swift", "EnglishPartner/TurnGate.swift"
@@ -188,6 +189,9 @@ MUTATIONS = [
     # Added with irregular verbs' regular pasts in keepsMeaning (buyed -> bought; known_good_references_for_agents.md R4).
     ("keepsMeaning rejects buyed -> bought", L, *early("static func wrongPast(_ word: String) -> [String]? {", "nil"),
      "check_lessons", False),
+    # Added with offline rule mining (ai_once_replay_as_code.md R3).
+    ("mine_rules mines one source's edits", "scripts/mine_rules.py", "if len(by_source) < 2:", "if len(by_source) < 1:",
+     "check_mine_rules", False),
     # Added with the fixture screenshots (known_good_references_for_agents.md R3).
     ("screens.sh carries on with a locked phone", "scripts/screens.sh", 'if [ "$state" = locked ]; then', "if false; then",
      "check_screens", False),

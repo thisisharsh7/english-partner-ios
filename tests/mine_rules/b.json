@@ -1,0 +1,49 @@
+{
+ "format": 1,
+ "brain": "fixture-b",
+ "path": "lines",
+ "note": "Hand-made, not from a model, for scripts/check_mine_rules.py: two sources that agree on buyed -> bought (2 lines) and teached -> taught, agree on fixes the code rules already make (since -> for, go -> goes), agree on a fix keepsMeaning rejects (words deleted), differ on '+ the' and sleeped -> slept, fix a line from spoken.json (left out), and answer a set named spoken.json (never mined).",
+ "sets": {
+  "mined.json": {
+   "made": "2026-10-29",
+   "commit": "hand-made",
+   "prompt_hash": "0",
+   "rules_hash": "0",
+   "answers": [
+    {
+     "ask": "1. We buyed some vegetables.\n2. My brother buyed a new phone.\n3. I am working here since two years.\n4. She go to office every day.\n5. Not much, just chilling at home.",
+     "answer": [
+      "We bought some vegetables.",
+      "My brother bought a new phone.",
+      "I have been working here for two years.",
+      "She goes to the office every day.",
+      "Just chilling at home."
+     ]
+    },
+    {
+     "ask": "1. Yesterday my friend and me went to the market, and we buyed some vegetables for the week.\n2. I like cricket.\n3. I sleeped early yesterday.\n4. He teached me maths.",
+     "answer": [
+      "Yesterday my friend and I went to the market, and we bought some vegetables for the week.",
+      "I like cricket.",
+      "I sleeped early yesterday.",
+      "He taught me maths."
+     ]
+    }
+   ]
+  },
+  "spoken.json": {
+   "made": "2026-10-29",
+   "commit": "hand-made",
+   "prompt_hash": "0",
+   "rules_hash": "0",
+   "answers": [
+    {
+     "ask": "1. I goed home after work.",
+     "answer": [
+      "I went home after work."
+     ]
+    }
+   ]
+  }
+ }
+}
