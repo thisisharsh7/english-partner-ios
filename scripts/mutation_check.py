@@ -38,6 +38,7 @@ CHECKS = {
     "check_call_summary": ["python3", "scripts/check_call_summary.py"],
     "check_screens": ["python3", "scripts/check_screens.py"],
     "check_mine_rules": ["python3", "scripts/check_mine_rules.py"],
+    "check_traces": ["sh", "scripts/check_traces.sh"],
 }
 
 L, J, T = "EnglishPartner/Lesson.swift", "EnglishPartner/LessonJudge.swift", "EnglishPartner/TurnGate.swift"
@@ -192,6 +193,11 @@ MUTATIONS = [
     # Added with offline rule mining (ai_once_replay_as_code.md R3).
     ("mine_rules mines one source's edits", "scripts/mine_rules.py", "if len(by_source) < 2:", "if len(by_source) < 1:",
      "check_mine_rules", False),
+    # Added with turn trace replay (known_good_references_for_agents.md R2).
+    ("TurnPacing.resumes never true", "EnglishPartner/TurnPacing.swift", "secs <= resumeSecs && !heard.contains(where: \\.isLetter)",
+     "false && secs <= resumeSecs", "check_traces", False),
+    ("an answer in her echo window waits for fresh words", T, "if !c.mayaTalking && learner { afterChunks += 1 }",
+     "if false && learner { afterChunks += 1 }", "check_traces", False),
     # Added with the fixture screenshots (known_good_references_for_agents.md R3).
     ("screens.sh carries on with a locked phone", "scripts/screens.sh", 'if [ "$state" = locked ]; then', "if false; then",
      "check_screens", False),

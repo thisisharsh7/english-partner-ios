@@ -1,0 +1,32 @@
+{
+ "answer-split.jsonl": {
+  "note": "\"I'm Hersh.\" ends a turn at 6.400 (a finished sentence, 1.0 s at step 1); \"A software engineer.\" starts 0.77 s later while her reply is only being prepared and becomes a turn at 7.680 (3 chunks while she thinks), 1.28 s after the end: the same answer. One turn, which then waits one step longer (1.25 s) before it ends.",
+  "turns": [
+   {
+    "start": 4.864,
+    "end": 9.472
+   }
+  ],
+  "drops": []
+ },
+ "missed-first-words.jsonl": {
+  "note": "Her question ends at 3.328; \"Yes, I like cricket.\" starts at once, in her echo window, and every word of it is one of hers (nothing fresh). It carries on past the window, so it is a turn from 4.096, the first chunk after it (never dropped as her echo), and ends 1.0 s after the learner stops.",
+  "turns": [
+   {
+    "start": 4.096,
+    "end": 5.632
+   }
+  ],
+  "drops": []
+ },
+ "soft-voice.jsonl": {
+  "note": "Learner level -48 dB. A TV 16-18 dB under it (3.328-4.608) starts nothing and is not a drop either; the soft answer from 5.632 (-50 to -56 dB, two syllables at prob 0.6) is a turn from its second chunk and ends 1.0 s after it.",
+  "turns": [
+   {
+    "start": 5.888,
+    "end": 8.96
+   }
+  ],
+  "drops": []
+ }
+}
