@@ -1344,6 +1344,10 @@ final class CallEngine {
         print(String(format: "pacing step %d: %.2f s after a finished sentence, up to %.2f s mid-thought",
                      pacing.step, TurnPacing.quick[pacing.step], TurnPacing.stuck[pacing.step]))
         await transcriber.prewarm()
+        #if DEBUG
+        let trace = TurnTrace.Writer(level: level, hold: hold, now: Date().timeIntervalSinceReferenceDate)  // numbers only
+        if let url = trace.url { print("trace: \(url.lastPathComponent)") }
+        #endif
 
         for await frame in frames {
             if Task.isCancelled { break }
@@ -1378,11 +1382,26 @@ final class CallEngine {
                                            words: words, text: text, mayaWords: mayaWords,
                                            held: hold ? !holdFlag.get().isEmpty : nil, now: Date().timeIntervalSinceReferenceDate)
                 let wasEarly = gate.early
+                #if DEBUG
+                let levelIn = gate.level
+                var finished: Bool?
+                #endif
                 let action = gate.step(input) {
                     let p = (try? smartTurn.probability(turnAudio)) ?? 1
                     print(String(format: "pause: smart turn %.2f after \"%@\"", p, text))
+                    #if DEBUG
+                    finished = p >= 0.5
+                    #endif
                     return p >= 0.5
                 }
+                #if DEBUG
+                // The recogniser's words as they are (the replay hides them while idle, as here) and the pacing
+                // step before a resumed turn's extra one (the replay decides resumes itself).
+                var traced = input
+                traced.text = heard.get()
+                traced.words = Self.words(traced.text)
+                trace.write(traced, level: levelIn, step: await MainActor.run { self.pacing.step }, smartTurn: finished, action: action)
+                #endif
                 if action == .startCandidate { candidateShown = await MainActor.run { !self.mayaPlaying } }
                 let hear = gate.hearing(mayaTalking: mayaTalking, candidateShown: candidateShown)
                 if hear != hearingNow {
