@@ -3,6 +3,13 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 29 Oct 2026
+
+- The recap no longer throws away a right fix for a made-up past tense: "I buyed vegetables" can now show
+  "I bought vegetables", and "I sleeped" "I slept". Same on the Mac.
+- For development: a tool lists the grammar fixes two brains agree on that the app's own rules don't make yet,
+  as ideas for new rules (a person still writes and tests each one).
+
 ## 28 Oct 2026
 
 - For testing: one command screenshots every test screen on the iPhone, and the Mac app's page and the website

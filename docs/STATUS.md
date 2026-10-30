@@ -4,7 +4,35 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 28 Oct 2026 (fixture screenshots; test screens; recorded recap answers and replay; saved eval numbers; Apple recap by guided generation; recap "not sure"; interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 29 Oct 2026 (rule mining; buyed -> bought kept; fixture screenshots; test screens; recorded recap answers and replay; saved eval numbers; Apple recap by guided generation; recap "not sure"; interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## Rule mining for the recap (29 Oct; ai_once_replay_as_code.md R3)
+
+- `scripts/mine_rules.py <recording> <recording> [--brain basic|smarter|apple] [--json]` (dev only): reads each
+  recorded answer the app's way (`SayBetter.numbered` / `listed` through scripts/mine_rules.swift, built in
+  $TMPDIR), splits every fix into word edits, keeps an edit when two sources made it on the same line and their
+  fix passes keepsMeaning, counts edits today's `ruleFix` makes as covered, and prints the most frequent rest
+  with examples. `--brain` records a model now over `generated()` (248 template lines with one common mistake each:
+  regular pasts of irregular verbs, missing -s, since + duration, plural after a number, "don't" for "doesn't",
+  "am agree"; never a fresh.json or spoken.json line); SKIP 77 with no GGUF. fresh.json and spoken.json are
+  refused as input, and their lines (e.g. sample_spoken.json's) are left out of any recording.
+- `scripts/check_mine_rules.py` (29 checks) on two hand-made recordings in tests/mine_rules/ (a Qwen-style text
+  one and an Apple-style lines one); mutation "mine_rules mines one source's edits" KILLED.
+- **Not run on a model**: there are no real recordings yet and no second brain (R4 next step). Found on the
+  fixture: keepsMeaning rejects "I am working here since two years." -> "I have been working here for two
+  years." (am dropped, have/been added); the code rule makes that fix, but a brain's fix of an unruled line of
+  that shape would be dropped. Mac: nothing ported (its rules are mirrored from iOS by hand).
+
+## keepsMeaning keeps buyed -> bought (29 Oct; the loss found on 26 Oct)
+
+- `SayBetter.related` now reads a regular past of an irregular verb as that verb (`wrongPast`: "buyed", "sleeped",
+  "goed", "maked", "runned"; base forms only, from the new `verbForms` list), so the brain's "bought" / "slept"
+  pass. Rejected look-alikes: buyed -> brought, sleeped -> slipped, seed -> saw. 7 new asserts in check_lessons;
+  the replay of the sample recording now shows "I sleeped ... -> I slept ..." (new check_corrections_stub
+  expectation, 34; recall still 2/5, sift keeps three pairs); mutation "keepsMeaning rejects buyed -> bought"
+  KILLED. Mac: `corrections.wrong_past` and `VERB_FORMS`, the same 7 asserts in test_lessons, mutation KILLED;
+  test_lessons' floor lowered to 27286 (its count varies 27289-27292 between runs, and a fresh clone fell under
+  the first floor).
 
 ## Fixture screenshots (28 Oct; known_good_references_for_agents.md R3)
 
