@@ -3,6 +3,12 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 31 Oct 2026
+
+- For testing: development builds on the iPhone and the Mac can save a record of how each call's turns were
+  decided (numbers only, never words), and a check replays such records through the current code to catch a
+  change that would cut an answer short, split it in two or miss a soft voice. Three made-up records cover those.
+
 ## 29 Oct 2026
 
 - The recap no longer throws away a right fix for a made-up past tense: "I buyed vegetables" can now show

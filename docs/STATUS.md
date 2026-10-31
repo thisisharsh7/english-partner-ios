@@ -4,7 +4,34 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 29 Oct 2026 (rule mining; buyed -> bought kept; fixture screenshots; test screens; recorded recap answers and replay; saved eval numbers; Apple recap by guided generation; recap "not sure"; interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 31 Oct 2026 (turn trace replay; rule mining; buyed -> bought kept; fixture screenshots; test screens; recorded recap answers and replay; saved eval numbers; Apple recap by guided generation; recap "not sure"; interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## Turn trace replay (30-31 Oct; known_good_references_for_agents.md R2)
+
+- Debug builds write `Application Support/traces/<time>.jsonl` per call (TurnTrace.swift, from CallEngine.listen;
+  `trace: <file>` in the console): a header (format 1, the vocabulary's hash, level, hold) and one line per
+  256 ms chunk with TurnGate's inputs (prob, dB, her voice, thinking, the recogniser's words, how its text ends,
+  her recent words, hold button, level, base pacing step), Smart Turn's answer when asked and the action.
+  Numbers only: the ~110 small words the gate reads are fixed negative codes (`TurnTrace.vocabulary`, append
+  only), every other word a per-call number, so echo tests replay with no text kept. Release has none of it.
+- `scripts/check_traces.sh [dir ...]` replays every trace in tests/traces/ (or the folders given, each with an
+  expected.json) through today's TurnGate and TurnPacing, with CallEngine's rules around them (words hidden while
+  idle, her words only in a candidate, `TurnPacing.resumes` joining a resumed answer) and diffs turn starts,
+  ends and drops; it also counts recorded decisions that changed. Exits 0 / 1 differs / 2 bad input / 3 STALE
+  (another vocabulary) / 77 no trace with expectations, and refuses a gate word missing from the vocabulary.
+- Three hand-made traces (tests/traces/make_traces.py; made-up numbers, no real call), expected.json by hand:
+  missed-first-words (an answer in her echo window, every word hers: one turn from the first chunk after the
+  window), answer-split ("I'm Hersh." / "A software engineer." 1.28 s later while she thinks: one turn, then a
+  1.25 s wait) and soft-voice (level -48 dB, a TV 16-18 dB under: nothing; the soft answer one turn). Mutations
+  "TurnPacing.resumes never true" and "an answer in her echo window waits for fresh words" KILLED.
+- Mac (31 Oct): `turn_trace.py`, the same format from `run_duplex` with `SAYBOL_TRACE=1` into logs/traces/, and
+  `scripts/test_traces.py` replaying the same three files (copied as they are) through turn_gate.py and pacing.py:
+  all three as expected, so both ports agree on them. Its writer is checked too (off by default, numbers only,
+  words round-trip); the same two mutation rows KILLED.
+- **No real trace yet.** Next: a Debug call on the phone (and one on the Mac), copy the trace into the call's
+  ~/saybol_eval folder (capture_call.sh doesn't fetch traces yet), write its expected.json, and run
+  `scripts/check_traces.sh <folder>`; the iOS writer itself has no automated check (it writes into the app's
+  container), only the compile.
 
 ## Rule mining for the recap (29 Oct; ai_once_replay_as_code.md R3)
 
