@@ -4,7 +4,7 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 31 Oct 2026 (turn trace replay; rule mining; buyed -> bought kept; fixture screenshots; test screens; recorded recap answers and replay; saved eval numbers; Apple recap by guided generation; recap "not sure"; interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 2 Nov 2026 (Mac port of the 3 Oct brain quality work, in progress; capture_call copies turn traces; turn trace replay; rule mining; buyed -> bought kept; fixture screenshots; test screens; recorded recap answers and replay; saved eval numbers; Apple recap by guided generation; recap "not sure"; interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
 
 ## Turn trace replay (30-31 Oct; known_good_references_for_agents.md R2)
 
@@ -28,10 +28,13 @@ Last updated: 31 Oct 2026 (turn trace replay; rule mining; buyed -> bought kept;
   `scripts/test_traces.py` replaying the same three files (copied as they are) through turn_gate.py and pacing.py:
   all three as expected, so both ports agree on them. Its writer is checked too (off by default, numbers only,
   words round-trip); the same two mutation rows KILLED.
-- **No real trace yet.** Next: a Debug call on the phone (and one on the Mac), copy the trace into the call's
-  ~/saybol_eval folder (capture_call.sh doesn't fetch traces yet), write its expected.json, and run
-  `scripts/check_traces.sh <folder>`; the iOS writer itself has no automated check (it writes into the app's
-  container), only the compile.
+- `scripts/capture_call.sh` (2 Nov) also copies each trace the console names (`trace: <file>`) from the app's
+  container into the call's `traces/` (Release builds print none, which is fine; a named trace it can't copy
+  is exit 1). Checked in check_call_summary against the fake devicectl (a hand-made 4-line trace in
+  tests/calls/good, and `FAKE_PHONE=notrace`); mutation "capture_call copies no turn trace" KILLED.
+- **No real trace yet.** Next: a Debug call on the phone (and one on the Mac) captured with capture_call.sh,
+  an expected.json written by hand in its `traces/`, then `scripts/check_traces.sh <folder>/traces`; the iOS
+  writer itself has no automated check (it writes into the app's container), only the compile.
 
 ## Rule mining for the recap (29 Oct; ai_once_replay_as_code.md R3)
 
@@ -1017,7 +1020,12 @@ The rerun is after the EchoGate lead-in fix; Apple repeated openers 5 -> 2 there
 ever ..." question frames). First token (Mac, shared, noisy): Basic 0.46 -> 0.39-0.66 s, Smarter 1.37 -> 0.81 s,
 Apple not usable as a figure on this Mac. Main and held-out recall are now mostly code rules written against those sets; fresh is the honest
 number. Flirt-backs 0 everywhere before and after. Two-step classify-then-fix not built: the rules leave
-the model little to find. Logic checks and the compile pass. Release build 202610030948 installed on the iPhone (launch failed: phone locked); not yet tried on the phone. Not ported to the Mac app (the Mac has the 2 Oct coach rules, not these rules, filler-opener cuts or the englishCheck line).
+the model little to find. Logic checks and the compile pass. Release build 202610030948 installed on the iPhone (launch failed: phone locked); not yet tried on the phone. Not ported to the Mac app (the Mac has the 2 Oct coach rules, not these rules, filler-opener cuts or the englishCheck line). Mac port under way (2 Nov): `corrections._more_rules` (the same rules, same outputs as Swift on all 1451 lines of
+the four test sets and check_lessons' strings, 145 of them fixed; ruleFix's capital and double-space tweaks; till no
+longer related to by), the 33 fixes and 35 look-alikes in test_lessons, mutation "the 3 Oct rules never fire" KILLED;
+the hand-made replay sample's two questions the new rules change were re-made (2/6 recall, 1 not sure, as before).
+`Pair.global_` labels Indian English fixes "Global calls" / "On global calls" in the recap (web/app.js), mutation
+"global-calls pairs shown as Better" KILLED.
 
 ## Calls and lessons polish (1 Oct; committed 2 Oct in 42702fd, lessons 30 Sep in 9921fe8)
 

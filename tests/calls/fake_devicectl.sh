@@ -1,7 +1,8 @@
 #!/bin/bash
 # A stand-in for `xcrun devicectl` in scripts/check_call_summary.py and scripts/check_screens.py, so capture_call.sh
 # and screens.sh run with no phone.
-# FAKE_PHONE: ok (default), absent (lockState times out), locked (passcode required), launchfail (launch errors).
+# FAKE_PHONE: ok (default), absent (lockState times out), locked (passcode required), launchfail (launch errors),
+# notrace (the turn trace named in the console isn't in the container).
 json="" dest="" src="" cmd="$1 $2 $3"
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -30,6 +31,7 @@ case "$cmd" in
   "device capture screenshot")
     printf '\211PNG\r\n\032\n' >"$dest" ;;
   "device copy from")
+    if [ "$phone" = notrace ] && [ "${src%.jsonl}" != "$src" ]; then echo "ERROR: no such file"; exit 1; fi
     cp "$here/good/$(basename "$src")" "$dest" 2>/dev/null || exit 1 ;;
   *) echo "fake devicectl: unexpected $cmd" >&2; exit 64 ;;
 esac

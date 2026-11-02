@@ -152,6 +152,8 @@ MUTATIONS = [
      r'STAMP = re.compile(r"^\+(\d+(?:\.\d+)?) (.*)$")', r'STAMP = re.compile(r"^\+(\d+) (.*)$")', "check_call_summary", True),
     ("call_summary counts no drops", "scripts/call_summary.py",
      's["drops"] = sum(s[key] for key, *_ in DROPS)', 's["drops"] = 0', "check_call_summary", False),
+    ("capture_call copies no turn trace", "scripts/capture_call.sh", "for t in $traces; do", "for t in; do",
+     "check_call_summary", False),
     # Added with the brain and phone memory pick (small_model_code_does_the_work.md 1).
     ("a Smarter load failure ends the call", "EnglishPartner/BrainPick.swift", "if !smarterFailed { return .smarter }",
      "if !smarterFailed { return .smarter } else { return nil }", "check_lessons", False),

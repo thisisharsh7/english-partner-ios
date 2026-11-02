@@ -3,6 +3,7 @@
 +1.020 speech locale en-IN
 +2.950 timing: warm-up 1.62 s, free memory 2900 -> 2450 MB
 +9.104 timing: call start: models 0.05 s, voice 0.01 s, brain 0.31 s, audio 0.22 s
++9.110 trace: 2026-10-16T04-30-09Z.jsonl
 +10.880 timing: tap to first word 1.78 s (warm: yes)
 +10.900 maya: Hi, I'm Maya. How was your day?
 +14.300 listen: recogniser started early

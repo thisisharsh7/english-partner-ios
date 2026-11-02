@@ -6,8 +6,10 @@
 # <label>: good, or bad-<symptom> (letters, digits and dashes), e.g. bad-missed-first-words.
 # Launches Saybol with its console attached (each line timestamped as it arrives, seconds since the start),
 # you make the call, end it in the app, wait for the recap, then press Ctrl+C here. It then copies
-# practice_log.json and progress.json from the app's container, records the commit and build, and takes two
-# lines of notes (what you did, what went wrong), from the arguments or asked for here.
+# practice_log.json and progress.json from the app's container, and each turn trace the console names
+# ("trace: <file>", Debug builds only; numbers only) into traces/, records the commit and build, and takes two
+# lines of notes (what you did, what went wrong), from the arguments or asked for here. A trace's expected.json
+# (scripts/check_traces.sh <folder>/traces) is written by hand afterwards, from what should have happened.
 #
 # The folder holds your own words: it is private, outside every repo, never committed or uploaded.
 # Exit: 0 captured, 1 captured with something missing, 2 usage, 3 phone not reachable, 4 phone locked,
@@ -123,6 +125,19 @@ for f in practice_log.json progress.json; do
     missing=1
   fi
 done
+
+# Debug builds write a turn trace per call (TurnTrace.swift) and print its name; Release builds have none.
+traces=$(sed -n 's/^+[0-9.]* trace: \([A-Za-z0-9._-]*\.jsonl\)$/\1/p' "$dir/console.log")
+for t in $traces; do
+  mkdir -p "$dir/traces"
+  if ! $DEVICECTL device copy from --device "$DEVICE" --domain-type appDataContainer --domain-identifier "$BUNDLE" \
+      --source "Library/Application Support/traces/$t" --destination "$dir/traces/$t" --timeout 30 --quiet >"$tmp/copy.out" 2>&1 \
+      || [ ! -s "$dir/traces/$t" ]; then
+    echo "capture_call: couldn't copy the turn trace $t from the app's container" >&2
+    missing=1
+  fi
+done
+[ -n "$traces" ] || echo "(no turn trace: a Release build, or the call never listened)"
 
 if [ $# -ge 3 ]; then
   printf '%s\n%s\n' "$2" "$3" >"$dir/notes.txt"

@@ -3,6 +3,14 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 2 Nov 2026
+
+- For testing: capturing a call from the iPhone now also saves the record of how its turns were decided
+  (development builds only; numbers, never words).
+- Mac: the recap fixes the same common mistakes as the iPhone ("I am engineer", "Where you are going?",
+  "He can speaks", "There is two shops"...), and in the Office English for global calls lesson an Indian
+  English line's suggestion is labelled "Global calls" instead of "Better".
+
 ## 31 Oct 2026
 
 - For testing: development builds on the iPhone and the Mac can save a record of how each call's turns were

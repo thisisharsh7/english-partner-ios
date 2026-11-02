@@ -30,7 +30,7 @@ def check(ok, what):
 
 good = call_summary.summarise(os.path.join(CALLS, "good"))
 bad = call_summary.summarise(os.path.join(CALLS, "bad-missed-words"))
-want_good = {"lines": 31, "calls": 1, "turns": 4, "maya": 5, "turn_started": 2, "early": 1, "pause": 1, "pause_empty": 0,
+want_good = {"lines": 32, "calls": 1, "turns": 4, "maya": 5, "turn_started": 2, "early": 1, "pause": 1, "pause_empty": 0,
              "bargein_stop": 1, "cut_off": 1, "echo_retry": 0, "drops": 0, "errors": 0, "tap_first_word": [1.78],
              "first_word": [2.1, 2.3, 1.9], "pacing_wait": [0.9, 1.6], "recap": [3.4], "kokoro": [], "span": 34.1,
              "learner_to_maya": [1.25, 0.72, 2.15, 0.3], "smarter_load": [], "smarter_free": [], "build": "abc1234", "practice_calls": 1,
@@ -80,12 +80,17 @@ def capture(phone, *args):
         folders = sorted(glob.glob(os.path.join(d, "calls", "*")))
         files = sorted(os.listdir(folders[0])) if folders else []
         summ = call_summary.summarise(folders[0]) if folders else {}
-        return p.returncode, files, summ, folders
+        tdir = os.path.join(folders[0], "traces") if folders else ""
+        traced = sorted(os.listdir(tdir)) if os.path.isdir(tdir) else []
+        trace_ok = traced == [TRACE] and open(os.path.join(tdir, TRACE)).read() == open(os.path.join(CALLS, "good", TRACE)).read()
+        return p.returncode, files, summ, folders, traced, trace_ok
 
 
-rc, files, summ, folders = capture("ok", "good", "made a call", "nothing")
+TRACE = "2026-10-16T04-30-09Z.jsonl"
+rc, files, summ, folders, traced, trace_ok = capture("ok", "good", "made a call", "nothing")
 check(rc == 0, f"capture ok: rc {rc}")
-check(files == ["build.txt", "console.log", "notes.txt", "practice_log.json", "progress.json"], f"capture files: {files}")
+check(files == ["build.txt", "console.log", "notes.txt", "practice_log.json", "progress.json", "traces"], f"capture files: {files}")
+check(traced == ["2026-10-16T04-30-09Z.jsonl"] and trace_ok, f"the turn trace named in the console is copied: {traced}")
 check(folders and folders[0].endswith("-good"), f"capture folder named <date>-<label>: {folders}")
 check(summ.get("turns") == 4 and summ.get("first_word") == [2.1, 2.3, 1.9], f"captured console is timestamped and readable: {summ.get('turns')}")
 check(summ.get("practice_calls") is not None, "captured practice_log is read")
@@ -93,6 +98,8 @@ for phone, args, code in (("absent", ["good"], 3), ("locked", ["good"], 4), ("la
                           ("ok", ["Bad Label"], 2), ("ok", [], 2)):
     rc, *_ = capture(phone, *args)
     check(rc == code, f"capture with phone {phone} and {args}: rc {rc}, expected {code}")
+rc, files, *_ = capture("notrace", "good", "made a call", "nothing")
+check(rc == 1 and "practice_log.json" in files, f"a trace that can't be copied is a capture with something missing: rc {rc}")
 
 print(f"{checks} checks")
 if checks < MIN_CHECKS:
