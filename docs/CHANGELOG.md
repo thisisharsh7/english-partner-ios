@@ -3,6 +3,12 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 3 Nov 2026
+
+- Mac: Maya no longer starts replies with "Okay." or "Sure,", doesn't call you sweetie or praise your looks,
+  catches herself repeating a question behind "So," or "Yes.", and answers "Is my English good?" honestly with
+  one thing you said clearly, like the iPhone.
+
 ## 2 Nov 2026
 
 - For testing: capturing a call from the iPhone now also saves the record of how its turns were decided

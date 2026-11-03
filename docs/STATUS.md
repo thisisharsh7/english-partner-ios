@@ -4,7 +4,7 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 2 Nov 2026 (Mac port of the 3 Oct brain quality work, in progress; capture_call copies turn traces; turn trace replay; rule mining; buyed -> bought kept; fixture screenshots; test screens; recorded recap answers and replay; saved eval numbers; Apple recap by guided generation; recap "not sure"; interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 3 Nov 2026 (Mac port of the 3 Oct brain quality work, in progress; capture_call copies turn traces; turn trace replay; rule mining; buyed -> bought kept; fixture screenshots; test screens; recorded recap answers and replay; saved eval numbers; Apple recap by guided generation; recap "not sure"; interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
 
 ## Turn trace replay (30-31 Oct; known_good_references_for_agents.md R2)
 
@@ -1025,7 +1025,14 @@ the four test sets and check_lessons' strings, 145 of them fixed; ruleFix's capi
 longer related to by), the 33 fixes and 35 look-alikes in test_lessons, mutation "the 3 Oct rules never fire" KILLED;
 the hand-made replay sample's two questions the new rules change were re-made (2/6 recall, 1 not sure, as before).
 `Pair.global_` labels Indian English fixes "Global calls" / "On global calls" in the recap (web/app.js), mutation
-"global-calls pairs shown as Better" KILLED.
+"global-calls pairs shown as Better" KILLED. 3 Nov: `variety.LEAD_INS` (echoes skip So / Yes / Okay..., and
+EchoGate checks the piece alone too; mutation "echoes skips no lead-ins" KILLED); `coach.FILLER` in PraiseGate (Okay. /
+Sure, / Great! / Alright. go, said only when that is the whole reply), "You did great", "Cool", pet names and "Great
+job" plus other praise as empty, looks compliments and sweetie in `coach.BLOCKED`, the bigger example pools with no
+filler openers (all asserted; mutation "PraiseGate keeps filler openers" KILLED); `coach.english_check` (the wider
+`asks_about_english`, a clear line from `corrections.clear_line` or a plain line, said from code in run_duplex after the
+speed route, route "englishCheck" in the practice log; mutation "english_check always None" KILLED). Not checked in
+a live call on the Mac (no models run). Left: the keepsMeaning since/for shape (4 Nov).
 
 ## Calls and lessons polish (1 Oct; committed 2 Oct in 42702fd, lessons 30 Sep in 9921fe8)
 
