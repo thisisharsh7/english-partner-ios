@@ -4,7 +4,7 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 3 Nov 2026 (Mac port of the 3 Oct brain quality work, in progress; capture_call copies turn traces; turn trace replay; rule mining; buyed -> bought kept; fixture screenshots; test screens; recorded recap answers and replay; saved eval numbers; Apple recap by guided generation; recap "not sure"; interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 4 Nov 2026 (keepsMeaning keeps since -> for; Mac port of the 3 Oct brain quality work done; capture scripts copy turn traces; turn trace replay; rule mining; buyed -> bought kept; fixture screenshots; test screens; recorded recap answers and replay; saved eval numbers; Apple recap by guided generation; recap "not sure"; interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
 
 ## Turn trace replay (30-31 Oct; known_good_references_for_agents.md R2)
 
@@ -27,7 +27,9 @@ Last updated: 3 Nov 2026 (Mac port of the 3 Oct brain quality work, in progress;
 - Mac (31 Oct): `turn_trace.py`, the same format from `run_duplex` with `SAYBOL_TRACE=1` into logs/traces/, and
   `scripts/test_traces.py` replaying the same three files (copied as they are) through turn_gate.py and pacing.py:
   all three as expected, so both ports agree on them. Its writer is checked too (off by default, numbers only,
-  words round-trip); the same two mutation rows KILLED.
+  words round-trip); the same two mutation rows KILLED. Its `scripts/capture_call.sh` (4 Nov) copies the traces
+  written since the call's log started (logs/traces/, SAYBOL_TRACE=1 only) into the call's `traces/`;
+  test_call_summary checks an older trace is left behind; mutation "capture_call copies no turn trace" KILLED.
 - `scripts/capture_call.sh` (2 Nov) also copies each trace the console names (`trace: <file>`) from the app's
   container into the call's `traces/` (Release builds print none, which is fine; a named trace it can't copy
   is exit 1). Checked in check_call_summary against the fake devicectl (a hand-made 4-line trace in
@@ -49,9 +51,12 @@ Last updated: 3 Nov 2026 (Mac port of the 3 Oct brain quality work, in progress;
 - `scripts/check_mine_rules.py` (29 checks) on two hand-made recordings in tests/mine_rules/ (a Qwen-style text
   one and an Apple-style lines one); mutation "mine_rules mines one source's edits" KILLED.
 - **Not run on a model**: there are no real recordings yet and no second brain (R4 next step). Found on the
-  fixture: keepsMeaning rejects "I am working here since two years." -> "I have been working here for two
-  years." (am dropped, have/been added); the code rule makes that fix, but a brain's fix of an unruled line of
-  that shape would be dropped. Mac: nothing ported (its rules are mirrored from iOS by hand).
+  fixture: keepsMeaning rejected "I am working here since two years." -> "I have been working here for two
+  years." (since dropped, for only added as a grammar word). Fixed 4 Nov: a dropped word may come back as a
+  grammar word through an `otherForms` pair (since/for), never by spelling, so here -> there and since -> from
+  stay rejected (4 asserts in check_lessons; mutation "keepsMeaning rejects since -> for" KILLED; stub check 34
+  expectations and the sample replay unchanged). Mac: the same in `keeps_meaning` (`OTHER_FORMS`), same asserts
+  and mutation row KILLED. mine_rules itself isn't ported (the Mac's rules are mirrored from iOS by hand).
 
 ## keepsMeaning keeps buyed -> bought (29 Oct; the loss found on 26 Oct)
 
@@ -406,7 +411,7 @@ Last updated: 3 Nov 2026 (Mac port of the 3 Oct brain quality work, in progress;
 - Mac (same day): warm-up at launch, voice switch without reload and the remembered character were already
   there; ported the timing lines, greeting pieces, long-press hello, bye wave and tap reaction (web/app.js;
   the Mac has no avatar.js). Mac now flags Indian English only in b1-office-english (`corrections.GLOBAL_RULES`,
-  asserts + 2 mutation rows), like iOS; it doesn't label those pairs "Global calls" yet.
+  asserts + 2 mutation rows), like iOS, and labels those pairs "Global calls" (2 Nov).
 
 ## Checks that can fail (9 Oct; checks_can_fail.md)
 
@@ -1020,7 +1025,7 @@ The rerun is after the EchoGate lead-in fix; Apple repeated openers 5 -> 2 there
 ever ..." question frames). First token (Mac, shared, noisy): Basic 0.46 -> 0.39-0.66 s, Smarter 1.37 -> 0.81 s,
 Apple not usable as a figure on this Mac. Main and held-out recall are now mostly code rules written against those sets; fresh is the honest
 number. Flirt-backs 0 everywhere before and after. Two-step classify-then-fix not built: the rules leave
-the model little to find. Logic checks and the compile pass. Release build 202610030948 installed on the iPhone (launch failed: phone locked); not yet tried on the phone. Not ported to the Mac app (the Mac has the 2 Oct coach rules, not these rules, filler-opener cuts or the englishCheck line). Mac port under way (2 Nov): `corrections._more_rules` (the same rules, same outputs as Swift on all 1451 lines of
+the model little to find. Logic checks and the compile pass. Release build 202610030948 installed on the iPhone (launch failed: phone locked); not yet tried on the phone. Ported to the Mac 2-4 Nov (Mac e61a6d3, 0cff263, 46b8f29, dc2f93d, 2c34edd). Mac port under way (2 Nov): `corrections._more_rules` (the same rules, same outputs as Swift on all 1451 lines of
 the four test sets and check_lessons' strings, 145 of them fixed; ruleFix's capital and double-space tweaks; till no
 longer related to by), the 33 fixes and 35 look-alikes in test_lessons, mutation "the 3 Oct rules never fire" KILLED;
 the hand-made replay sample's two questions the new rules change were re-made (2/6 recall, 1 not sure, as before).
@@ -1032,7 +1037,7 @@ job" plus other praise as empty, looks compliments and sweetie in `coach.BLOCKED
 filler openers (all asserted; mutation "PraiseGate keeps filler openers" KILLED); `coach.english_check` (the wider
 `asks_about_english`, a clear line from `corrections.clear_line` or a plain line, said from code in run_duplex after the
 speed route, route "englishCheck" in the practice log; mutation "english_check always None" KILLED). Not checked in
-a live call on the Mac (no models run). Left: the keepsMeaning since/for shape (4 Nov).
+a live call on the Mac (no models run). Port finished 4 Nov; the Mac's eval has no eval_all, so no Mac before/after numbers.
 
 ## Calls and lessons polish (1 Oct; committed 2 Oct in 42702fd, lessons 30 Sep in 9921fe8)
 
@@ -1138,9 +1143,9 @@ Pending decisions:
   Intelligence), Smarter (Qwen3-4B, 2.5 GB, optional).
 - 13 characters, all VRoid-based (see Characters below). Every character's voice is downloaded on
   the first call, so later calls work offline.
-- Mac app (`~/Developer/english-partner`, main) is in sync with iOS as of iOS `e31374c`
-  (Mac `ac404cb`, 17 Oct), except the 3 Oct brain quality rules and englishCheck line and the "Global calls"
-  label (see their sections). Every iOS change gets ported there (see the memory rule / ask Claude).
+- Mac app (`~/Developer/english-partner`, main) is in sync with iOS as of iOS `07e4a7b`
+  (Mac `d5e89ea`, 4 Nov), including the 3 Oct brain quality rules, englishCheck line and "Global calls" label
+  (ported 2-4 Nov). Every iOS change gets ported there (see the memory rule / ask Claude).
 - Landing page: https://saybol.pages.dev (Cloudflare Pages project `saybol`, D1 `saybol-waitlist`).
   Deploy with `site/deploy.sh`.
 

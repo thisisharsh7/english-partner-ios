@@ -3,6 +3,12 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 4 Nov 2026
+
+- The recap keeps a right fix like "I am working here since two years." -> "I have been working here for two
+  years." when the brain makes it (it was thrown away as changing the meaning). Same on the Mac.
+- Mac: capturing a call for testing also keeps its record of how turns were decided, when that's switched on.
+
 ## 3 Nov 2026
 
 - Mac: Maya no longer starts replies with "Okay." or "Sure,", doesn't call you sweetie or praise your looks,
