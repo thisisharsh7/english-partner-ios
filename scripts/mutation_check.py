@@ -192,6 +192,9 @@ MUTATIONS = [
     # Added with irregular verbs' regular pasts in keepsMeaning (buyed -> bought; known_good_references_for_agents.md R4).
     ("keepsMeaning rejects buyed -> bought", L, *early("static func wrongPast(_ word: String) -> [String]? {", "nil"),
      "check_lessons", False),
+    # Added with since -> for in keepsMeaning (the shape mine_rules found, 29 Oct).
+    ("keepsMeaning rejects since -> for", L,
+     " || grammarBack.contains { g in otherForms.contains { $0.contains(word) && $0.contains(g) } }", "", "check_lessons", False),
     # Added with offline rule mining (ai_once_replay_as_code.md R3).
     ("mine_rules mines one source's edits", "scripts/mine_rules.py", "if len(by_source) < 2:", "if len(by_source) < 1:",
      "check_mine_rules", False),

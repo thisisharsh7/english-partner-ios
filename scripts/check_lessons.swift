@@ -8,7 +8,7 @@ import Foundation
 @main
 struct CheckLessons {
     static var failures = 0, checks = 0
-    static let minChecks = 32579  // the cases this file has today; raise it when adding some
+    static let minChecks = 32583  // the cases this file has today; raise it when adding some
 
     static func expect(_ ok: Bool, _ what: String, line: Int = #line) {
         checks += 1
@@ -370,6 +370,16 @@ struct CheckLessons {
         expect(!SayBetter.keepsMeaning(from: "We buyed some vegetables.", to: "We brought some vegetables."), "buyed -> brought rejected")
         expect(!SayBetter.keepsMeaning(from: "I sleeped early.", to: "I slipped early."), "sleeped -> slipped rejected")
         expect(!SayBetter.keepsMeaning(from: "The seed is small.", to: "The saw is small."), "seed isn't a past of see")
+        // since -> for as a dropped word that comes back as a grammar word (found by mine_rules, 29 Oct); a grammar
+        // word that isn't a form of it doesn't excuse the drop.
+        expect(SayBetter.keepsMeaning(from: "I am working here since two years.", to: "I have been working here for two years."),
+               "since two years -> have been ... for two years kept")
+        expect(SayBetter.keepsMeaning(from: "She is waiting since three hours.", to: "She has been waiting for three hours."),
+               "is waiting since -> has been waiting for kept")
+        expect(!SayBetter.keepsMeaning(from: "I am working here since two years.", to: "I have been working here from two years."),
+               "since -> from rejected")
+        expect(!SayBetter.keepsMeaning(from: "I am working here since two years.", to: "I have been working there for two years."),
+               "here -> there still rejected")
         expect(SayBetter.keepsMeaning(from: "I am engineer.", to: "I am an engineer."), "article added kept")
         let parsed = SayBetter.numbered("1. OK\n2. I'm from Pune.\n**3.** Fixed: What do you do?\n4) ok", ["Hello there friend", "I am coming from Pune", "What is your work?", "Fine thank you"])
         expect(parsed == [SayBetter(said: "I am coming from Pune", better: "I'm from Pune."),

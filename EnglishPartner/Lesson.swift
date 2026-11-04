@@ -440,18 +440,24 @@ struct SayBetter: Hashable {
         let a = plain(line), b = plain(fixed)
         let negations: Set<String> = ["not", "no", "never", "nothing", "nobody", "none"]
         guard a.filter(negations.contains).count == b.filter(negations.contains).count else { return false }
-        func extra(_ x: [String], _ y: [String]) -> [String] {
+        func extra(_ x: [String], _ y: [String], grammar: Bool = false) -> [String] {
             var left = y
             return x.filter { word in
                 if let i = left.firstIndex(of: word) { left.remove(at: i); return false }
-                return !grammarWords.contains(word)
+                return grammar || !grammarWords.contains(word)
             }
         }
         let dropped = extra(a, b), added = extra(b, a)
         // Grammar words around pure additions don't make them a fix: 3+ new words with nothing taken out
         // is new content ("... and websites at Google in London since 2019").
         if dropped.isEmpty { return added.isEmpty || (added.count < 3 && distance(a, b) > added.count) }
-        return dropped.allSatisfy { word in added.contains { related(word, $0) } }
+        // A dropped word may come back as a grammar word that is its usual fix: "am working here since two
+        // years" -> "have been working here for two years" (since -> for). Only a pair listed in `otherForms`,
+        // not a look-alike spelling: since -> from and here -> there stay rejected.
+        let grammarBack = extra(b, a, grammar: true).filter(grammarWords.contains)
+        return dropped.allSatisfy { word in
+            added.contains { related(word, $0) } || grammarBack.contains { g in otherForms.contains { $0.contains(word) && $0.contains(g) } }
+        }
     }
 
     /// Where a recap line's fix comes from (small_model_code_does_the_work.md 3.1): the code rules only (`rule`:
