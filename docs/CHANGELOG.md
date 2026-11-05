@@ -3,6 +3,12 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 5 Nov 2026
+
+- After a call the phone's recogniser was unsure about (for example a strong accent it mishears as other real
+  words), the recap now says less, as it already did when the words came out garbled. Same on the Mac when
+  Whisper does the listening.
+
 ## 4 Nov 2026
 
 - The recap keeps a right fix like "I am working here since two years." -> "I have been working here for two

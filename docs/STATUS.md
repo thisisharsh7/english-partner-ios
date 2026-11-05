@@ -4,7 +4,7 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 4 Nov 2026 (keepsMeaning keeps since -> for; Mac port of the 3 Oct brain quality work done; capture scripts copy turn traces; turn trace replay; rule mining; buyed -> bought kept; fixture screenshots; test screens; recorded recap answers and replay; saved eval numbers; Apple recap by guided generation; recap "not sure"; interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 5 Nov 2026 (recogniser confidence in the poorly heard recap; keepsMeaning keeps since -> for; Mac port of the 3 Oct brain quality work done; capture scripts copy turn traces; turn trace replay; rule mining; buyed -> bought kept; fixture screenshots; test screens; recorded recap answers and replay; saved eval numbers; Apple recap by guided generation; recap "not sure"; interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
 
 ## Turn trace replay (30-31 Oct; known_good_references_for_agents.md R2)
 
@@ -278,8 +278,20 @@ Last updated: 4 Nov 2026 (keepsMeaning keeps since -> for; Mac port of the 3 Oct
   (Apple's eval hangs on this 8 GB Mac; no GGUFs here).
 - Mac (16 Oct): `corrections.poorly_heard`, `sift(strict=)`, `garbled(strict=)` in `say_it_better`, the same
   asserts in test_lessons, 3 mutation rows KILLED.
-- Next: `.transcriptionConfidence` from SpeechTranscriber as a second signal (would catch Kenyan); a model run
-  on spoken.json for real recall.
+- Recogniser confidence (5 Nov): SpeechTranscriber exposes it in the iOS 26 SDK (`attributeOptions:
+  [.transcriptionConfidence]`, a Double per run of the result's AttributedString). Transcriber asks for it and keeps
+  each turn's letters-weighted mean of its final results (`SayBetter.turnConfidence`, nil when no run has one);
+  CallEngine logs `turn: recogniser confidence 0.xx` and keeps the number for turns of 3+ words, and
+  `LessonJudge.sayItBetter(confidence:)` goes strict when `SayBetter.poorlyHeard(confidence:)` is true (4+ such
+  turns, a third or more under `lowConfidence` 0.5) or the text signal is. 9 asserts in check_lessons, mutation
+  "poorlyHeard ignores recogniser confidence" KILLED, compile passes. **Not calibrated**: 0.5 is provisional (the
+  clips weren't run through SpeechTranscriber; no phone call yet). Next: read the logged numbers from captured
+  calls (good and bad-accent ones) and set `lowConfidence` from them.
+- Mac (5 Nov): Whisper's segments give the same signal (`corrections.turn_confidence`: exp(avg_logprob) weighted
+  by letters, a segment with no_speech_prob over 0.6 counted as 0; `poorly_heard_confidence`), used when Whisper
+  transcribes a turn (the fallback after Apple's recogniser, or `--whisper`); 11 asserts, mutation
+  "poorly_heard_confidence never true" KILLED. The Mac's Apple recogniser path gives no confidence yet.
+- Still next: a model run on spoken.json for real recall.
 
 ## Call capture kit (14-15 Oct; known_good_references_for_agents.md R1)
 
