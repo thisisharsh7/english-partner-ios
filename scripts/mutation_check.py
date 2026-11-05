@@ -195,6 +195,9 @@ MUTATIONS = [
     # Added with since -> for in keepsMeaning (the shape mine_rules found, 29 Oct).
     ("keepsMeaning rejects since -> for", L,
      " || grammarBack.contains { g in otherForms.contains { $0.contains(word) && $0.contains(g) } }", "", "check_lessons", False),
+    # Added with the recogniser's confidence in the poorly heard recap (accents_narrowing_raw_text.md 8).
+    ("poorlyHeard ignores recogniser confidence", L, *early("static func poorlyHeard(confidence: [Double]) -> Bool {", "false"),
+     "check_lessons", False),
     # Added with offline rule mining (ai_once_replay_as_code.md R3).
     ("mine_rules mines one source's edits", "scripts/mine_rules.py", "if len(by_source) < 2:", "if len(by_source) < 1:",
      "check_mine_rules", False),

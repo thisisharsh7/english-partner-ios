@@ -14,9 +14,11 @@ final class Transcriber {
     private var transcriber: SpeechTranscriber?
     private var analyzer: SpeechAnalyzer?
     private var input: AsyncStream<AnalyzerInput>.Continuation?
-    private var results: Task<(String, [[String]]), Error>?
+    private var results: Task<(String, [[String]], [(letters: Int, confidence: Double?)]), Error>?
     /// The last finished turn's alternative transcriptions (Intent.turns), for intent checks only.
     private(set) var alternatives: [String] = []
+    /// The last finished turn's confidence (SayBetter.turnConfidence), nil when the recogniser gave none.
+    private(set) var confidence: Double?
     private var converter: AVAudioConverter?
     private var inFormat = AVAudioFormat(standardFormatWithSampleRate: AudioIO.micRate, channels: 1)!
     private var outFormat: AVAudioFormat?
@@ -63,7 +65,7 @@ final class Transcriber {
     private func begin() async {
         let t = SpeechTranscriber(locale: Self.locale, transcriptionOptions: [],
                                   reportingOptions: [.volatileResults, .fastResults, .alternativeTranscriptions],
-                                  attributeOptions: [])
+                                  attributeOptions: [.transcriptionConfidence])
         let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [t])
         outFormat = format
         converter = format.flatMap { AVAudioConverter(from: inFormat, to: $0) }
@@ -82,15 +84,20 @@ final class Transcriber {
         results = Task {
             var finals = ""
             var alternatives: [[String]] = []  // per final result: its best text, then its alternatives
+            var runs: [(letters: Int, confidence: Double?)] = []  // the final results' runs, for turnConfidence
             for try await r in t.results {
                 let text = String(r.text.characters)
                 if r.isFinal {
                     finals += text
                     alternatives.append([text] + r.alternatives.map { String($0.characters) }.filter { $0 != text })
+                    for run in r.text.runs {
+                        let letters = r.text[run.range].characters.filter(\.isLetter).count
+                        runs.append((letters, run[AttributeScopes.SpeechAttributes.ConfidenceAttribute.self]))
+                    }
                 }
                 onPartial?((r.isFinal ? finals : finals + text).trimmingCharacters(in: .whitespaces))
             }
-            return (finals, alternatives)
+            return (finals, alternatives, runs)
         }
     }
 
@@ -123,11 +130,13 @@ final class Transcriber {
     /// End the turn and return its text; its alternatives are in `alternatives`.
     func finish() async -> String {
         alternatives = []
+        confidence = nil
         guard let analyzer else { return "" }
         input?.finish()
         try? await analyzer.finalizeAndFinishThroughEndOfInput()
-        let (text, segments) = (try? await results?.value) ?? ("", [])
+        let (text, segments, runs) = (try? await results?.value) ?? ("", [], [])
         alternatives = Intent.turns(segments)
+        confidence = SayBetter.turnConfidence(runs)
         reset()
         return text.trimmingCharacters(in: .whitespaces)
     }

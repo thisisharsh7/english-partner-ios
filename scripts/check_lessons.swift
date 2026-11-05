@@ -8,7 +8,7 @@ import Foundation
 @main
 struct CheckLessons {
     static var failures = 0, checks = 0
-    static let minChecks = 32583  // the cases this file has today; raise it when adding some
+    static let minChecks = 32592  // the cases this file has today; raise it when adding some
 
     static func expect(_ ok: Bool, _ what: String, line: Int = #line) {
         checks += 1
@@ -225,6 +225,20 @@ struct CheckLessons {
                    "1-2 word turns don't count")
             expect(SayBetter.poorlyHeard([weekendLine, "Yes, I, went, there, today.", clean[1], clean[2]]),
                    "a fragmented line counts with any word list")
+            // The recogniser's confidence (Transcriber, SpeechTranscriber's transcriptionConfidence): a call it was unsure
+            // of is poorly heard even when every misheard word is a real word.
+            expect(!SayBetter.poorlyHeard(confidence: [0.9, 0.85, 0.95, 0.8, 0.9, 0.88]), "a confident call isn't poorly heard")
+            expect(!SayBetter.poorlyHeard(confidence: [0.9, 0.85, 0.3, 0.8, 0.9, 0.88]), "one unsure turn in six isn't")
+            expect(SayBetter.poorlyHeard(confidence: [0.9, 0.35, 0.3, 0.8, 0.9, 0.88]), "two unsure turns in six (a third) is")
+            expect(!SayBetter.poorlyHeard(confidence: [0.2, 0.3, 0.1]), "under 4 turns is never poorly heard")
+            expect(!SayBetter.poorlyHeard(confidence: [.nan, .nan, 0.2, 0.3, 0.9]), "turns with no number don't count")
+            expect(!SayBetter.poorlyHeard(confidence: [0.5, 0.5, 0.5, 0.5]), "exactly the threshold isn't unsure")
+            expect(SayBetter.turnConfidence([(letters: 10, confidence: 0.9), (letters: 30, confidence: 0.5)]).map { abs($0 - 0.6) < 1e-9 } == true,
+                   "turn confidence weighs runs by their letters")
+            expect(SayBetter.turnConfidence([(letters: 4, confidence: nil), (letters: 0, confidence: 0.1), (letters: 6, confidence: 0.7)]).map { abs($0 - 0.7) < 1e-9 } == true,
+                   "runs with no confidence or no letters don't count")
+            expect(SayBetter.turnConfidence([(letters: 5, confidence: nil)]) == nil && SayBetter.turnConfidence([]) == nil,
+                   "no confidence at all is nil, not 0")
             expect(SayBetter.garbled("I did my B.Tech from Pune and joined Infosys", isWord: isWord, strict: true),
                    "strict: an unknown capitalised word is unclear too")
             expect(!SayBetter.garbled("And what is the excited thing about the college?", isWord: isWord, strict: true), "strict: a clear line passes")

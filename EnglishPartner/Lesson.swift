@@ -589,12 +589,31 @@ struct SayBetter: Hashable {
     /// A call the recogniser heard poorly, so the recap should say less (accents_narrowing_raw_text.md 8:
     /// conversational Nigerian, Kenyan and heavy L2 speech runs at 28-41% WER, half the clips over 30%): of the
     /// learner's lines of 3+ words, at least `poorMinLines`, a third or more are `garbled` (fragmented, or a
-    /// lowercase non-word). Text only: the app reads no recogniser confidence. Used as `sift(strict:)`.
+    /// lowercase non-word). The text signal; `poorlyHeard(confidence:)` is the recogniser's. Used as `sift(strict:)`.
     static let poorMinLines = 4
     static func poorlyHeard(_ lines: [String], isWord: (String) -> Bool = { _ in true }) -> Bool {
         let long = lines.filter { words($0) >= 3 }
         guard long.count >= poorMinLines else { return false }
         return long.filter { garbled($0, isWord: isWord) }.count * 3 >= long.count
+    }
+
+    /// The recogniser's own doubt: of the call's learner turns of 3+ words with a confidence (`turnConfidence`),
+    /// at least `poorMinLines`, a third or more under `lowConfidence`. The text signal misses speech misheard as
+    /// real words (Kenyan English at ~40% WER, accents_narrowing_raw_text.md 8); this one doesn't need a non-word.
+    /// `lowConfidence` is provisional: no accent clip has been run through SpeechTranscriber yet.
+    static let lowConfidence = 0.5
+    static func poorlyHeard(confidence: [Double]) -> Bool {
+        let known = confidence.filter(\.isFinite)
+        guard known.count >= poorMinLines else { return false }
+        return known.filter { $0 < lowConfidence }.count * 3 >= known.count
+    }
+
+    /// One turn's confidence from its final results' runs (SpeechTranscriber's transcriptionConfidence, 0-1):
+    /// the mean weighted by each run's letters, nil when no run has one (an older recogniser, or no words).
+    static func turnConfidence(_ runs: [(letters: Int, confidence: Double?)]) -> Double? {
+        let known = runs.compactMap { r in r.confidence.map { (n: Double(r.letters), c: $0) } }.filter { $0.n > 0 && $0.c.isFinite }
+        let total = known.reduce(0) { $0 + $1.n }
+        return total > 0 ? known.reduce(0) { $0 + $1.n * $1.c } / total : nil
     }
 
     /// The clearest fixes first (recap_feedback_quality.md P3): the code rules' fixes, then word-form

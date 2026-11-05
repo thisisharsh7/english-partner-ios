@@ -220,6 +220,8 @@ final class CallEngine {
     private var lessonLineStart = 0
     /// The learner's turns this call, for the recap's "You spoke N times" (Recap.swift TurnTally).
     private var turnLog: [SpokenTurn] = []
+    /// The recogniser's confidence per learner turn of 3+ words this call (numbers only), for the poorly heard recap.
+    private var heardConfidence: [Double] = []
     /// Turns before this index came before the lesson.
     private var lessonTurnStart = 0
 
@@ -498,6 +500,7 @@ final class CallEngine {
             safetyCard = nil
             calmCall = false
             turnLog = []
+            heardConfidence = []
             lessonTurnStart = 0
             schedule = []
             revealTask?.cancel()
@@ -801,8 +804,9 @@ final class CallEngine {
         recap = result
         guard let lesson = result.lesson?.lesson else { return }
         let llama = brain is LlamaBrain ? llamaBrain : nil
+        let confidence = heardConfidence
         Task { [weak self] in
-            let (pairs, skipped, unsure) = await LessonJudge.sayItBetter(said, lesson: lesson, llama: llama)
+            let (pairs, skipped, unsure) = await LessonJudge.sayItBetter(said, lesson: lesson, llama: llama, confidence: confidence)
             if !pairs.isEmpty {
                 ProgressStore.shared.update { $0.lessons[lesson.id]?.lastBetter = pairs.map { [$0.said, $0.better] } }
             }
@@ -851,8 +855,9 @@ final class CallEngine {
         result.note = SpeechHabits.note(lines: said, interview: false)
         recap = result
         let llama = brain is LlamaBrain ? llamaBrain : nil
+        let confidence = heardConfidence
         Task { [weak self] in
-            let (pairs, skipped, unsure) = await LessonJudge.sayItBetter(said, lesson: nil, llama: llama)
+            let (pairs, skipped, unsure) = await LessonJudge.sayItBetter(said, lesson: nil, llama: llama, confidence: confidence)
             guard let self, self.recap?.id == result.id else { return }
             self.recap?.skipped = skipped
             self.recap?.unsure = unsure
@@ -1525,6 +1530,7 @@ final class CallEngine {
                     print(String(format: "timing: learner stopped, turn end decided after %.2f s (pacing wait)", pace))
                     var text = await transcriber.finish()
                     let alternatives = transcriber.alternatives  // intent checks only
+                    let confidence = transcriber.confidence
                     let asrSecs = Date().timeIntervalSince(turnEnd)
                     // Her words from just before the turn began (the pre-roll) to now.
                     let mayaWords = await MainActor.run { self.mayaHeardWords(last: Date().timeIntervalSince(turnStartedAt) + 1.5) }
@@ -1545,6 +1551,10 @@ final class CallEngine {
                         // Only the learner's own voice counts as speaking time, not a TV behind it.
                         let spoken = gate.speakingSeconds
                         print(String(format: "turn: %.2f s spoken (%.2f s over 0.5), %d words", spoken, gate.learnerSeconds, said.count))
+                        if let confidence {
+                            print(String(format: "turn: recogniser confidence %.2f", confidence))
+                            if said.count >= 3 { await MainActor.run { self.heardConfidence.append(confidence) } }
+                        }
                         if !hold, let db = gate.turnDb {
                             VoiceLevel.record(turnDb: db, words: said.count, seconds: gate.learnerSeconds, startedDuringMaya: gate.startedDuringMaya)
                             gate.level = VoiceLevel.current()
