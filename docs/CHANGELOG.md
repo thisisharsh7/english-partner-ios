@@ -3,6 +3,12 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 6 Nov 2026
+
+- Mac: when Whisper's own confidence is low for a third of what you said, the recap now says less; the cut-off
+  was chosen from accent recordings so that Kenyan and Nigerian speech it often mishears counts, and Indian,
+  British and American speech doesn't.
+
 ## 5 Nov 2026
 
 - After a call the phone's recogniser was unsure about (for example a strong accent it mishears as other real

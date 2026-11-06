@@ -4,7 +4,7 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 5 Nov 2026 (recogniser confidence in the poorly heard recap; keepsMeaning keeps since -> for; Mac port of the 3 Oct brain quality work done; capture scripts copy turn traces; turn trace replay; rule mining; buyed -> bought kept; fixture screenshots; test screens; recorded recap answers and replay; saved eval numbers; Apple recap by guided generation; recap "not sure"; interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 6 Nov 2026 (Mac Whisper confidence calibrated on accent clips; recogniser confidence in the poorly heard recap; keepsMeaning keeps since -> for; Mac port of the 3 Oct brain quality work done; capture scripts copy turn traces; turn trace replay; rule mining; buyed -> bought kept; fixture screenshots; test screens; recorded recap answers and replay; saved eval numbers; Apple recap by guided generation; recap "not sure"; interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
 
 ## Turn trace replay (30-31 Oct; known_good_references_for_agents.md R2)
 
@@ -291,6 +291,16 @@ Last updated: 5 Nov 2026 (recogniser confidence in the poorly heard recap; keeps
   by letters, a segment with no_speech_prob over 0.6 counted as 0; `poorly_heard_confidence`), used when Whisper
   transcribes a turn (the fallback after Apple's recogniser, or `--whisper`); 11 asserts, mutation
   "poorly_heard_confidence never true" KILLED. The Mac's Apple recogniser path gives no confidence yet.
+- Mac calibration (6 Nov, `uv run asr_accents.py whisper`: the 174 accent clips through whisper-small with the
+  app's options; numbers only, details in ~/saybol_eval/accents/whisper_results.json). Mean confidence / WER per set:
+  Indian Svarah 0.71 / 11.9%, Indian EdAcc 0.68 / 21.6%, Nigerian EdAcc 0.58 / 46.7%, Kenyan 0.55 / 47.7%, British
+  0.73 / 1.2%, Scottish/Irish 0.69 / 1.7%, Southern British EdAcc 0.64 / 31.0%, heavy L2 0.63 / 28.5%, US EdAcc
+  0.64 / 31.4%, US VCTK 0.70 / 2.9%, Nigerian AfriSpeech 0.63 / 35.5%. Clips under 30% WER (125): none under 0.5,
+  5% under 0.6, 47% under 0.7; clips over 30% (48): 38% / 62% / 94%. Share of clips under 0.6 per set: Kenyan
+  50%, Nigerian EdAcc 53%, AfriSpeech 38% (a third or more: judged poorly heard), heavy L2 30%, Southern British
+  25%, US EdAcc 21%, Indian 11-14%, Scottish/Irish 10%, British and US VCTK 0%. So `LOW_CONFIDENCE` = 0.6 (Mac
+  a88aa35). The sets are treated as calls (each clip a turn); Whisper is not the Mac's first recogniser, and these
+  numbers say nothing about Apple's transcriptionConfidence, whose 0.5 on iOS stays provisional.
 - Still next: a model run on spoken.json for real recall.
 
 ## Call capture kit (14-15 Oct; known_good_references_for_agents.md R1)
