@@ -3,6 +3,11 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 9 Nov 2026
+
+- Maya keeps her replies to at most three sentences when you're past the beginner levels (her question stays
+  as the last one), instead of sometimes talking for a paragraph.
+
 ## 6 Nov 2026
 
 - Mac: when Whisper's own confidence is low for a third of what you said, the recap now says less; the cut-off

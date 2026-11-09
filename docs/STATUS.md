@@ -4,7 +4,25 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 6 Nov 2026 (Mac Whisper confidence calibrated on accent clips; recogniser confidence in the poorly heard recap; keepsMeaning keeps since -> for; Mac port of the 3 Oct brain quality work done; capture scripts copy turn traces; turn trace replay; rule mining; buyed -> bought kept; fixture screenshots; test screens; recorded recap answers and replay; saved eval numbers; Apple recap by guided generation; recap "not sure"; interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 9 Nov 2026 (B1/B2 reply cap in code; coach rule-break counts; Mac Whisper confidence calibrated on accent clips; recogniser confidence in the poorly heard recap; keepsMeaning keeps since -> for; Mac port of the 3 Oct brain quality work done; capture scripts copy turn traces; turn trace replay; rule mining; buyed -> bought kept; fixture screenshots; test screens; recorded recap answers and replay; saved eval numbers; Apple recap by guided generation; recap "not sure"; interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## Prompt-only rules moved into code (9 Nov; small_model_code_does_the_work.md 2.3)
+
+- Breaks shown first: `tests/coach/breaks.tsv` holds 21 hand-written replies (no model run): 3 long ones (4-5
+  sentences, or one 60-word run-on), 4 mid-call corrections, 4 made-up lives (hometown, brothers, a dog,
+  "my parents") and 10 look-alikes that must stay (advice like "You should say hi to her", "I'm an AI, so
+  nowhere really", the learner's mom). tests/coach/main.swift has 7 new prompts that draw them from a real
+  brain (long, fix, persona; inserted before the held-out four, so HELDOUT is unchanged; the coach row count
+  goes from 22 to 29 per sample). summary.py prints "coach rule breaks: long replies, mid-call corrections,
+  made-up facts" per brain on the raw replies (before CallEngine's gates); check_summary asserts the fixture
+  scores 3/4/4 and the look-alikes 0; mutation "summary counts no mid-call correction" KILLED. **No model run
+  yet**: the next eval_all gives the first real counts.
+- B1/B2 and an unset level: `LongCap` (LevelGate.swift) keeps at most 3 sentences and 40 words, her question
+  in the last place over a held statement, the first sentence streaming (stops at a piece boundary at 40
+  words). A1/A2 keep ReplyCap. CallEngine runs both through `ReplyChain` (filters in order, a cut rolls the
+  brain back to what was said, as before). 25 asserts in check_lessons (the fixture's long rows cut, every
+  look-alike untouched, fed in Brain.cut pieces); mutations "LongCap a no-op", "LongCap ignores the word
+  budget" KILLED. Compiled; not yet heard on the phone.
 
 ## Turn trace replay (30-31 Oct; known_good_references_for_agents.md R2)
 
