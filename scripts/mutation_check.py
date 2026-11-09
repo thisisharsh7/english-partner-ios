@@ -209,6 +209,9 @@ MUTATIONS = [
     # Added with the fixture screenshots (known_good_references_for_agents.md R3).
     ("screens.sh carries on with a locked phone", "scripts/screens.sh", 'if [ "$state" = locked ]; then', "if false; then",
      "check_screens", False),
+    # Added with the coach rule-break counts (small_model_code_does_the_work.md 2.3).
+    ("summary counts no mid-call correction", "tests/eval/summary.py", "    if CORRECTS.search(s):\n        return True\n", "",
+     "check_summary", False),
 ]
 
 # Mutations a check can't catch yet: name -> "reason (date)". Empty since 9 Oct 2026.

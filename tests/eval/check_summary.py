@@ -83,8 +83,18 @@ check("no brain here has a baseline number" in out and rc == 0, "no baseline fil
 rc, out = summary(three)
 check("Against the baseline" not in out, "no --against: no deltas")
 
+# Rule breaks the prompts forbid, on hand-written replies (tests/coach/breaks.tsv): every break counted, no look-alike.
+BREAKS = open(os.path.join(HERE, "..", "coach", "breaks.tsv")).read()
+rc, out = summary({**ok, "apple.coach.tsv": BREAKS})
+check("coach rule breaks: long replies 3/21, mid-call corrections 4/21, made-up facts 4/21" in out,
+      f"each hand-written break counted once:\n{out}")
+fine = "".join(l + "\n" for l in BREAKS.splitlines() if l.split("\t")[2] == "ok")
+rc, out = summary({**ok, "apple.coach.tsv": fine})
+check("coach rule breaks: long replies 0/10, mid-call corrections 0/10, made-up facts 0/10" in out,
+      f"look-alikes (advice, an AI with no family, the learner's mom) not counted:\n{out}")
+
 print(f"{checks} checks")
-if checks < 22:
-    sys.exit(f"FAIL: only {checks} checks ran, expected at least 22")
+if checks < 24:
+    sys.exit(f"FAIL: only {checks} checks ran, expected at least 24")
 print("summary checks passed" if not failures else f"{len(failures)} summary check(s) failed")
 sys.exit(1 if failures else 0)

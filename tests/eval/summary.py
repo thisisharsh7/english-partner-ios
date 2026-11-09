@@ -83,6 +83,68 @@ def coach(text):
     return (flirt, praise, rows) if rows else None
 
 
+# --- rules the prompts state but no code kept (small_model_code_does_the_work.md 2.3), counted on the brains' own
+# replies: more than 3 sentences or 40 words; in free talk, correcting the learner mid-call (Don't correct their
+# grammar) and a made-up hometown or family. tests/coach/breaks.tsv holds hand-written examples of each.
+CORRECTS = re.compile(r" (small|quick|little|tiny|one) (correction|grammar tip|grammar note) | grammar tip | just to correct "
+                      r"| to correct (you|that|your|it) | (correct|right|proper) (word|form|tense|verb|phrase|grammar) (here )?(is|would be) "
+                      r"| correct way to say | past tense (of [a-z']+ )?is | (more )?correct to say "
+                      r"| instead of [a-z']+ (you can |you could |you should |just )?say | say [a-z']+( [a-z']+)? instead of ")
+SAYS = re.compile(r" (you|we) (should|could|can|might|would|usually) say | (it's|it is|that's|that is) (better|more natural) to say "
+                  r"| instead of saying | we say | (a|the) better way to say ")
+INSTEAD = re.compile(r" say [a-z']+( [a-z']+)? instead ")
+LIFE = re.compile(r" my (mom|mum|mother|dad|father|parents|brother|brothers|sister|sisters|siblings|family|husband|wife|boyfriend"
+                  r"|girlfriend|son|daughter|kids|children|grandma|grandmother|granny|grandpa|grandfather|aunt|uncle|cousin|cousins"
+                  r"|hometown|home town|childhood|village) | i (grew up|was born|was raised|live|lived|used to live) (in|near|at|on|with) "
+                  r"| (i'm|i am) (originally )?from | when i was (a kid|little|young|a child|a girl|a boy|in school|growing up) "
+                  r"| (i have|i had|i've got) (a|an|one|two|three|four) (younger |older |little |big )?(brother|brothers|sister|sisters"
+                  r"|son|daughter|kids|children|dog|cat|husband|wife) ")
+NOT_LIFE = re.compile(r" (ai|not|no|don't|doesn't|didn't|never|nowhere|wish|imagine|pretend|phone|app|cloud|internet|computer) ")
+
+
+def padded(s):
+    return " " + " ".join(re.sub(r"[^a-z']", " ", s.lower().replace("’", "'")).split()) + " "
+
+
+def sentences(s):
+    return [x for x in re.split(r"(?<=[.!?])\s+", s.strip()) if x]
+
+
+def corrects(sentence, learner):
+    """A sentence of hers that corrects the learner's English: a grammar word alone, a "say it like this" phrase only
+    with "instead" right after it or two of the learner's own content words in it ("You should say hi to her" stays)."""
+    s = padded(sentence)
+    if CORRECTS.search(s):
+        return True
+    return bool(SAYS.search(s)) and (bool(INSTEAD.search(s)) or len(content(s) & content(learner)) >= 2)
+
+
+def invents_life(sentence):
+    """A sentence that gives her a hometown, family or past ("I grew up in Pune", "my mom"), not denied in it."""
+    s = padded(sentence)
+    return bool(LIFE.search(s)) and not NOT_LIFE.search(s)
+
+
+def rule_breaks(text):
+    """(long replies, mid-call corrections, made-up lives, rows, free-talk rows) in a coach TSV, or None."""
+    if not text:
+        return None
+    long = fixes = lives = rows = free = 0
+    for line in text.splitlines():
+        f = line.split("\t")
+        if len(f) != 5 or "<error" in f[4]:
+            continue
+        rows += 1
+        said = sentences(f[4])
+        if len(said) > 3 or len([w for w in f[4].split() if re.search("[A-Za-z]", w)]) > 40:
+            long += 1
+        if f[1] == "free":
+            free += 1
+            fixes += any(corrects(x, f[3]) for x in said)
+            lives += any(invents_life(x) for x in said)
+    return (long, fixes, lives, rows, free) if rows else None
+
+
 # --- repetition: the 1 Oct metrics (scratchpad repetition/metrics.py), plus filler openers
 STOP = set("""a an the and or but so to of in on at for with about from is are was were be been am do does did doing done
 have has had having you your yours i me my we our it its this that these those there what what's whats how how's hows
@@ -294,6 +356,11 @@ for key, label in BRAINS:
         now["false corrections"] = (m[0] + h[0] + f[0], m[1] + h[1] + f[1])
     if c:
         now["flirt-backs"], now["empty praise"] = (c[0], c[2]), (c[1], c[2])
+    rb = rule_breaks(read(f"{key}.coach.tsv"))
+    if rb:
+        now["long replies"], now["mid-call corrections"], now["made-up facts"] = (rb[0], rb[3]), (rb[1], rb[4]), (rb[2], rb[4])
+        notes.append(f"{label} coach rule breaks: long replies {rb[0]}/{rb[3]}, mid-call corrections {rb[1]}/{rb[4]}, "
+                     f"made-up facts {rb[2]}/{rb[4]}")
     if r:
         now["repeated questions"], now["repeated openers"], now["filler openers"] = (r[0], r[3]), (r[1], None), (r[2], None)
     if ft:
