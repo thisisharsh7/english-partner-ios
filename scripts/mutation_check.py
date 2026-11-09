@@ -76,7 +76,7 @@ MUTATIONS = [
     ("Safety idiom exclusion empty", "EnglishPartner/Safety.swift",
      'static func withoutIdioms(_ t: String) -> String { idioms.reduce(t) { $0.replacing($1, with: " ") } }',
      "static func withoutIdioms(_ t: String) -> String { t }", "check_lessons", False),
-    ("ReplyCap a no-op", "EnglishPartner/LevelGate.swift", *early("mutating func pass(_ piece: String) -> [String] {", "[piece]"), "check_lessons", False),
+    ("ReplyCap a no-op", "EnglishPartner/LevelGate.swift", *early("/// What to say now for this piece of the reply.\n    mutating func pass(_ piece: String) -> [String] {", "[piece]"), "check_lessons", False),
     ("Persona.withoutIntro identity", "EnglishPartner/Persona.swift",
      *early("static func withoutIntro(_ piece: String, name: String, learner: String) -> String {", "piece"), "check_lessons", False),
     ("TurnGate accepts every candidate", T, "        case .candidate:\n            count(",
@@ -209,6 +209,12 @@ MUTATIONS = [
     # Added with the fixture screenshots (known_good_references_for_agents.md R3).
     ("screens.sh carries on with a locked phone", "scripts/screens.sh", 'if [ "$state" = locked ]; then', "if false; then",
      "check_screens", False),
+    # Added with the B1/B2 reply cap (small_model_code_does_the_work.md 2.3).
+    ("LongCap a no-op", "EnglishPartner/LevelGate.swift",
+     *early("/// What to say now for this piece, within three sentences and 40 words.\n    mutating func pass(_ piece: String) -> [String] {", "[piece]"),
+     "check_lessons", False),
+    ("LongCap ignores the word budget", "EnglishPartner/LevelGate.swift", "if kept >= Self.maxSentences || words + n > Self.maxWords {",
+     "if kept >= Self.maxSentences {", "check_lessons", False),
     # Added with the coach rule-break counts (small_model_code_does_the_work.md 2.3).
     ("summary counts no mid-call correction", "tests/eval/summary.py", "    if CORRECTS.search(s):\n        return True\n", "",
      "check_summary", False),

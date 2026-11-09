@@ -5,7 +5,7 @@ import Foundation
 /// comes (the turn should end on it), else the next short sentence. A later sentence over `maxWords`
 /// is dropped; a first sentence still running at twice that stops at a piece boundary. A cut, never a
 /// rewrite: every word said is the brain's, in order. Pure, checked in scripts/check_lessons.swift.
-struct ReplyCap {
+struct ReplyCap: ReplyFilter {
     /// Words a short sentence may have.
     let maxWords: Int
     /// Something the brain wrote was left out (the caller rolls the brain's history back to what was said).
@@ -91,4 +91,111 @@ struct ReplyCap {
 
     static func words(_ text: String) -> Int { text.split(separator: " ").filter { $0.contains(where: \.isLetter) }.count }
     static func isQuestion(_ sentence: String) -> Bool { sentence.hasSuffix("?") }
+}
+
+/// One step of her reply between the brain and the voice (CallEngine.capped): pieces in, what to say out.
+protocol ReplyFilter {
+    /// Something the brain wrote was left out (the caller rolls the brain's history back to what was said).
+    var cut: Bool { get }
+    mutating func pass(_ piece: String) -> [String]
+    mutating func finish() -> [String]
+}
+
+/// Keeps her reply to at most three sentences and 40 words for B1/B2 learners and an unset level (which reads
+/// as B1), whatever the brain writes: their prompts ask for one or two short sentences, and only Apple's token
+/// limit stood behind it (small_model_code_does_the_work.md 2.3). The first sentence streams, stopping at a
+/// piece boundary once it reaches 40 words; later ones are held until they end and kept while they fit. The
+/// last place goes to her question when one comes, over a held statement. A cut, never a rewrite.
+struct LongCap: ReplyFilter {
+    static let maxSentences = 3
+    static let maxWords = 40
+    private(set) var cut = false
+
+    private var firstDone = false
+    private var stopped = false
+    private var kept = 0  // sentences said
+    private var words = 0  // words said
+    private var current = ""  // a later sentence, held until it ends
+    private var held: String?  // a statement for the last place, said at the end if no question takes it
+
+    /// nil at A1/A2, where ReplyCap keeps replies shorter still.
+    init?(level: Level?) {
+        if level == .a1 || level == .a2 { return nil }
+    }
+
+    /// What to say now for this piece, within three sentences and 40 words.
+    mutating func pass(_ piece: String) -> [String] {
+        var out: [String] = []
+        for (segment, ends) in ReplyCap.segments(piece) {
+            if stopped { if ReplyCap.words(segment) > 0 { cut = true }; continue }
+            if !firstDone {
+                if words >= Self.maxWords { cut = true; stopped = true; continue }  // a run-on first sentence
+                out.append(segment)
+                words += ReplyCap.words(segment)
+                if ends { firstDone = true; kept = 1 }
+                continue
+            }
+            current += (current.isEmpty ? "" : " ") + segment
+            guard ends else { continue }
+            let sentence = current
+            current = ""
+            let n = ReplyCap.words(sentence)
+            if kept >= Self.maxSentences || words + n > Self.maxWords {
+                cut = true
+            } else if ReplyCap.isQuestion(sentence) {
+                if held != nil { cut = true; held = nil }
+                out.append(sentence)
+                kept += 1
+                words += n
+            } else if kept < Self.maxSentences - 1 {
+                out.append(sentence)
+                kept += 1
+                words += n
+            } else if held == nil {
+                held = sentence
+            } else {
+                cut = true
+            }
+        }
+        return out
+    }
+
+    mutating func finish() -> [String] {
+        if !current.isEmpty, ReplyCap.words(current) > 0 { cut = true }  // an unfinished last sentence
+        current = ""
+        defer { held = nil }
+        return held.map { [$0] } ?? []
+    }
+}
+
+/// Her reply through each filter in turn; what one says at its finish still goes through the later ones.
+struct ReplyChain {
+    var filters: [any ReplyFilter]
+    var cut: Bool { filters.contains { $0.cut } }
+
+    /// ReplyCap at A1/A2, else LongCap.
+    static func lengthCap(_ level: Level?) -> any ReplyFilter {
+        if let cap = ReplyCap(level: level) { return cap }
+        return LongCap(level: level)!
+    }
+
+    mutating func pass(_ piece: String) -> [String] {
+        var out = [piece]
+        for i in filters.indices {
+            var next: [String] = []
+            for p in out { next += filters[i].pass(p) }
+            out = next
+        }
+        return out
+    }
+
+    mutating func finish() -> [String] {
+        var out: [String] = []
+        for i in filters.indices {
+            var next: [String] = []
+            for p in out { next += filters[i].pass(p) }
+            out = next + filters[i].finish()
+        }
+        return out
+    }
 }

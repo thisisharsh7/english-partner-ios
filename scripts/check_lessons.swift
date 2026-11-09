@@ -8,7 +8,7 @@ import Foundation
 @main
 struct CheckLessons {
     static var failures = 0, checks = 0
-    static let minChecks = 32592  // the cases this file has today; raise it when adding some
+    static let minChecks = 32617  // the cases this file has today; raise it when adding some
 
     static func expect(_ ok: Bool, _ what: String, line: Int = #line) {
         checks += 1
@@ -1261,6 +1261,63 @@ struct CheckLessons {
             // Streaming: the first sentence's pieces come out at once, not held back.
             var cap = ReplyCap(level: .a1)!
             expect(cap.pass("Yes, I see,") == ["Yes, I see,"], "first piece out at once")
+        }
+
+        // B1/B2 and unset (LongCap, LevelGate.swift): at most 3 sentences and 40 words, her question kept last.
+        do {
+            func long(_ pieces: [String], _ level: Level? = .b1) -> (said: String, cut: Bool) {
+                var chain = ReplyChain(filters: [ReplyChain.lengthCap(level)])
+                let out = pieces.flatMap { chain.pass($0) } + chain.finish()
+                return (out.joined(separator: " "), chain.cut)
+            }
+            expect(LongCap(level: .a1) == nil && LongCap(level: .a2) == nil, "no LongCap at A1/A2 (ReplyCap's)")
+            expect(LongCap(level: .b1) != nil && LongCap(level: .b2) != nil && LongCap(level: nil) != nil, "LongCap at B1, B2 and unset")
+            var r = long(["That's nice.", "I also like cricket.", "Do you play it?"])
+            expect(r.said == "That's nice. I also like cricket. Do you play it?" && !r.cut, "three sentences kept: \(r.said)")
+            r = long(["Really?", "That's cool.", "I love Goa.", "The beaches are great.", "What did you eat?"], .b2)
+            expect(r.said == "Really? That's cool. What did you eat?" && r.cut, "her question takes the last place: \(r.said)")
+            r = long(["Nice.", "Tell me more.", "I love Goa.", "The beaches are great."])
+            expect(r.said == "Nice. Tell me more. I love Goa." && r.cut, "no question: the first three: \(r.said)")
+            r = long(["Cricket is a game that people all over India love to watch,", "and on weekends the parks are full of kids",
+                      "playing it with a tennis ball and a bat made of wood,", "and everyone has a favourite team they cheer for loudly,", "while their parents sit in the shade and talk.", "Do you play?"], nil)
+            expect(r.cut && ReplyCap.words(r.said) <= LongCap.maxWords + 15 && !r.said.contains("shade"), "a run-on first sentence stops: \(r.said)")
+            r = long(["Good.", "People in Mumbai often travel two hours a day on crowded local trains, buses and shared autos, and many of them leave home before sunrise and come back late at night, just to reach their offices and shops on time every day.", "Do you commute?"])
+            expect(r.said == "Good. Do you commute?" && r.cut, "a later sentence over the word budget is dropped: \(r.said)")
+            r = long(["Oh, that sounds fun. Tell me more. I went there too. What did you eat?"])
+            expect(r.said == "Oh, that sounds fun. Tell me more. What did you eat?" && r.cut, "several sentences in one piece: \(r.said)")
+            r = long(["Nice.", "I also like cricket.", "Do you play it?"], .a2)
+            expect(r.said == "Nice. Do you play it?", "A2 still goes through ReplyCap: \(r.said)")
+            var chain = ReplyChain(filters: [ReplyChain.lengthCap(.b1)])
+            expect(chain.pass("Yes, I see,") == ["Yes, I see,"], "first piece out at once")
+            // The hand-written long replies (tests/coach/breaks.tsv) are cut; its fine replies pass untouched. Each
+            // reply is fed in the pieces a brain streams (Brain.cut on the text so far, a word at a time).
+            func brainPieces(_ text: String) -> [String] {
+                var out: [String] = [], buf = "", first = true
+                for word in text.split(separator: " ") {
+                    buf += (buf.isEmpty ? "" : " ") + word + " "
+                    while let n = Brain.cut(buf, first: first) {
+                        out.append(String(buf.prefix(n)).trimmingCharacters(in: .whitespaces))
+                        buf = String(buf.dropFirst(n)).trimmingCharacters(in: .whitespaces)
+                        first = false
+                    }
+                    buf = buf.trimmingCharacters(in: .whitespaces)
+                }
+                if !buf.isEmpty { out.append(buf) }
+                return out
+            }
+            expect(brainPieces("Nice, I like that a lot. Do you?") == ["Nice, I like that a lot.", "Do you?"], "brain-like pieces")
+            let breaks = (try? String(contentsOfFile: "tests/coach/breaks.tsv", encoding: .utf8)) ?? ""
+            let rows = breaks.split(separator: "\n").map { $0.split(separator: "\t", omittingEmptySubsequences: false).map(String.init) }
+            expect(rows.count == 21 && rows.allSatisfy { $0.count == 5 }, "tests/coach/breaks.tsv: 21 rows of 5 fields")
+            for row in rows where row.count == 5 && (row[2] == "long" || row[2] == "ok") {
+                let r = long(brainPieces(row[4]), nil)
+                if row[2] == "long" {
+                    expect(r.cut && ReplyCap.segments(r.said).count <= LongCap.maxSentences + 1 && ReplyCap.words(r.said) <= LongCap.maxWords + 15,
+                           "a long reply is cut: \(r.said)")
+                } else {
+                    expect(!r.cut && r.said == row[4], "a fine reply untouched: \(row[4]) -> \(r.said)")
+                }
+            }
         }
 
         // The level question: three answers to A2 / B1 / B2, and back for Settings (unset reads as B1).

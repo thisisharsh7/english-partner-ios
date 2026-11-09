@@ -2015,8 +2015,8 @@ final class CallEngine {
         replyWritten = false
         print("learner: \(text)")
         showPartial = false
-        // A1/A2: at most two short sentences, whatever the brain writes (ReplyCap); the level comes from
-        // the lesson, else the learner's (the same one applyLevel uses).
+        // A1/A2: at most two short sentences, whatever the brain writes (ReplyCap); B1/B2 and unset: three
+        // and 40 words (LongCap). The level comes from the lesson, else the learner's (the same one applyLevel uses).
         let name = callName
         let cap = Self.capped(brain.reply(to: prompt, note: note), level: lesson?.level ?? ProgressStore.shared.progress.level)
         replyTask = Task { [weak self] in
@@ -2089,7 +2089,7 @@ final class CallEngine {
                 // The cap left words out: the brain keeps only what she said (a barge-in did this already
                 // through learnerStarted, and cancelled this task).
                 if cap.cut.on {
-                    print("brain: reply capped for the level (\(spokenPieces.joined(separator: " ").split(separator: " ").count) words said)")
+                    print("brain: reply cut in code (\(spokenPieces.joined(separator: " ").split(separator: " ").count) words said)")
                     brain.interrupted(heard: spokenPieces.joined(separator: " "))
                 }
                 self.replyTask = nil
@@ -2105,11 +2105,11 @@ final class CallEngine {
     /// Set once the cap has left something out.
     final class CapFlag: @unchecked Sendable { var on = false }
 
-    /// The brain's reply through `ReplyCap` for `level` (unchanged above A2).
+    /// The brain's reply through `ReplyCap` (A1/A2) or `LongCap` (B1/B2, unset) for `level`.
     private static func capped(_ reply: AsyncThrowingStream<String, Error>, level: Level?)
         -> (stream: AsyncThrowingStream<String, Error>, cut: CapFlag) {
         let flag = CapFlag()
-        guard var cap = ReplyCap(level: level) else { return (reply, flag) }
+        var cap = ReplyChain(filters: [ReplyChain.lengthCap(level)])
         let stream = AsyncThrowingStream<String, Error> { cont in
             let task = Task {
                 do {
