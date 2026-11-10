@@ -173,6 +173,11 @@ struct ReplyChain {
     var filters: [any ReplyFilter]
     var cut: Bool { filters.contains { $0.cut } }
 
+    /// Free talk's rule gates, before the length cap: no correcting the learner's English mid-call.
+    static func freeTalk(learner: String) -> [any ReplyFilter] {
+        [SentenceGate(fallback: Persona.afterCorrection) { Persona.corrects($0, learner: learner) }]
+    }
+
     /// ReplyCap at A1/A2, else LongCap.
     static func lengthCap(_ level: Level?) -> any ReplyFilter {
         if let cap = ReplyCap(level: level) { return cap }
@@ -197,5 +202,54 @@ struct ReplyChain {
             out = next + filters[i].finish()
         }
         return out
+    }
+}
+
+/// Leaves out each of her sentences that breaks a rule the prompt states but code can check (`breaks`): in
+/// free talk, correcting the learner mid-call (Persona.corrects). The first sentence streams piece by piece
+/// and stops at the piece where the break shows; later ones are held until they end (the first is still
+/// playing) and said only if they pass. If nothing is left, `fallback` is said. A cut, never a rewrite.
+struct SentenceGate: ReplyFilter {
+    let breaks: (String) -> Bool
+    let fallback: String
+    private(set) var cut = false
+
+    private var firstDone = false
+    private var dropping = false  // the first sentence broke the rule: the rest of it goes too
+    private var current = ""  // the sentence so far
+    private var said = false
+
+    init(fallback: String, breaks: @escaping (String) -> Bool) {
+        self.fallback = fallback
+        self.breaks = breaks
+    }
+
+    /// What to say now for this piece, without a sentence that breaks the rule.
+    mutating func pass(_ piece: String) -> [String] {
+        var out: [String] = []
+        for (segment, ends) in ReplyCap.segments(piece) {
+            current += (current.isEmpty ? "" : " ") + segment
+            if !firstDone {
+                if !dropping && breaks(current) { dropping = true }
+                if dropping { cut = true } else { out.append(segment) }
+                if ends { firstDone = true; current = "" }
+                continue
+            }
+            guard ends else { continue }
+            if breaks(current) { cut = true } else { out.append(current) }
+            current = ""
+        }
+        if out.contains(where: { ReplyCap.words($0) > 0 }) { said = true }
+        return out
+    }
+
+    mutating func finish() -> [String] {
+        var out: [String] = []
+        if firstDone, !current.isEmpty {  // an unfinished last sentence, judged as it is
+            if breaks(current) { cut = true } else { out.append(current) }
+        }
+        current = ""
+        if out.contains(where: { ReplyCap.words($0) > 0 }) { said = true }
+        return !said && cut ? [fallback] : out
     }
 }

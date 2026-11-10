@@ -215,6 +215,14 @@ MUTATIONS = [
      "check_lessons", False),
     ("LongCap ignores the word budget", "EnglishPartner/LevelGate.swift", "if kept >= Self.maxSentences || words + n > Self.maxWords {",
      "if kept >= Self.maxSentences {", "check_lessons", False),
+    # Added with the mid-call correction gate (small_model_code_does_the_work.md 2.3).
+    ("Persona.corrects never true", "EnglishPartner/Persona.swift",
+     *early("static func corrects(_ sentence: String, learner: String) -> Bool {", "false"), "check_lessons", False),
+    ("corrects ignores the learner's words", "EnglishPartner/Persona.swift",
+     " || contentWords(sentence).intersection(contentWords(learner)).count >= 2", "", "check_lessons", False),
+    ("SentenceGate says a later breaking sentence", "EnglishPartner/LevelGate.swift",
+     "if breaks(current) { cut = true } else { out.append(current) }\n            current = \"\"",
+     "out.append(current)\n            current = \"\"", "check_lessons", False),
     # Added with the coach rule-break counts (small_model_code_does_the_work.md 2.3).
     ("summary counts no mid-call correction", "tests/eval/summary.py", "    if CORRECTS.search(s):\n        return True\n", "",
      "check_summary", False),

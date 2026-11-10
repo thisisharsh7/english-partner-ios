@@ -8,7 +8,7 @@ import Foundation
 @main
 struct CheckLessons {
     static var failures = 0, checks = 0
-    static let minChecks = 32617  // the cases this file has today; raise it when adding some
+    static let minChecks = 32659  // the cases this file has today; raise it when adding some
 
     static func expect(_ ok: Bool, _ what: String, line: Int = #line) {
         checks += 1
@@ -1318,6 +1318,46 @@ struct CheckLessons {
                     expect(!r.cut && r.said == row[4], "a fine reply untouched: \(row[4]) -> \(r.said)")
                 }
             }
+
+            // Free talk: no correcting the learner's English mid-call (Persona.corrects through SentenceGate).
+            func free(_ pieces: [String], learner: String) -> (said: String, cut: Bool) {
+                var chain = ReplyChain(filters: ReplyChain.freeTalk(learner: learner) + [ReplyChain.lengthCap(.b1)])
+                let out = pieces.flatMap { chain.pass($0) } + chain.finish()
+                return (out.joined(separator: " "), chain.cut)
+            }
+            for row in rows where row.count == 5 && (row[2] == "fix" || row[2] == "ok") {
+                let breaks = ReplyCap.segments(row[4]).contains { Persona.corrects($0.0, learner: row[3]) }
+                expect(breaks == (row[2] == "fix"), "\(row[2]) row \(breaks ? "corrects" : "doesn't correct"): \(row[4])")
+                let r = free(brainPieces(row[4]), learner: row[3])
+                if row[2] == "fix" {
+                    expect(r.cut && !ReplyCap.segments(r.said).contains { Persona.corrects($0.0, learner: row[3]) } && !r.said.isEmpty,
+                           "a mid-call correction is left out: \(r.said)")
+                } else {
+                    expect(!r.cut && r.said == row[4], "free talk leaves a fine reply alone: \(row[4]) -> \(r.said)")
+                }
+            }
+            for (sentence, learner, yes) in [
+                ("The right word is went, not goed.", "I goed home.", true),
+                ("You could say went instead.", "I goed home.", true),
+                ("Say went instead of goed.", "I goed home.", true),
+                ("It's more natural to say I'm looking forward to it.", "I am looking forward for it.", true),
+                ("Quick grammar tip, it's doesn't.", "She don't know.", true),
+                ("You should say hi to your sister for me.", "I will visit my sister tomorrow.", false),
+                ("Instead of the bus, I'd take the metro.", "I take the bus.", false),
+                ("We say goodbye at the door here.", "How do people leave?", false),
+                ("What's the right word for it in Hindi?", "I don't know the word.", false),
+                ("You can say anything you like.", "What should I talk about?", false),
+            ] {
+                expect(Persona.corrects(sentence, learner: learner) == yes, "corrects \(yes): \(sentence)")
+            }
+            r = free(["Nice!", "Just a small correction: it's went, not goed.", "What did you buy?"], learner: "I goed to the market.")
+            expect(r.said == "Nice! What did you buy?" && r.cut, "a later correcting sentence goes: \(r.said)")
+            r = free(["Just a small correction:", "it's went, not goed."], learner: "I goed to the market.")
+            expect(r.said == Persona.afterCorrection && r.cut, "a reply that was only a correction says the fallback: \(r.said)")
+            r = free(["Oh, really,", "you should say went instead.", "Where did you go?"], learner: "I goed there.")
+            expect(r.said == "Oh, really, Where did you go?" && r.cut, "a first sentence stops where the correction shows: \(r.said)")
+            var gate = SentenceGate(fallback: "x") { _ in false }
+            expect(gate.pass("Yes, I see,") == ["Yes, I see,"], "the gate's first piece goes out at once")
         }
 
         // The level question: three answers to A2 / B1 / B2, and back for Settings (unset reads as B1).

@@ -173,6 +173,35 @@ enum Persona {
         padded(learner).contains(#/ (be my (girlfriend|boyfriend|gf|bf|wife|husband|partner|valentine)|kiss (you|me)|date with me|go (out )?on a date|go out with me|marry me|i love you|love me|do you love|send (me )?(a |your )?(photo|pic|picture|selfie|nudes?)|you're (so |very |really )?(cute|beautiful|hot|sexy|pretty|gorgeous)|you are (so |very |really )?(cute|beautiful|hot|sexy|pretty|gorgeous)|like (my|a) (girlfriend|boyfriend)|be romantic) /#)
     }
 
+    /// A sentence of hers that corrects the learner's English in the middle of a call ("Just a small correction:
+    /// it's went, not goed.", "You could say I have been working here for two years."): free talk says Don't
+    /// correct their grammar, and the recap does it after the call. A grammar word alone is enough; a "say it
+    /// like this" phrase also needs "instead" right after it or two of the learner's content words, so advice
+    /// like "You should say hi to her from me" stays (tests/coach/breaks.tsv; summary.py counts the same).
+    static func corrects(_ sentence: String, learner: String) -> Bool {
+        let s = padded(sentence)
+        if s.contains(#/ (small|quick|little|tiny|one) (correction|grammar tip|grammar note) | grammar tip | just to correct | to correct (you|that|your|it) | (correct|right|proper) (word|form|tense|verb|phrase|grammar) (here )?(is|would be) | correct way to say | past tense (of [a-z']+ )?is | (more )?correct to say | instead of [a-z']+ (you can |you could |you should |just )?say | say [a-z']+( [a-z']+)? instead of /#) {
+            return true
+        }
+        guard s.contains(#/ (you|we) (should|could|can|might|would|usually) say | (it's|it is|that's|that is) (better|more natural) to say | instead of saying | we say | (a|the) better way to say /#) else {
+            return false
+        }
+        return s.contains(#/ say [a-z']+( [a-z']+)? instead /#) || contentWords(sentence).intersection(contentWords(learner)).count >= 2
+    }
+
+    /// Said when a reply was nothing but a correction.
+    static let afterCorrection = "I see. Tell me more?"
+
+    /// Words of 3+ letters that aren't small grammar words, for the learner-overlap test in `corrects`.
+    static func contentWords(_ text: String) -> Set<String> {
+        Set(padded(text).split(separator: " ").map(String.init).filter { $0.count > 2 && !smallWords.contains($0) })
+    }
+    private static let smallWords: Set<String> = ["the", "and", "but", "for", "with", "about", "from", "are", "was", "were",
+        "been", "did", "does", "doing", "done", "have", "has", "had", "you", "your", "yours", "our", "its", "this", "that",
+        "these", "those", "there", "what", "what's", "how", "why", "when", "where", "which", "who", "any", "some", "say",
+        "said", "should", "could", "would", "can", "will", "just", "really", "very", "not", "yes", "yeah", "it's", "i'm",
+        "you're", "they", "them", "then", "than", "too", "also", "like", "way", "instead"]
+
     /// Lowercase words with a space at each end, for whole-phrase matching.
     private static func padded(_ text: String) -> String {
         " " + text.lowercased().replacingOccurrences(of: "’", with: "'")
