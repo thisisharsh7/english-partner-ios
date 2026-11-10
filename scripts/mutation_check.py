@@ -223,6 +223,12 @@ MUTATIONS = [
     ("SentenceGate says a later breaking sentence", "EnglishPartner/LevelGate.swift",
      "if breaks(current) { cut = true } else { out.append(current) }\n            current = \"\"",
      "out.append(current)\n            current = \"\"", "check_lessons", False),
+    # Added with the made-up life gate (small_model_code_does_the_work.md 2.3).
+    ("Persona.inventsLife never true", "EnglishPartner/Persona.swift",
+     *early("static func inventsLife(_ sentence: String) -> Bool {", "false"), "check_lessons", False),
+    ("inventsLife ignores a denial", "EnglishPartner/Persona.swift",
+     "return !s.contains(#/ (ai|not|no|don't|doesn't|didn't|never|nowhere|wish|imagine|pretend|phone|app|cloud|internet|computer) /#)",
+     "return true", "check_lessons", False),
     # Added with the coach rule-break counts (small_model_code_does_the_work.md 2.3).
     ("summary counts no mid-call correction", "tests/eval/summary.py", "    if CORRECTS.search(s):\n        return True\n", "",
      "check_summary", False),

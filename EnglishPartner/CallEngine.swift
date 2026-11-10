@@ -2017,7 +2017,8 @@ final class CallEngine {
         showPartial = false
         // A1/A2: at most two short sentences, whatever the brain writes (ReplyCap); B1/B2 and unset: three
         // and 40 words (LongCap). The level comes from the lesson, else the learner's (the same one applyLevel uses).
-        // In free talk, a sentence correcting the learner's English goes first (Persona.corrects).
+        // In free talk, a sentence correcting the learner's English or making up her own hometown or family goes
+        // first (Persona.corrects, Persona.inventsLife).
         let name = callName
         let cap = Self.capped(brain.reply(to: prompt, note: note), level: lesson?.level ?? ProgressStore.shared.progress.level,
                               learner: text, freeTalk: lesson == nil)
@@ -2108,7 +2109,7 @@ final class CallEngine {
     final class CapFlag: @unchecked Sendable { var on = false }
 
     /// The brain's reply through `ReplyCap` (A1/A2) or `LongCap` (B1/B2, unset) for `level`, and in free talk
-    /// without sentences that correct the learner (`ReplyChain.freeTalk`).
+    /// without sentences that correct the learner or invent her a life (`ReplyChain.freeTalk`).
     private static func capped(_ reply: AsyncThrowingStream<String, Error>, level: Level?, learner: String, freeTalk: Bool)
         -> (stream: AsyncThrowingStream<String, Error>, cut: CapFlag) {
         let flag = CapFlag()

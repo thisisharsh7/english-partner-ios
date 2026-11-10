@@ -173,9 +173,11 @@ struct ReplyChain {
     var filters: [any ReplyFilter]
     var cut: Bool { filters.contains { $0.cut } }
 
-    /// Free talk's rule gates, before the length cap: no correcting the learner's English mid-call.
+    /// Free talk's rule gates, before the length cap: no correcting the learner's English mid-call, no made-up
+    /// hometown or family.
     static func freeTalk(learner: String) -> [any ReplyFilter] {
-        [SentenceGate(fallback: Persona.afterCorrection) { Persona.corrects($0, learner: learner) }]
+        [SentenceGate(fallback: Persona.afterCorrection) { Persona.corrects($0, learner: learner) },
+         SentenceGate(fallback: Persona.noLife) { Persona.inventsLife($0) }]
     }
 
     /// ReplyCap at A1/A2, else LongCap.
@@ -206,7 +208,7 @@ struct ReplyChain {
 }
 
 /// Leaves out each of her sentences that breaks a rule the prompt states but code can check (`breaks`): in
-/// free talk, correcting the learner mid-call (Persona.corrects). The first sentence streams piece by piece
+/// free talk, correcting the learner mid-call (Persona.corrects) or a made-up life (Persona.inventsLife). The first sentence streams piece by piece
 /// and stops at the piece where the break shows; later ones are held until they end (the first is still
 /// playing) and said only if they pass. If nothing is left, `fallback` is said. A cut, never a rewrite.
 struct SentenceGate: ReplyFilter {

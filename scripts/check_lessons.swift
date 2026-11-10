@@ -8,7 +8,7 @@ import Foundation
 @main
 struct CheckLessons {
     static var failures = 0, checks = 0
-    static let minChecks = 32659  // the cases this file has today; raise it when adding some
+    static let minChecks = 32690  // the cases this file has today; raise it when adding some
 
     static func expect(_ ok: Bool, _ what: String, line: Int = #line) {
         checks += 1
@@ -1356,6 +1356,35 @@ struct CheckLessons {
             expect(r.said == Persona.afterCorrection && r.cut, "a reply that was only a correction says the fallback: \(r.said)")
             r = free(["Oh, really,", "you should say went instead.", "Where did you go?"], learner: "I goed there.")
             expect(r.said == "Oh, really, Where did you go?" && r.cut, "a first sentence stops where the correction shows: \(r.said)")
+            // Free talk: no made-up hometown or family (Persona.inventsLife through SentenceGate).
+            for row in rows where row.count == 5 && (row[2] == "persona" || row[2] == "ok") {
+                let invents = ReplyCap.segments(row[4]).contains { Persona.inventsLife($0.0) }
+                expect(invents == (row[2] == "persona"), "\(row[2]) row \(invents ? "invents" : "doesn't invent") a life: \(row[4])")
+                let r = free(brainPieces(row[4]), learner: row[3])
+                if row[2] == "persona" {
+                    expect(r.cut && !ReplyCap.segments(r.said).contains { Persona.inventsLife($0.0) } && !r.said.isEmpty,
+                           "a made-up life is left out: \(r.said)")
+                }
+            }
+            for (sentence, yes) in [
+                ("My brother lives in Chennai.", true),
+                ("I was born in Kerala, so I love rain.", true),
+                ("I'm originally from Delhi.", true),
+                ("When I was little, I loved mangoes.", true),
+                ("I've got two sisters.", true),
+                ("I'm an AI, so I don't have a mom.", false),
+                ("Your family sounds lovely.", false),
+                ("I live in your phone, so I'm always here.", false),
+                ("My favourite city is Paris.", false),
+                ("I'm from nowhere really, but I love hearing about places.", false),
+                ("Tell me about your brother.", false),
+            ] {
+                expect(Persona.inventsLife(sentence) == yes, "inventsLife \(yes): \(sentence)")
+            }
+            r = free(["I grew up in a small town near Pune."], learner: "Where did you grow up?")
+            expect(r.said == Persona.noLife && r.cut, "a reply that was only a made-up life says the fallback: \(r.said)")
+            r = free(["That's lovely.", "My mom makes great dosa too!", "Does yours add coconut?"], learner: "My mom makes great dosa.")
+            expect(r.said == "That's lovely. Does yours add coconut?" && r.cut, "her made-up mom goes, her question stays: \(r.said)")
             var gate = SentenceGate(fallback: "x") { _ in false }
             expect(gate.pass("Yes, I see,") == ["Yes, I see,"], "the gate's first piece goes out at once")
         }

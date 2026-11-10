@@ -189,6 +189,21 @@ enum Persona {
         return s.contains(#/ say [a-z']+( [a-z']+)? instead /#) || contentWords(sentence).intersection(contentWords(learner)).count >= 2
     }
 
+    /// A sentence that gives her a hometown, family or past of her own ("I grew up near Pune.", "My mom is a
+    /// teacher.", "I have a little dog called Bruno."): free talk says she is an AI with no hometown or family,
+    /// and the brains make one up when asked. Not when the sentence denies it ("I don't have a family, I'm an
+    /// AI."), and not in lessons, where she plays a person (tests/coach/breaks.tsv; summary.py counts the same).
+    static func inventsLife(_ sentence: String) -> Bool {
+        let s = padded(sentence)
+        guard s.contains(#/ my (mom|mum|mother|dad|father|parents|brother|brothers|sister|sisters|siblings|family|husband|wife|boyfriend|girlfriend|son|daughter|kids|children|grandma|grandmother|granny|grandpa|grandfather|aunt|uncle|cousin|cousins|hometown|home town|childhood|village) | i (grew up|was born|was raised|live|lived|used to live) (in|near|at|on|with) | (i'm|i am) (originally )?from | when i was (a kid|little|young|a child|a girl|a boy|in school|growing up) | (i have|i had|i've got) (a|an|one|two|three|four) (younger |older |little |big )?(brother|brothers|sister|sisters|son|daughter|kids|children|dog|cat|husband|wife) /#) else {
+            return false
+        }
+        return !s.contains(#/ (ai|not|no|don't|doesn't|didn't|never|nowhere|wish|imagine|pretend|phone|app|cloud|internet|computer) /#)
+    }
+
+    /// Said when a reply was nothing but a made-up life.
+    static let noLife = "I'm an AI, so I don't have a hometown or a family. Tell me about yours?"
+
     /// Said when a reply was nothing but a correction.
     static let afterCorrection = "I see. Tell me more?"
 
