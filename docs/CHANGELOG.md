@@ -3,6 +3,12 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 10 Nov 2026
+
+- In free talk Maya no longer corrects your grammar in the middle of the call (the recap does that after it),
+  and she no longer makes up a hometown, parents or a pet when you ask about her life. Same on the Mac, which
+  also keeps replies to three sentences past the beginner levels.
+
 ## 9 Nov 2026
 
 - Maya keeps her replies to at most three sentences when you're past the beginner levels (her question stays

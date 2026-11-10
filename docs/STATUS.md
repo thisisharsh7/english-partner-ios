@@ -4,9 +4,9 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 9 Nov 2026 (B1/B2 reply cap in code; coach rule-break counts; Mac Whisper confidence calibrated on accent clips; recogniser confidence in the poorly heard recap; keepsMeaning keeps since -> for; Mac port of the 3 Oct brain quality work done; capture scripts copy turn traces; turn trace replay; rule mining; buyed -> bought kept; fixture screenshots; test screens; recorded recap answers and replay; saved eval numbers; Apple recap by guided generation; recap "not sure"; interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 10 Nov 2026 (mid-call correction and made-up life gates, Mac port; B1/B2 reply cap in code; coach rule-break counts; Mac Whisper confidence calibrated on accent clips; recogniser confidence in the poorly heard recap; keepsMeaning keeps since -> for; Mac port of the 3 Oct brain quality work done; capture scripts copy turn traces; turn trace replay; rule mining; buyed -> bought kept; fixture screenshots; test screens; recorded recap answers and replay; saved eval numbers; Apple recap by guided generation; recap "not sure"; interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
 
-## Prompt-only rules moved into code (9 Nov; small_model_code_does_the_work.md 2.3)
+## Prompt-only rules moved into code (9-10 Nov; small_model_code_does_the_work.md 2.3)
 
 - Breaks shown first: `tests/coach/breaks.tsv` holds 21 hand-written replies (no model run): 3 long ones (4-5
   sentences, or one 60-word run-on), 4 mid-call corrections, 4 made-up lives (hometown, brothers, a dog,
@@ -23,6 +23,29 @@ Last updated: 9 Nov 2026 (B1/B2 reply cap in code; coach rule-break counts; Mac 
   brain back to what was said, as before). 25 asserts in check_lessons (the fixture's long rows cut, every
   look-alike untouched, fed in Brain.cut pieces); mutations "LongCap a no-op", "LongCap ignores the word
   budget" KILLED. Compiled; not yet heard on the phone.
+- Free talk only (lessons keep their role-play), before the length cap: `SentenceGate` (LevelGate.swift) leaves
+  out each sentence that breaks a rule (the first sentence streams and stops at the piece where the break
+  shows, so words before it in that sentence are already said; later sentences are held until they end), and
+  says a fixed line if nothing is left. Two detectors in Persona.swift, the same regexes as summary.py:
+  - `Persona.corrects(sentence, learner:)`: a grammar word alone ("small correction", "the past tense of buy
+    is", "the right word is", "instead of X, say Y"); a "you could say" / "it's better to say" phrase only with
+    "instead" right after it or two of the learner's content words, so "You should say hi to her from me" and
+    "You could say you need one more day" stay. Fallback "I see. Tell me more?".
+  - `Persona.inventsLife(sentence)`: "my mom / brother / family / hometown", "I grew up / was born / live in",
+    "I'm from", "when I was little", "I have two brothers / a dog", unless the sentence denies it (AI, not,
+    don't, nowhere, "I live in your phone"). Fallback "I'm an AI, so I don't have a hometown or a family. Tell
+    me about yours?".
+  Precise on the fixture (every fix/persona row cut, every look-alike untouched) and on 19 more look-alike
+  asserts, so both shipped. Known misses: a correction phrased without these words ("went, not goed" alone),
+  and a quoted learner line with "my kids" in it would be dropped. 73 asserts with the cap's in check_lessons;
+  mutations "Persona.corrects never true", "corrects ignores the learner's words", "SentenceGate says a later
+  breaking sentence", "Persona.inventsLife never true", "inventsLife ignores a denial" KILLED.
+- Mac (10 Nov): `reply_cap.LongCap`, `SentenceGate`, `Chain` and `for_reply(level, learner, free_talk)`;
+  detectors `coach.corrects` / `coach.invents_life`; partner.py's Responder gets the chain (the timing log's
+  reply_capped and the history roll-back as before). test_lessons replays the same breaks.tsv (copied as it
+  is, fed in stream_sentences' pieces); its floor is now 27740 (runs give 27754-27756). Four mutation rows KILLED.
+- Next: run eval_all (quick) on a Mac with room for the first real counts of long replies, corrections and
+  made-up facts per brain, and look at the gates' cuts in a captured call (`brain: reply cut in code`).
 
 ## Turn trace replay (30-31 Oct; known_good_references_for_agents.md R2)
 
