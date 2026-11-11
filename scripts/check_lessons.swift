@@ -55,7 +55,12 @@ struct CheckLessons {
 
         // Question banks (lessons.json schema 2, ai_once_replay_as_code.md R2): optional, ignored in a schema 1 file.
         do {
-            for l in lessons { expect(l.bankProblems().isEmpty, "\(l.id): bank: \(l.bankProblems())") }
+            for l in lessons {
+                expect(l.bankProblems().isEmpty, "\(l.id): bank: \(l.bankProblems())")
+                for q in l.questions ?? [] {
+                    expect(!([q.question, q.simpler] + q.hints).contains(where: Brain.unsafe), "\(l.id): no unsafe word in its bank: \(q.question)")
+                }
+            }
             expect(catalog.schema >= 2 || lessons.allSatisfy { $0.questions == nil }, "a schema 1 file has no banks")
             let raw = try! JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
             func withBank(schema: Int, _ bank: [[String: Any]]) -> LessonCatalog? {

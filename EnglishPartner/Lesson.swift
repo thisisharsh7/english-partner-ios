@@ -175,7 +175,8 @@ struct Lesson: Codable, Identifiable, Hashable {
     }
 
     /// What's wrong with this lesson's question bank, a line each; empty when it's fine or there is none.
-    /// scripts/check_lessons.swift requires it empty for every lesson in the bundled file.
+    /// scripts/check_lessons.swift requires it empty for every lesson in the bundled file, and checks each
+    /// line with Brain.unsafe there (Lesson.swift is built without Brain.swift in some checks).
     func bankProblems() -> [String] {
         let bank = questions ?? []
         var out: [String] = []
@@ -189,8 +190,8 @@ struct Lesson: Codable, Identifiable, Hashable {
             for h in q.hints where !(1...10).contains(words(h)) || !Self.firstPerson(h) {
                 out.append("\(tag): a hint isn't a first-person line of 1-10 words: \(h)")
             }
-            if spoken.contains(where: { Brain.unsafe($0) || $0.contains(where: { "\"()[]*{}".contains($0) }) }) {
-                out.append("\(tag): an unsafe word, quote or bracket")
+            if spoken.contains(where: { $0.contains(where: { "\"()[]*{}".contains($0) }) }) {
+                out.append("\(tag): a quote or bracket")
             }
             if bank.prefix(i).contains(where: { ChatVariety.sameQuestion($0.question, q.question) }) { out.append("\(tag): asks an earlier question again") }
             guard let goal = goals.first(where: { $0.id == q.goal }) else { out.append("\(tag): no goal \(q.goal)"); continue }
