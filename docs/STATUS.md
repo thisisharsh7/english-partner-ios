@@ -4,7 +4,27 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 10 Nov 2026 (mid-call correction and made-up life gates, Mac port; B1/B2 reply cap in code; coach rule-break counts; Mac Whisper confidence calibrated on accent clips; recogniser confidence in the poorly heard recap; keepsMeaning keeps since -> for; Mac port of the 3 Oct brain quality work done; capture scripts copy turn traces; turn trace replay; rule mining; buyed -> bought kept; fixture screenshots; test screens; recorded recap answers and replay; saved eval numbers; Apple recap by guided generation; recap "not sure"; interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 11 Nov 2026 (lesson question banks, schema 2, in code with no content yet; mid-call correction and made-up life gates, Mac port; B1/B2 reply cap in code; coach rule-break counts; Mac Whisper confidence calibrated on accent clips; recogniser confidence in the poorly heard recap; keepsMeaning keeps since -> for; Mac port of the 3 Oct brain quality work done; capture scripts copy turn traces; turn trace replay; rule mining; buyed -> bought kept; fixture screenshots; test screens; recorded recap answers and replay; saved eval numbers; Apple recap by guided generation; recap "not sure"; interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## Lesson question banks: tooling, no content (11 Nov; ai_once_replay_as_code.md R2)
+
+- lessons.json schema 2: each lesson may have `questions`, each {question, simpler, hints: [2], goal, keywords
+  (the goals' format)} (`Lesson.BankQuestion`). The loader takes schema 1 or 2 (3+ refused as before) and drops
+  a schema 1 file's banks; the bundled file is still schema 1 with **no questions**: the owner writes or
+  approves them. `Lesson.bankProblems()` (pure) lists what's wrong: not a question, simpler not shorter, not 2
+  hints, a hint over 10 words or not first person, quotes or brackets, a repeat (ChatVariety.sameQuestion),
+  an unknown goal, keywords that match neither hint; check_lessons requires it empty for every bundled
+  lesson and Brain.unsafe false on every line (Lesson.swift stays free of Brain.swift: check_variety builds
+  without it; 482a413 alone fails check_variety, fixed in 60f5003). 34 asserts on a made-up bank built in the
+  check (never shipped); mutations "a schema 1 file keeps its banks", "bankProblems passes any hint",
+  "bankQuestion never matches" KILLED.
+- Runtime, only when the lesson has a bank: her line asking a bank question (`Lesson.bankQuestion`, any of its
+  questions sameQuestion as one) shows the two authored hints (answer, detail) plus the canned ask-back and
+  skips the model's hint call (`Hints.authored`, HintEngine.prepare `authored:`); "I don't understand" after it
+  speaks the authored simpler line, one step slower, without the brain (route control, kind notUnderstood).
+  No bank: nothing changes. 3 hints_check cases; mutations "bank hints ignored", "bank question still asks
+  the model for hints" KILLED. Compiled; not tried on the phone (no bank to try). Not done from R2: the
+  "ask next" note to the brain and bank keywords joining the goals' lists.
 
 ## Prompt-only rules moved into code (9-10 Nov; small_model_code_does_the_work.md 2.3)
 

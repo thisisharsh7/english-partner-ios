@@ -3,6 +3,12 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 11 Nov 2026
+
+- Lessons can now carry hand-written questions with their own hints and a simpler way to ask; when Maya asks
+  one, the hints are those, and "I don't understand" gets the simpler version straight away. No lesson has
+  them yet.
+
 ## 10 Nov 2026
 
 - In free talk Maya no longer corrects your grammar in the middle of the call (the recap does that after it),
