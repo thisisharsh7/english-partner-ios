@@ -8,7 +8,7 @@ import Foundation
 @main
 struct CheckLessons {
     static var failures = 0, checks = 0
-    static let minChecks = 32690  // the cases this file has today; raise it when adding some
+    static let minChecks = 32724  // the cases this file has today; raise it when adding some
 
     static func expect(_ ok: Bool, _ what: String, line: Int = #line) {
         checks += 1
@@ -52,6 +52,63 @@ struct CheckLessons {
             expect(!l.phrases.isEmpty, "\(l.id): phrases")
         }
         expect(catalog.lesson("b2-ielts-part2")?.card?.isEmpty == false, "IELTS Part 2 has its cue card")
+
+        // Question banks (lessons.json schema 2, ai_once_replay_as_code.md R2): optional, ignored in a schema 1 file.
+        do {
+            for l in lessons { expect(l.bankProblems().isEmpty, "\(l.id): bank: \(l.bankProblems())") }
+            expect(catalog.schema >= 2 || lessons.allSatisfy { $0.questions == nil }, "a schema 1 file has no banks")
+            let raw = try! JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
+            func withBank(schema: Int, _ bank: [[String: Any]]) -> LessonCatalog? {
+                var json = raw
+                json["schema"] = schema
+                json["lessons"] = (raw["lessons"] as! [[String: Any]]).map { l -> [String: Any] in
+                    var l = l
+                    if l["id"] as? String == "a2-coffee-wifi" { l["questions"] = bank }
+                    return l
+                }
+                return LessonCatalog.load(try! JSONSerialization.data(withJSONObject: json))
+            }
+            // Made up for this check only, never shipped: the owner writes the real ones.
+            let good: [[String: Any]] = [
+                ["question": "What would you like to drink today?", "simpler": "What drink do you want?",
+                 "hints": ["I'd like a small latte, please.", "Can I have a cold coffee?"], "goal": "order",
+                 "keywords": [["latte"], ["cold coffee"]]],
+                ["question": "Do you need the wifi password as well?", "simpler": "Do you want the wifi?",
+                 "hints": ["Yes, I need the wifi password.", "No thanks, I have data."], "goal": "wifi", "keywords": [["wifi"]]],
+            ]
+            let two = withBank(schema: 2, good)
+            let bankCafe = two?.lesson("a2-coffee-wifi")
+            expect(two != nil && bankCafe?.questions?.count == 2 && bankCafe?.bankProblems() == [], "a schema 2 bank loads and passes")
+            expect(two?.lessons.filter { $0.questions != nil }.count == 1, "lessons without a bank have none")
+            expect(bankCafe?.bankQuestion(for: "Hi there! What would you like to drink today?")?.goal == "order", "her line asks a bank question")
+            expect(bankCafe?.bankQuestion(for: "Sure. And do you need the wifi password too? It's free.")?.goal == "wifi",
+                   "a bank question in the middle of her line")
+            expect(bankCafe?.bankQuestion(for: "Here's your coffee. Enjoy it!") == nil, "no question, no bank match")
+            expect(bankCafe?.bankQuestion(for: "Are you working from here today?") == nil, "another question, no bank match")
+            expect(catalog.lesson("a2-coffee-wifi")?.bankQuestion(for: "What would you like to drink today?") == nil,
+                   "no bank in the file, no match")
+            expect(withBank(schema: 1, good)?.lesson("a2-coffee-wifi")?.questions == nil, "a schema 1 file's bank is ignored")
+            expect(withBank(schema: 3, good) == nil, "a newer schema isn't loaded")
+            func problems(_ change: (inout [String: Any]) -> Void) -> [String] {
+                var q = good[0]
+                change(&q)
+                return withBank(schema: 2, [q])?.lesson("a2-coffee-wifi")?.bankProblems() ?? ["didn't load"]
+            }
+            expect(problems { _ in } == [], "one good question passes")
+            expect(problems { $0["question"] = "Could you tell me what you would like to drink today." }.count == 1, "not a question")
+            expect(problems { $0["simpler"] = "What would you like to drink with your food today?" }.count == 1, "simpler not shorter")
+            expect(problems { $0["hints"] = ["I'd like a latte."] }.count == 1, "one hint")
+            expect(problems { $0["hints"] = ["I'd like a latte, please.", "I would like a large cold coffee with ice and extra milk and sugar."] }.count == 1,
+                   "a hint over 10 words")
+            expect(problems { $0["hints"] = ["A latte, please.", "The cold coffee."] }.count == 2, "hints not in the first person")
+            expect(problems { $0["hints"] = ["I'd like a \"latte\".", "Can I have a cold coffee?"] }.count == 1, "a quote in a hint")
+            expect(problems { $0["goal"] = "dessert" }.count == 1, "an unknown goal")
+            expect(problems { $0["keywords"] = [["muffin"]] }.count == 1, "keywords that miss both hints")
+            expect(problems { $0["keywords"] = [] as [[String]] }.count == 1, "no keywords")
+            expect(withBank(schema: 2, [good[0], good[0]])?.lesson("a2-coffee-wifi")?.bankProblems().count == 1, "a repeated question")
+            expect(Lesson.firstPerson("I'm fine.") && Lesson.firstPerson("My name is Asha.") && !Lesson.firstPerson("Two coffees."),
+                   "first person")
+        }
 
         // Keyword goals
         let cafe = catalog.lesson("a2-coffee-wifi")!

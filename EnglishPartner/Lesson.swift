@@ -97,6 +97,8 @@ struct Lesson: Codable, Identifiable, Hashable {
     let closer: String        // her line once the lesson is complete
     let tip: String?          // one line for the recap (how to shape an answer), optional
     let completion: Completion
+    /// Her authored questions for the scene (lessons.json schema 2, optional; nil in a schema 1 file).
+    var questions: [BankQuestion]?
 
     /// Interview and exam practice: she gives the learner more time to think (TurnPacing).
     var highStakes: Bool { category == "Work and career" || category == "Exams" }
@@ -153,6 +155,61 @@ struct Lesson: Codable, Identifiable, Hashable {
         let keywords: [[String]]  // any group whose phrases all appear = done
         let judge: Bool        // also ask Apple's model when no keyword group matched
     }
+    /// One authored question for the scene (ai_once_replay_as_code.md R2): her question, a simpler way to ask it
+    /// (said for "I don't understand"), two hints the learner could say (full sentences, first person, at most
+    /// 10 words) and the goal it leads to, with keywords in the goals' format. The owner writes or approves each
+    /// one; scripts/make_bank.py only drafts them, and nothing generated is committed.
+    struct BankQuestion: Codable, Hashable {
+        let question: String
+        let simpler: String
+        let hints: [String]
+        let goal: String
+        let keywords: [[String]]
+    }
+
+    /// The bank question her line asks, if any: one of its questions is `ChatVariety.sameQuestion` as it.
+    func bankQuestion(for herLine: String) -> BankQuestion? {
+        guard let bank = questions, !bank.isEmpty else { return nil }
+        let asked = ChatVariety.questions(in: herLine)
+        return bank.first { q in asked.contains { ChatVariety.sameQuestion($0, q.question) } }
+    }
+
+    /// What's wrong with this lesson's question bank, a line each; empty when it's fine or there is none.
+    /// scripts/check_lessons.swift requires it empty for every lesson in the bundled file.
+    func bankProblems() -> [String] {
+        let bank = questions ?? []
+        var out: [String] = []
+        func words(_ s: String) -> Int { s.split(separator: " ").count }
+        for (i, q) in bank.enumerated() {
+            let tag = "\(id) question \(i + 1)"
+            let spoken = [q.question, q.simpler] + q.hints
+            if !q.question.hasSuffix("?") { out.append("\(tag): not a question") }
+            if q.simpler.isEmpty || words(q.simpler) >= words(q.question) { out.append("\(tag): the simpler line isn't shorter") }
+            if q.hints.count != 2 { out.append("\(tag): \(q.hints.count) hints, not 2") }
+            for h in q.hints where !(1...10).contains(words(h)) || !Self.firstPerson(h) {
+                out.append("\(tag): a hint isn't a first-person line of 1-10 words: \(h)")
+            }
+            if spoken.contains(where: { Brain.unsafe($0) || $0.contains(where: { "\"()[]*{}".contains($0) }) }) {
+                out.append("\(tag): an unsafe word, quote or bracket")
+            }
+            if bank.prefix(i).contains(where: { ChatVariety.sameQuestion($0.question, q.question) }) { out.append("\(tag): asks an earlier question again") }
+            guard let goal = goals.first(where: { $0.id == q.goal }) else { out.append("\(tag): no goal \(q.goal)"); continue }
+            let probe = Goal(id: goal.id, text: goal.text, hint: goal.hint, keywords: q.keywords, judge: false)
+            if q.keywords.isEmpty || q.keywords.contains(where: \.isEmpty)
+                || !q.hints.contains(where: { !Self.goalsMet(by: $0, in: [probe]).isEmpty }) {
+                out.append("\(tag): its keywords don't match either hint")
+            }
+        }
+        return out
+    }
+
+    /// A line the learner says about themselves ("I work in a bank.", "My name is ...").
+    static func firstPerson(_ line: String) -> Bool {
+        let words = " " + line.lowercased().replacingOccurrences(of: "’", with: "'")
+            .map { $0.isLetter || $0 == "'" ? $0 : " " }.split(separator: " ").joined(separator: " ") + " "
+        return words.contains(#/ (i|i'm|i've|i'd|i'll|my|me|mine|we|we're|our) /#)
+    }
+
     struct Completion: Codable, Hashable {
         let speakSeconds: Int  // the learner's own speech needed (voice detection seconds)
         let goals: Int         // goals needed for "completed" (most of them)
@@ -1036,8 +1093,11 @@ struct LessonCatalog: Codable {
     static func load(_ data: Data) -> LessonCatalog? {
         do {
             let catalog = try JSONDecoder().decode(LessonCatalog.self, from: data)
-            guard catalog.schema <= 1 else { print("lessons.json schema \(catalog.schema) is newer than this app"); return nil }
-            return catalog
+            guard catalog.schema <= 2 else { print("lessons.json schema \(catalog.schema) is newer than this app"); return nil }
+            // Question banks came with schema 2: a schema 1 file's are ignored, as an older app would.
+            guard catalog.schema < 2 else { return catalog }
+            return LessonCatalog(schema: catalog.schema, version: catalog.version,
+                                 lessons: catalog.lessons.map { var l = $0; l.questions = nil; return l })
         } catch {
             print("lessons.json: \(error)")
             return nil

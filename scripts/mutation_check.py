@@ -229,6 +229,11 @@ MUTATIONS = [
     ("inventsLife ignores a denial", "EnglishPartner/Persona.swift",
      "return !s.contains(#/ (ai|not|no|don't|doesn't|didn't|never|nowhere|wish|imagine|pretend|phone|app|cloud|internet|computer) /#)",
      "return true", "check_lessons", False),
+    # Added with the lesson question banks (ai_once_replay_as_code.md R2).
+    ("a schema 1 file keeps its banks", L, "guard catalog.schema < 2 else { return catalog }", "return catalog", "check_lessons", False),
+    ("bankProblems passes any hint", L, "for h in q.hints where !(1...10).contains(words(h)) || !Self.firstPerson(h) {",
+     "for h in q.hints where false {", "check_lessons", False),
+    ("bankQuestion never matches", L, *early("func bankQuestion(for herLine: String) -> BankQuestion? {", "nil"), "check_lessons", False),
     # Added with the coach rule-break counts (small_model_code_does_the_work.md 2.3).
     ("summary counts no mid-call correction", "tests/eval/summary.py", "    if CORRECTS.search(s):\n        return True\n", "",
      "check_summary", False),
