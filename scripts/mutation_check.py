@@ -234,6 +234,10 @@ MUTATIONS = [
     ("bankProblems passes any hint", L, "for h in q.hints where !(1...10).contains(words(h)) || !Self.firstPerson(h) {",
      "for h in q.hints where false {", "check_lessons", False),
     ("bankQuestion never matches", L, *early("func bankQuestion(for herLine: String) -> BankQuestion? {", "nil"), "check_lessons", False),
+    ("bank hints ignored", "EnglishPartner/Hints.swift", "options: authored ?? canned, generated: false)", "options: canned, generated: false)",
+     "hints_check", False),
+    ("bank question still asks the model for hints", "EnglishPartner/Hints.swift",
+     "        if authored != nil { return }  // the owner's hints: nothing to generate\n", "", "hints_check", False),
     # Added with the coach rule-break counts (small_model_code_does_the_work.md 2.3).
     ("summary counts no mid-call correction", "tests/eval/summary.py", "    if CORRECTS.search(s):\n        return True\n", "",
      "check_summary", False),

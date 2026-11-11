@@ -243,6 +243,14 @@ enum Hints {
         return out + shaped + [ask]
     }
 
+    /// Her line asks one of the lesson's bank questions (Lesson.bankQuestion): its two authored hints, as the
+    /// answer and the detail, then the canned ask-back. They stand in for the canned and the model's hints, so
+    /// Qwen users get real ones and Apple's hint call is skipped (ai_once_replay_as_code.md R2).
+    static func authored(_ question: Lesson.BankQuestion, herLine: String) -> [HintOption] {
+        let mine = zip([HintIntent.answer, .detail], question.hints).map { HintOption(intent: $0, full: $1) }
+        return mine + canned(for: herLine).filter { $0.intent == .ask }
+    }
+
     /// A lesson goal's hint as a line to say ("Try: I'd like a coffee, please." -> "I'd like a coffee, please.").
     static func lessonLine(_ hint: String?) -> String? {
         guard var s = hint?.trimmingCharacters(in: .whitespacesAndNewlines), !s.isEmpty else { return nil }
@@ -456,15 +464,18 @@ final class HintEngine {
 
     /// Her reply text is complete: show canned hints for it at once and start writing better ones in
     /// the background. Any earlier generation is cancelled.
-    func prepare(lastTutorLine: String, recentTurns: [HintTurn], level: HintLevel, lessonGoalHint: String? = nil) {
+    /// `authored`: the lesson bank's hints for her line (Hints.authored), shown instead of any others.
+    func prepare(lastTutorLine: String, recentTurns: [HintTurn], level: HintLevel, lessonGoalHint: String? = nil,
+                 authored: [HintOption]? = nil) {
         cancel()
         self.level = level
         let canned = Hints.canned(for: lastTutorLine, lessonGoalHint: lessonGoalHint)
-        hints = HintSet(herLine: lastTutorLine, options: canned, generated: false)
+        hints = HintSet(herLine: lastTutorLine, options: authored ?? canned, generated: false)
         tiers.reset(start: level.startTier)
         openedThisTurn = false
         isOpen = false
         autoOpened = false
+        if authored != nil { return }  // the owner's hints: nothing to generate
 
         let line = lastTutorLine.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !line.isEmpty else { return }

@@ -8,7 +8,7 @@ import Foundation
 struct HintsCheck {
     @MainActor static func main() {
         var failures = 0, checks = 0
-        let minChecks = 40  // the cases this file has today; raise it when adding some
+        let minChecks = 43  // the cases this file has today; raise it when adding some
         func check(_ ok: Bool, _ what: String, line: Int = #line) {
             checks += 1
             if !ok { failures += 1; print("FAIL (line \(line)): \(what)") }
@@ -92,6 +92,21 @@ struct HintsCheck {
         engine.herLineCut(to: "Do you…")
         check(engine.hints?.herLine == "Do you like cricket? I watched a…", "cut: panel open keeps the hints")
         engine.close()
+
+        // A lesson bank's question (lessons.json schema 2): its authored hints, then the ask-back, and nothing is
+        // generated for it (a model backend stays idle); without a bank the model is asked as before.
+        let bankQ = Lesson.BankQuestion(question: "What would you like to drink today?", simpler: "What drink do you want?",
+                                        hints: ["I'd like a small latte, please.", "Can I have a cold coffee?"], goal: "order",
+                                        keywords: [["latte"]])
+        let mine = Hints.authored(bankQ, herLine: "Hi! What would you like to drink today?")
+        check(mine.map(\.full) == ["I'd like a small latte, please.", "Can I have a cold coffee?", "What about you?"]
+              && mine.map(\.intent) == [.answer, .detail, .ask], "authored hints, then the ask-back: \(mine.map(\.full))")
+        let model = HintEngine(backend: .text { _, _ in "Yes, a latte. | Yes, a ___." })
+        model.prepare(lastTutorLine: "What would you like to drink today?", recentTurns: [], level: .b1, authored: mine)
+        check(model.hints?.options.map(\.full) == mine.map(\.full) && !model.isGenerating, "authored: shown at once, no model call")
+        model.prepare(lastTutorLine: "What would you like to drink today?", recentTurns: [], level: .b1)
+        check(model.isGenerating, "no bank: the model writes hints as before")
+        model.cancel()
 
         // A check that ran fewer cases than it has (an emptied list, a skipped block) fails.
         print("\(checks) checks")

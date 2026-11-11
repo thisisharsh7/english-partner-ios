@@ -1989,6 +1989,18 @@ final class CallEngine {
         // "I don't understand" / "What do you mean?", or a second "Sorry?" in a row: decided by code, not the
         // brain. Her last line again in simpler words (the ladder's rephrase path, its own note) and one
         // speed step slower for that reply, without changing the setting.
+        // Her line was a question from the lesson's bank: its authored simpler line, slower, without the brain.
+        if lost == .simpler, let herLine = lines.last(where: { !$0.fromLearner })?.text,
+           let simpler = lesson?.bankQuestion(for: herLine)?.simpler {
+            turnLog.append(SpokenTurn(route: .control, help: help, kind: .notUnderstood))
+            showPartial = false
+            print("learner: \(text) (didn't understand: the lesson's simpler line, slower)")
+            rephrased = true
+            slowerOnce = true
+            brain.said(simpler)
+            speakGreeting(Persona.pieces(simpler))
+            return
+        }
         if lost == .simpler {
             print("learner: \(text) (didn't understand: simpler, slower)")
             rephrased = true
@@ -2258,7 +2270,9 @@ extension CallEngine {
         if let last = earlier.last, !last.fromLearner { earlier.removeLast() }
         let recent: [HintTurn] = earlier.suffix(3).map { (fromLearner: $0.fromLearner, text: $0.text) }
         let goalHint = lessonDone ? nil : lesson?.goals.first { !goalsMet.contains($0.id) }?.hint
-        hints.prepare(lastTutorLine: herLine, recentTurns: recent, level: hintLevel, lessonGoalHint: goalHint)
+        // Her line asks a question from the lesson's bank: its authored hints (none in a file without banks).
+        let authored = lesson?.bankQuestion(for: herLine).map { Hints.authored($0, herLine: herLine) }
+        hints.prepare(lastTutorLine: herLine, recentTurns: recent, level: hintLevel, lessonGoalHint: goalHint, authored: authored)
     }
 
     /// She was cut off: the hints are about only what the learner heard of her line.
