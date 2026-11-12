@@ -39,6 +39,7 @@ CHECKS = {
     "check_screens": ["python3", "scripts/check_screens.py"],
     "check_mine_rules": ["python3", "scripts/check_mine_rules.py"],
     "check_traces": ["sh", "scripts/check_traces.sh"],
+    "check_make_bank": ["python3", "scripts/check_make_bank.py"],
 }
 
 L, J, T = "EnglishPartner/Lesson.swift", "EnglishPartner/LessonJudge.swift", "EnglishPartner/TurnGate.swift"
@@ -238,6 +239,8 @@ MUTATIONS = [
      "hints_check", False),
     ("bank question still asks the model for hints", "EnglishPartner/Hints.swift",
      "        if authored != nil { return }  // the owner's hints: nothing to generate\n", "", "hints_check", False),
+    ("make_bank skips the app's checks", "scripts/make_bank.py", '    found = problems(les["id"], drafts)',
+     "    found = [[] for _ in drafts]", "check_make_bank", False),
     # Added with the coach rule-break counts (small_model_code_does_the_work.md 2.3).
     ("summary counts no mid-call correction", "tests/eval/summary.py", "    if CORRECTS.search(s):\n        return True\n", "",
      "check_summary", False),
