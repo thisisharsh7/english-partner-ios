@@ -3,6 +3,11 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 12 Nov 2026
+
+- Mac: lessons can carry the same hand-written questions, hints and simpler lines as the iPhone.
+- For lesson writers: a script drafts questions for a lesson for a person to edit and approve.
+
 ## 11 Nov 2026
 
 - Lessons can now carry hand-written questions with their own hints and a simpler way to ask; when Maya asks
