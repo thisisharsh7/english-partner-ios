@@ -3,6 +3,11 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 13 Nov 2026
+
+- For testing: the Smarter and Basic brains can be held to the recap's exact answer format with a grammar,
+  so no line loses its check to an answer that can't be read. It's off until it has been measured.
+
 ## 12 Nov 2026
 
 - Mac: lessons can carry the same hand-written questions, hints and simpler lines as the iPhone.

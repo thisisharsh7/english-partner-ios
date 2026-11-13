@@ -4,7 +4,31 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 12 Nov 2026 (make_bank drafts; Mac question banks; lesson question banks, schema 2, in code with no content yet; mid-call correction and made-up life gates, Mac port; B1/B2 reply cap in code; coach rule-break counts; Mac Whisper confidence calibrated on accent clips; recogniser confidence in the poorly heard recap; keepsMeaning keeps since -> for; Mac port of the 3 Oct brain quality work done; capture scripts copy turn traces; turn trace replay; rule mining; buyed -> bought kept; fixture screenshots; test screens; recorded recap answers and replay; saved eval numbers; Apple recap by guided generation; recap "not sure"; interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 13 Nov 2026 (Qwen recap grammar behind a flag, off; make_bank drafts; Mac question banks; lesson question banks, schema 2, in code with no content yet; mid-call correction and made-up life gates, Mac port; B1/B2 reply cap in code; coach rule-break counts; Mac Whisper confidence calibrated on accent clips; recogniser confidence in the poorly heard recap; keepsMeaning keeps since -> for; Mac port of the 3 Oct brain quality work done; capture scripts copy turn traces; turn trace replay; rule mining; buyed -> bought kept; fixture screenshots; test screens; recorded recap answers and replay; saved eval numbers; Apple recap by guided generation; recap "not sure"; interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## Qwen recap grammar, behind a flag (13 Nov; small_model_code_does_the_work.md 2.2)
+
+- `LessonJudge.recapGrammar(n)` is a GBNF grammar for a Qwen recap answer: exactly "1. " to "n. " in order,
+  each OK or one line (first character not a space, at most 200, `{0,199}` repetition, no optional chains),
+  each ending in a newline, nothing else (no thinking, bullets or notes). `LlamaBrain.answer(... grammar:)`
+  runs a sampler chain of `llama_sampler_init_grammar` (vendored llama.h) then greedy; a grammar that doesn't
+  parse gives nil (counted as a model failure). **Off by default**: `LessonJudge.useGrammar` is on only with
+  SAYBOL_RECAP_GRAMMAR=1 (harnesses) or the `-saybolRecapGrammar` launch argument; Apple keeps guided
+  generation.
+- Compared on the parse-failure counter, no model: judge_check (13 new checks): the grammar text for 3 lines;
+  `fitsRecapGrammar` (the same language in code) allows only answers that parse in full and refuses a missing
+  number, a thinking line, a blank body, wrong order, no final newline and bullets; every numbered answer in
+  the hand-made sample recording fits as it is; a stub brain that leaves the last number out gives parse
+  failures > 0 free and 0 with the grammar. check_corrections_stub: stub:short on sentences and fresh with
+  SAYBOL_RECAP_GRAMMAR=1 shows "answers that didn't parse | 0" (36 expectations). The stub only emulates the
+  grammar's shape (a missing line comes back as OK); llama.cpp has not parsed this grammar yet. Mutations
+  "recap grammar never passed to the brain", "fitsRecapGrammar allows a missing line" KILLED.
+- Next, on a Mac with room, one model at a time: `SAYBOL_RECAP_GRAMMAR=1 scripts/eval_all.sh --quick` against
+  a run without it for Basic and Smarter (parse failures, brain-only recall, false corrections, recap time
+  at 12 lines), and switch it on only if parse failures fall with recall holding.
+- Mac: a note only (corrections.py, above parse_failures): mlx-lm has logits processors but no grammar
+  sampler, and Outlines would be a new dependency, so the numbered parser stays until the Mac counter shows
+  losses.
 
 ## Lesson question banks: tooling, no content (11-12 Nov; ai_once_replay_as_code.md R2)
 
