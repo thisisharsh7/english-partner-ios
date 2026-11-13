@@ -42,6 +42,12 @@ for set in sentences heldout fresh spoken; do expect overcorrect $set fail 'fals
 # Leaves a line out of every answer: counted as an answer that didn't parse; a brain that answers every line isn't.
 expect short sentences fail "answers that didn't parse \\| [1-9]"
 expect unchanged heldout fail "answers that didn't parse \\| 0 "
+# The same short brain with the recap grammar on (LessonJudge.useGrammar, off by default; the stub shapes its answer
+# the way the grammar forces it): every number answered, so nothing fails to parse.
+export SAYBOL_RECAP_GRAMMAR=1
+expect short sentences fail "answers that didn't parse \\| 0 "
+expect short fresh fail "answers that didn't parse \\| 0 "
+unset SAYBOL_RECAP_GRAMMAR
 # Changes every line, ruled ones too: the code rule and the model disagree, so not one of those shows, and they are
 # counted as not sure (small_model_code_does_the_work.md 3.1).
 expect overcorrect sentences fail 'rule fixes the model changed \(shown\) \| 0 '
@@ -71,5 +77,5 @@ expect "replay:$bin.rules.json" "$sp" stale 'STALE: the code rules changed' 'PAS
 sed 's/my sister tell me/my sister tells me/' "$rec" > "$bin.missing.json"
 expect "replay:$bin.missing.json" "$sp" stale 'STALE: 1 question' 'PASS'
 echo "$n expectations"
-[ $n -ge 34 ] || { echo "FAIL: only $n expectations ran, expected 34"; exit 1; }
+[ $n -ge 36 ] || { echo "FAIL: only $n expectations ran, expected 36"; exit 1; }
 [ $misses = 0 ] && echo "stub brains: all caught" || { echo "$misses stub brain(s) not caught: the eval is blind to them"; exit 1; }

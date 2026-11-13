@@ -12,7 +12,20 @@ final class LlamaBrain {
     let mode: String
     init(modelPath: String, name: String, goal: String? = nil, greeting: String, lesson: Lesson? = nil,
          contextSize: Int32 = 4096, thinkingModel: Bool = false) throws { mode = String(modelPath.dropFirst(5)) }
-    func answer(system: String, user: String, maxTokens: Int = 160) async -> String? {
+    /// With `grammar` (LessonJudge.recapGrammar) the answer is shaped the way constrained decoding would force it:
+    /// every number in order (a line this brain leaves out comes back as OK), ending in a newline. An emulation for
+    /// the model-free checks, not llama.cpp's grammar engine.
+    func answer(system: String, user: String, maxTokens: Int = 160, grammar: String? = nil) async -> String? {
+        guard let text = free(system: system, user: user) else { return nil }
+        guard grammar != nil, user.hasPrefix("1. ") else { return text }
+        let asked = user.split(separator: "\n").count
+        var by: [Int: String] = [:]
+        for raw in text.split(separator: "\n") {
+            if let m = String(raw).firstMatch(of: /^(\d+)\. (\S.*)$/), let n = Int(m.1) { by[n] = String(m.2.prefix(200)) }
+        }
+        return (1...asked).map { "\($0). \(by[$0] ?? "OK")\n" }.joined()
+    }
+    private func free(system: String, user: String) -> String? {
         if mode == "empty" { return nil }
         if !user.hasPrefix("1. ") { return mode == "invent" ? user + " I also led a team of 40 people at Google in London." : user }
         let asked = user.split(separator: "\n")

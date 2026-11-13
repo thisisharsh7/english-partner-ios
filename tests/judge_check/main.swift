@@ -69,8 +69,48 @@ struct CheckJudge {
         check(LessonJudge.modelFailures == 1, "a dead brain is counted, got \(LessonJudge.modelFailures)")
         check(pairs.map(\.said) == [rule], "the code rules still work without a brain")
 
+        // The recap grammar (off by default): the GBNF for three lines, and its language in code. Anything it
+        // allows parses in full (no parse failure); what today's parser loses (a missing number, a thinking
+        // line, a blank line body) it doesn't allow. The hand-made sample recording's answers fit it as they are.
+        let gbnf = LessonJudge.recapGrammar(3)
+        check(gbnf.hasPrefix("root ::= line1 line2 line3\n") && gbnf.contains("line3 ::= \"3. \" body \"\\n\"")
+              && gbnf.contains("{0,199}") && !gbnf.contains("?"), "recapGrammar(3): \(gbnf)")
+        check(!LessonJudge.useGrammar || ProcessInfo.processInfo.environment["SAYBOL_RECAP_GRAMMAR"] == "1", "the grammar is off by default")
+        for good in ["1. OK\n2. I went home.\n3. OK\n", "1. Yesterday my sister told me a story.\n2. OK\n3. OK\n"] {
+            check(LessonJudge.fitsRecapGrammar(good, count: 3) && SayBetter.answered(good, 3).count == 3, "allowed and parsed: \(good)")
+        }
+        for bad in ["1. OK\n2. OK\n", "<think>\n</think>\n1. OK\n2. OK\n3. OK\n", "1. OK\n2.  \n3. OK\n", "1. OK\n3. OK\n2. OK\n",
+                    "1. OK\n2. OK\n3. OK", "- OK\n- OK\n- OK\n"] {
+            check(!LessonJudge.fitsRecapGrammar(bad, count: 3), "not allowed: \(bad.debugDescription)")
+        }
+        check(!LessonJudge.fitsRecapGrammar("1. OK\n2. OK\n", count: 3) && SayBetter.answered("1. OK\n2. OK\n", 3).count == 2,
+              "a missing number: a parse failure today, impossible under the grammar")
+        if let data = FileManager.default.contents(atPath: "tests/corrections/recorded/sample.json"),
+           let rec = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let sets = rec["sets"] as? [String: [String: Any]] {
+            var numbered = 0, fit = 0
+            for set in sets.values {
+                for a in set["answers"] as? [[String: Any]] ?? [] {
+                    guard let ask = a["ask"] as? String, ask.hasPrefix("1. "), let answer = (a["answer"] as? [String])?.first else { continue }
+                    numbered += 1
+                    if LessonJudge.fitsRecapGrammar(answer + "\n", count: ask.split(separator: "\n").count) { fit += 1 }
+                }
+            }
+            check(numbered > 0 && fit == numbered, "the sample recording's numbered answers fit the grammar: \(fit)/\(numbered)")
+        } else {
+            check(false, "tests/corrections/recorded/sample.json readable")
+        }
+        // A stub brain that leaves the last number out: a parse failure today, none with the grammar's shape.
+        LessonJudge.parseFailures = 0
+        _ = await review(lines, "short")
+        let free = LessonJudge.parseFailures
+        LessonJudge.useGrammar = true
+        LessonJudge.parseFailures = 0
+        _ = await review(lines, "short")
+        LessonJudge.useGrammar = false
+        check(free > 0 && LessonJudge.parseFailures == 0, "parse failures with a short brain: \(free) free, \(LessonJudge.parseFailures) with the grammar")
+
         print("\(checks) checks")
-        if checks < 15 { print("FAIL: only \(checks) checks ran (expected 15+)"); exit(1) }
+        if checks < 28 { print("FAIL: only \(checks) checks ran (expected 28+)"); exit(1) }
         print(failures == 0 ? "judge checks passed" : "\(failures) judge check(s) failed")
         exit(failures == 0 ? 0 : 1)
     }

@@ -131,6 +131,37 @@ enum LessonJudge {
     /// only; tests/corrections prints it next to model failures (small_model_code_does_the_work.md 2.1).
     nonisolated(unsafe) static var parseFailures = 0
 
+    /// Off by default: a Qwen brain's recap answer constrained by `recapGrammar` (SAYBOL_RECAP_GRAMMAR=1 for the
+    /// harnesses, the -saybolRecapGrammar launch argument on the phone), compared on `parseFailures` before it's
+    /// switched on (small_model_code_does_the_work.md 2.2). Apple's model has guided generation instead.
+    nonisolated(unsafe) static var useGrammar = ProcessInfo.processInfo.environment["SAYBOL_RECAP_GRAMMAR"] == "1"
+        || CommandLine.arguments.contains("-saybolRecapGrammar")
+
+    /// GBNF (llama.cpp's grammar format) for a Qwen answer to `count` numbered lines: exactly "1. " to "count. ",
+    /// in order, each OK or one line of text starting with a non-space, at most 200 characters, and nothing else
+    /// (no thinking, bullets, notes or a missing number). Repetition as {0,199}, never optional chains, which
+    /// llama.cpp's docs call very slow. `fitsRecapGrammar` is the same language in code, for the checks.
+    static func recapGrammar(_ count: Int) -> String {
+        let n = max(count, 1)
+        var g = "root ::= " + (1...n).map { "line\($0)" }.joined(separator: " ") + "\n"
+        for k in 1...n { g += "line\(k) ::= \"\(k). \" body \"\\n\"\n" }
+        g += "body ::= \"OK\" | [^\\n ] [^\\n]{0,199}\n"
+        return g
+    }
+
+    /// An answer `recapGrammar(count)` allows: every number in order, each line's text non-empty, starting with a
+    /// non-space and at most 200 characters, ending in a newline.
+    static func fitsRecapGrammar(_ answer: String, count: Int) -> Bool {
+        guard count >= 1, answer.hasSuffix("\n") else { return false }
+        let rows = answer.dropLast().split(separator: "\n", omittingEmptySubsequences: false)
+        return rows.count == count && rows.enumerated().allSatisfy { i, row in
+            let head = "\(i + 1). "
+            guard row.hasPrefix(head) else { return false }
+            let body = row.dropFirst(head.count)
+            return (1...200).contains(body.count) && body.first != " "
+        }
+    }
+
     /// The model's fixes, one per line it found a mistake in, before the code filters
     /// (tests/corrections scores this). `said` is always the learner's own line.
     /// Both brains get the same numbered list and one worked example. Apple writes every line back, fixed or
@@ -282,7 +313,8 @@ enum LessonJudge {
 
     private static func ask(_ lines: [String], rules: String, llama: LlamaBrain?) async -> String? {
         let answer = if let replay { replay(numberedList(lines))?.first } else {
-            await llama?.answer(system: system(rules), user: numberedList(lines), maxTokens: 30 * lines.count + 20)
+            await llama?.answer(system: system(rules), user: numberedList(lines), maxTokens: 30 * lines.count + 20,
+                                grammar: useGrammar ? recapGrammar(lines.count) : nil)
         }
         if answer == nil { modelFailures += 1 }
         if let answer { heard?(numberedList(lines), [answer]) }

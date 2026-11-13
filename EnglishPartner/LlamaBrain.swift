@@ -305,10 +305,27 @@ final class LlamaBrain: SpeakingBrain, @unchecked Sendable {
 
     /// One answer to a separate question (the lesson recap) after the call, from a clean context:
     /// the call's history is dropped, which is fine because every call builds a new LlamaBrain.
-    func answer(system: String, user: String, maxTokens: Int = 160) async -> String? {
+    /// `grammar` (GBNF, root "root"): greedy within it (LessonJudge.recapGrammar, off by default); nil if it
+    /// doesn't parse.
+    func answer(system: String, user: String, maxTokens: Int = 160, grammar: String? = nil) async -> String? {
         let text = Self.chatml("system", system) + Self.chatml("user", user) + replyStart
         return await withCheckedContinuation { cont in
             queue.async {
+                var sampler = self.plainSampler
+                var chain: UnsafeMutablePointer<llama_sampler>?
+                if let grammar {
+                    guard let rules = llama_sampler_init_grammar(self.vocab, grammar, "root"),
+                          let c = llama_sampler_chain_init(llama_sampler_chain_default_params()) else {
+                        print("brain: the answer's grammar didn't parse")
+                        cont.resume(returning: nil)
+                        return
+                    }
+                    llama_sampler_chain_add(c, rules)
+                    llama_sampler_chain_add(c, llama_sampler_init_greedy())
+                    chain = c
+                    sampler = c
+                }
+                defer { if let chain { llama_sampler_free(chain) } }
                 llama_memory_clear(llama_get_memory(self.ctx), true)
                 self.turns = []
                 self.log = []
@@ -317,7 +334,7 @@ final class LlamaBrain: SpeakingBrain, @unchecked Sendable {
                 do {
                     try self.decode(self.tokenize(text))
                     for _ in 0..<maxTokens {
-                        let token = llama_sampler_sample(self.plainSampler, self.ctx, -1)
+                        let token = llama_sampler_sample(sampler, self.ctx, -1)
                         if llama_vocab_is_eog(self.vocab, token) { break }
                         try self.decode([token])
                         bytes += self.piece(token)

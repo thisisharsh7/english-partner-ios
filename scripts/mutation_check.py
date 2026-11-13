@@ -241,6 +241,11 @@ MUTATIONS = [
      "        if authored != nil { return }  // the owner's hints: nothing to generate\n", "", "hints_check", False),
     ("make_bank skips the app's checks", "scripts/make_bank.py", '    found = problems(les["id"], drafts)',
      "    found = [[] for _ in drafts]", "check_make_bank", False),
+    # Added with the recap grammar behind a flag (small_model_code_does_the_work.md 2.2).
+    ("recap grammar never passed to the brain", J, "grammar: useGrammar ? recapGrammar(lines.count) : nil)", "grammar: nil)",
+     "check_corrections_stub", False),
+    ("fitsRecapGrammar allows a missing line", J, "return rows.count == count && rows.enumerated()",
+     "return rows.count <= count && rows.enumerated()", "check_judge", False),
     # Added with the coach rule-break counts (small_model_code_does_the_work.md 2.3).
     ("summary counts no mid-call correction", "tests/eval/summary.py", "    if CORRECTS.search(s):\n        return True\n", "",
      "check_summary", False),
