@@ -1025,6 +1025,84 @@ struct CheckLessons {
             expect(fallback.contains("First used: 8 days ago"), "first use from progress days")
         }
 
+        // Recap verdict cache (RecapCache.swift; ai_once_replay_as_code.md R4): exact keys only, a rules or brain
+        // change drops it, no hit across brains or scenes, the file round-trips and reset deletes it.
+        do {
+            let rules = RecapCache.rulesVersion
+            let std = RecapCache.Version(rules: rules, brain: RecapCache.brainVersion(brain: "standard", model: "26.1", checked: true, prompts: ["p"]))
+            let smart = RecapCache.Version(rules: rules, brain: RecapCache.brainVersion(brain: "smarter", model: "qwen@a06e946", checked: true, prompts: ["p"]))
+            let line = "I am knowing him since two years."
+            var cache = RecapCache()
+            cache.remember(line, .fix("I have known him for two years."), std, scene: "")
+            cache.remember("I like cricket a lot.", .clean, std, scene: "")
+            expect(cache.verdict(line, std, scene: "") == .fix("I have known him for two years."), "cache: a fix comes back")
+            expect(cache.verdict("i am knowing him  since two years", std, scene: "") == .fix("I have known him for two years."),
+                   "cache: case, spaces and the full stop don't matter")
+            expect(cache.verdict("I like cricket a lot!", std, scene: "") == .clean, "cache: a clean line comes back clean")
+            expect(cache.verdict("I am knowing him since three years.", std, scene: "") == nil, "cache: another line is a miss")
+            expect(cache.verdict("I like cricket a lot?", std, scene: "") == nil, "cache: a question mark makes another line")
+            expect(cache.verdict("I like cricket alot.", std, scene: "") == nil, "cache: no fuzzy match")
+            expect(cache.verdict(line, std, scene: "b1-office-english") == nil, "cache: no hit in another scene")
+            expect(cache.verdict(line, smart, scene: "") == nil, "cache: no hit across brains")
+            expect(RecapCache.key(line, std, scene: "") != RecapCache.key(line, smart, scene: ""), "cache: the brain is in the key")
+            let otherPrompt = RecapCache.Version(rules: rules, brain: RecapCache.brainVersion(brain: "standard", model: "26.1", checked: true, prompts: ["q"]))
+            let otherOS = RecapCache.Version(rules: rules, brain: RecapCache.brainVersion(brain: "standard", model: "26.2", checked: true, prompts: ["p"]))
+            let unchecked = RecapCache.Version(rules: rules, brain: RecapCache.brainVersion(brain: "standard", model: "26.1", checked: false, prompts: ["p"]))
+            expect(Set([std.brain, otherPrompt.brain, otherOS.brain, unchecked.brain]).count == 4,
+                   "cache: prompts, the model and the second check change the brain version")
+            // Any change to a rule, a word form or the edition changes the rules version.
+            let base = RecapCache.rulesVersion(rules: [("a", "b")], global: [("c", "d")], forms: [["go", "went"]], edition: 1)
+            expect(base != RecapCache.rulesVersion(rules: [("a", "x")], global: [("c", "d")], forms: [["go", "went"]], edition: 1), "cache: a template change")
+            expect(base != RecapCache.rulesVersion(rules: [("a", "b")], global: [("c", "x")], forms: [["go", "went"]], edition: 1), "cache: a global rule change")
+            expect(base != RecapCache.rulesVersion(rules: [("a", "b")], global: [("c", "d")], forms: [["go", "gone"]], edition: 1), "cache: a word form change")
+            expect(base != RecapCache.rulesVersion(rules: [("a", "b")], global: [("c", "d")], forms: [["go", "went"]], edition: 2), "cache: an edition bump")
+            expect(rules == RecapCache.rulesVersion(rules: SayBetter.ruleTexts, global: SayBetter.globalRuleTexts,
+                                                    forms: SayBetter.meaningForms, edition: RecapCache.edition)
+                   && SayBetter.ruleTexts.count == SayBetter.rules.count && SayBetter.globalRuleTexts.count == SayBetter.globalRules.count,
+                   "cache: the app's rules version covers every rule")
+            // Stale keys: a new rules or brain version drops every entry, even ones that would hash alike.
+            var stale = cache
+            stale.use(RecapCache.Version(rules: "new rules", brain: std.brain))
+            expect(stale.entries.isEmpty && stale.verdict(line, std, scene: "") == nil, "cache: a rules change drops it")
+            stale = cache
+            stale.use(smart)
+            expect(stale.entries.isEmpty, "cache: a brain change drops it")
+            stale = cache
+            stale.use(std)
+            expect(stale.entries.count == 2, "cache: the same versions keep it")
+            var forged = cache
+            forged.stamp = "old stamp"
+            expect(forged.verdict(line, std, scene: "") == nil, "cache: entries under an old stamp never answer")
+            // Cap and newest verdict.
+            var full = RecapCache()
+            for i in 0..<(RecapCache.cap + 5) { full.remember("Line number \(i) here.", .clean, std, scene: "") }
+            expect(full.entries.count == RecapCache.cap && full.verdict("Line number 0 here.", std, scene: "") == nil
+                   && full.verdict("Line number \(RecapCache.cap + 4) here.", std, scene: "") == .clean, "cache: the oldest go past the cap")
+            full.remember("Line number 7 here.", .fix("Line number seven here."), std, scene: "")
+            expect(full.verdict("Line number 7 here.", std, scene: "") == .fix("Line number seven here.") && full.entries.count == RecapCache.cap,
+                   "cache: a new verdict replaces the old one")
+            // No learner text in the file but the fixes shown.
+            let data = (try? cache.encoded()) ?? Data()
+            let text = String(decoding: data, as: UTF8.self)
+            expect(!text.contains("cricket") && !text.contains("knowing") && text.contains("I have known him"), "cache: lines are kept as hashes")
+            expect(RecapCache.decode(data) == cache, "cache: round trip")
+            // The store: file next to the others, garbage loads empty, the stamp check, reset deletes it.
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("recap-cache-check-\(UUID().uuidString).json")
+            try? Data("garbage".utf8).write(to: file)
+            let store = RecapCacheStore(url: file)
+            expect(store.cache == RecapCache(), "cache: garbage gives an empty cache")
+            expect(RecapCacheStore.defaultURL?.lastPathComponent == "recap_cache.json", "cache: its file name")
+            store.remember([line: "I have known him for two years.", "I like cricket a lot.": nil], std, scene: "")
+            let known = RecapCacheStore(url: file).known([line, "I like cricket a lot.", "Something new to say."], std, scene: "")
+            expect(known.count == 2 && known[line] == .some("I have known him for two years.") && known["I like cricket a lot."] == .some(nil),
+                   "cache: the store saves and reads verdicts")
+            let other = RecapCacheStore(url: file)
+            expect(other.known([line], smart, scene: "").isEmpty && RecapCacheStore(url: file).cache.entries.isEmpty,
+                   "cache: a call with another brain drops the file's entries")
+            store.reset()
+            expect(!FileManager.default.fileExists(atPath: file.path) && store.cache == RecapCache(), "cache: reset deletes it")
+        }
+
         // What are you practising for? (spec_practice_goal.md 6): order, lines, past date, storage.
         do {
             var cal = Calendar(identifier: .gregorian)

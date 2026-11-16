@@ -249,6 +249,14 @@ MUTATIONS = [
     # Added with the coach rule-break counts (small_model_code_does_the_work.md 2.3).
     ("summary counts no mid-call correction", "tests/eval/summary.py", "    if CORRECTS.search(s):\n        return True\n", "",
      "check_summary", False),
+    # Added with the recap verdict cache (ai_once_replay_as_code.md R4).
+    ("recap cache keeps stale keys", "EnglishPartner/RecapCache.swift", "        stamp = v.stamp\n        entries = []\n",
+     "        stamp = v.stamp\n", "check_lessons", False),
+    ("recap cache hits across brains", "EnglishPartner/RecapCache.swift",
+     "hash([normalised(line), v.rules, v.brain, scene].joined(separator: \"\\n\"))",
+     "hash([normalised(line), v.rules, scene].joined(separator: \"\\n\"))", "check_lessons", False),
+    ("recap cache answers under an old stamp", "EnglishPartner/RecapCache.swift",
+     "        guard stamp == v.stamp else { return nil }\n", "", "check_lessons", False),
 ]
 
 # Mutations a check can't catch yet: name -> "reason (date)". Empty since 9 Oct 2026.

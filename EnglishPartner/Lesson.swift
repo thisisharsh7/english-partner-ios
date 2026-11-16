@@ -584,6 +584,9 @@ struct SayBetter: Hashable {
         return verbForms.first { stems.contains($0[0]) }
     }
 
+    /// The word forms keepsMeaning reads as the same word (`RecapCache.rulesVersion`).
+    static var meaningForms: [[String]] { verbForms + otherForms }
+
     /// Irregular verbs, base form first.
     private static let verbForms: [[String]] = [
         ["go", "goes", "went", "gone"], ["come", "came"], ["do", "did", "done"], ["see", "saw", "seen"],
@@ -818,7 +821,10 @@ struct SayBetter: Hashable {
     /// Common learner grammar patterns, fixed by code because the small models miss them or "fix" them
     /// wrongly. Each is narrow on purpose: a rule that can fire on correct English doesn't go here, and
     /// neither does valid Indian English (that is `globalRules`). Research notes: correction_quality.md.
-    static let rules: [(Regex<AnyRegexOutput>, String)] = {
+    static let rules: [(Regex<AnyRegexOutput>, String)] = ruleTexts.map { (try! Regex($0.0).ignoresCase(), $0.1) }
+
+    /// `rules` as (pattern, template) text, so a change to any rule changes `RecapCache.rulesVersion`.
+    static let ruleTexts: [(String, String)] = {
         let be1: String = #"(?:\s+am|'m|’m|\s+are|'re|’re)"#, be3: String = #"(?:\s+is|'s|’s)"#
         let number: String = #"(one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|\d+|many|several|a few)"#
         let duration: String = "since " + number + #" (years?|months?|weeks?|days?|hours?|minutes?)\b"#
@@ -866,7 +872,7 @@ struct SayBetter: Hashable {
             (#"\belder than\b"#, "older than"),
         ]
         list += moreRules
-        return list.map { (try! Regex($0.0).ignoresCase(), $0.1) }
+        return list
     }()
 
     /// Indian English that is valid in India and understood there (prepone, revert back, do the needful,
@@ -874,7 +880,10 @@ struct SayBetter: Hashable {
     /// "corrected" in free talk or a general lesson. Only the Office English for global calls lesson
     /// (`Lesson.globalCalls`) shows these, framed as what to say on a global call (`SayBetter.global`).
     /// Don't add rules for other Indian English forms (hn_synthesis_mapping.md).
-    static let globalRules: [(Regex<AnyRegexOutput>, String)] = {
+    static let globalRules: [(Regex<AnyRegexOutput>, String)] = globalRuleTexts.map { (try! Regex($0.0).ignoresCase(), $0.1) }
+
+    /// `globalRules` as (pattern, template) text (`RecapCache.rulesVersion`).
+    static let globalRuleTexts: [(String, String)] = {
         let list: [(String, String)] = [
             (#"\bprepone(d)?\b"#, "move$1 up"),
             (#"\brevert(?:ed)? back to\b"#, "get back to"),
@@ -893,7 +902,7 @@ struct SayBetter: Hashable {
             // A deadline with till: I will send it till evening -> by evening (I'll wait till evening is fine).
             (#"\b(send|submit|finish|complete|deliver|share|mail|email)\b([^.?!,;]{0,40}?)\b(?:till|until)\b"#, "$1$2by"),
         ]
-        return list.map { (try! Regex($0.0).ignoresCase(), $0.1) }
+        return list
     }()
 
     /// Rules for the misses left in correction_quality.md (3 Oct; the Basic brain misses a third of
