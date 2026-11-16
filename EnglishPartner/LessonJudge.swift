@@ -53,28 +53,55 @@ enum LessonJudge {
     /// Up to 3 "said -> better" pairs over the learner's lines (the call's Qwen brain when it has one,
     /// else Apple's model; 1 in a poorly heard call), and how many lines were left out as misheard. No pairs when it fails or
     /// finds nothing worth fixing. `lesson` gives the scene; `confidence` the call's turn confidences (Transcriber).
-    static func sayItBetter(_ said: [String], lesson: Lesson? = nil, llama: LlamaBrain?,
-                            confidence: [Double] = []) async -> (pairs: [SayBetter], skipped: Int, unsure: Int) {
+    /// `known`: the recap cache's verdicts for some of the lines (line -> nil when clean, or the whole-line fix shown
+    /// before; RecapCacheStore). Those lines skip the model, and a known fix still goes through sift with the rest.
+    /// `checked`: the new verdicts worth keeping: lines the model answered with no failure, no fix and no doubt
+    /// (clean), and fixes sift kept (shown). `hits`: lines answered from `known`.
+    static func sayItBetter(_ said: [String], lesson: Lesson? = nil, llama: LlamaBrain?, confidence: [Double] = [],
+                            known: [String: String?] = [:]) async
+        -> (pairs: [SayBetter], skipped: Int, unsure: Int, checked: [String: String?], hits: Int) {
         // Skip 1-2 word turns, drop repeats, keep the last 12; misheard lines (fragments) never go to the model.
         var seen = Set<String>()
         let all = said.filter { $0.split(separator: " ").count >= 3 && seen.insert($0.lowercased()).inserted }.suffix(12)
         let lines = all.filter { !SayBetter.fragmented($0) }
-        guard !lines.isEmpty else { return ([], all.count, 0) }
+        guard !lines.isEmpty else { return ([], all.count, 0, [:], 0) }
         let started = Date()  // speed budget (speed_budget.md)
         // A poorly heard call (a third of its lines misheard, or the recogniser unsure of a third of its turns):
         // stricter garble filter, one pair at most.
         let byText = SayBetter.poorlyHeard(Array(all), isWord: isWord)
         let byConfidence = SayBetter.poorlyHeard(confidence: confidence)
         let strict = byText || byConfidence
-        let reviewed = await review(Array(lines), lesson: lesson, llama: llama, verify: await verifier())
-        let result = SayBetter.sift(reviewed.pairs, isWord: isWord, strict: strict)
+        // Lines the cache knows skip the model; a batch where every line is known asks nothing.
+        let ask = lines.filter { known[$0] == nil }
+        let global = lesson.map { Lesson.globalCalls.contains($0.id) } ?? false
+        let remembered = lines.compactMap { line -> SayBetter? in
+            guard let fix = known[line] ?? nil else { return nil }
+            return SayBetter(said: line, better: fix, global: global && SayBetter.ruleFix(line) == nil && SayBetter.ruleFix(line, global: true) == fix)
+        }
+        let failures = modelFailures + parseFailures
+        let reviewed = ask.isEmpty ? (pairs: [], unsure: 0, unsureLines: [])
+            : await review(Array(ask), lesson: lesson, llama: llama, verify: await verifier())
+        let failed = modelFailures + parseFailures != failures
+        let order = Dictionary(lines.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+        let merged = (reviewed.pairs + remembered).sorted { (order[$0.said] ?? 0) < (order[$1.said] ?? 0) }
+        let result = SayBetter.sift(merged, isWord: isWord, strict: strict)
         let skipped = result.skipped + all.count - lines.count
-        print(String(format: "timing: recap ready %.1f s for %d lines (%d pairs, %d unclear, %d not sure)", Date().timeIntervalSince(started),
-                     lines.count, result.pairs.count, skipped, reviewed.unsure))
+        var checked: [String: String?] = [:]
+        let shown = Set(result.pairs.map(\.line))
+        for pair in reviewed.pairs where shown.contains(pair.said) { checked[pair.said] = .some(pair.better) }
+        if !failed {  // a failed or unreadable answer looks clean, so nothing from this recap is kept as clean
+            // review hands back copies too (said == better): only a real fix makes a line not clean.
+            let fixed = Set(reviewed.pairs.filter { SayBetter.isFix(said: $0.said, better: $0.better) }.map(\.said))
+            let doubted = Set(reviewed.unsureLines)
+            for line in ask where !fixed.contains(line) && !doubted.contains(line) { checked[line] = .some(nil) }
+        }
+        let hits = lines.count - ask.count
+        print(String(format: "timing: recap ready %.1f s for %d lines (%d pairs, %d unclear, %d not sure, %d already checked)",
+                     Date().timeIntervalSince(started), lines.count, result.pairs.count, skipped, reviewed.unsure, hits))
         if strict {
             print("recap: poorly heard call (\(byText ? "text" : "")\(byText && byConfidence ? ", " : "")\(byConfidence ? "recogniser confidence" : "")), strict garble filter and one pair at most")
         }
-        return (result.pairs, skipped, reviewed.unsure)
+        return (result.pairs, skipped, reviewed.unsure, checked, hits)
     }
 
     /// "Try saying it like this" (recap_feedback_quality.md P6): the learner's longest interview answer
@@ -169,7 +196,8 @@ enum LessonJudge {
     /// text (`numbered`). Code then keeps real changes only.
     /// `verify` (`verifier()`) is the second check a model-only fix needs; nil keeps them all. `unsure` counts
     /// the fixes left out because the checks disagreed.
-    static func review(_ lines: [String], lesson: Lesson?, llama: LlamaBrain?, verify: Verify? = nil) async -> (pairs: [SayBetter], unsure: Int) {
+    static func review(_ lines: [String], lesson: Lesson?, llama: LlamaBrain?, verify: Verify? = nil) async
+        -> (pairs: [SayBetter], unsure: Int, unsureLines: [String]) {
         // The call's Qwen brain when there is one: Smarter (Qwen3-4B) corrects better than Apple's model
         // (correction_quality.md), and Basic only runs where Apple's model can't.
         let apple = llama == nil ? await MainActor.run(body: { CallEngine.appleBrainAvailable }) : false
@@ -210,16 +238,17 @@ enum LessonJudge {
             SayBetter.agreement(said: lines[i], ruled: ruled[i] == lines[i] ? nil : ruled[i], model: model[i])
         }
         var unsure = 0
+        var unsureLines: [String] = []
         for i in lines.indices {
             guard let better = fixed[i] else { continue }
-            if sources[i] == .conflict { fixed[i] = nil; unsure += 1 }
-            if sources[i] == .model, let verify, await !verify(lines[i], better) { fixed[i] = nil; unsure += 1 }
+            if sources[i] == .conflict { fixed[i] = nil; unsure += 1; unsureLines.append(lines[i]) }
+            if sources[i] == .model, let verify, await !verify(lines[i], better) { fixed[i] = nil; unsure += 1; unsureLines.append(lines[i]) }
         }
         print("recap: sources " + SayBetter.Source.allCases.map { s in "\(s.rawValue) \(sources.filter { $0 == s }.count)" }
             .joined(separator: ", ") + ", not sure \(unsure)\(verify == nil ? " (no second check)" : "")")
         return (lines.indices.compactMap { i in
             fixed[i].map { SayBetter(said: lines[i], better: $0, global: globalOnly[i] && $0 == ruled[i]) }
-        }, unsure)
+        }, unsure, unsureLines)
     }
 
     /// The recap check's instructions for a call in `lesson` (nil: free talk), for Apple's model or a Qwen brain.

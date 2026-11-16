@@ -8,7 +8,7 @@ import Foundation
 @main
 struct CheckLessons {
     static var failures = 0, checks = 0
-    static let minChecks = 32724  // the cases this file has today; raise it when adding some
+    static let minChecks = 32757  // the cases this file has today; raise it when adding some
 
     static func expect(_ ok: Bool, _ what: String, line: Int = #line) {
         checks += 1
@@ -991,6 +991,26 @@ struct CheckLessons {
             expect(routedText.contains("Turns answered by: brain 1, more words 1, repeat 2, simpler 1, safety 1; echo retries 2, hint sets written 4"),
                    "summary shows the route counts:\n\(routedText)")
             expect(!text.contains("Turns answered by"), "calls from before route counts show no route line")
+            // Recap cache hits (RecapCache.swift): one more fixed route key, added after the call's record is saved.
+            let cachedFile = PracticeLog.decode(Data(#"{"schema":1,"calls":[{"date":"2026-10-01T10:00:00Z","seconds":60,"routes":{"brain":2,"recapCached":3}}]}"#.utf8))
+            expect(cachedFile?.calls.first?.routes == ["brain": 2, "recapCached": 3], "the recap cache count loads")
+            expect(CallLog(date: ago(0), seconds: 1, routes: ["recapCached": 1, "my name": 1]).routes == ["recapCached": 1],
+                   "recapCached is kept, other words aren't")
+            expect(!routedText.contains("recap lines"), "no recap cache part without hits")
+            var cachedLog = routedLog
+            cachedLog.calls[0].routes[CallLog.recapCached] = 3
+            let cachedText = PracticeSummary.text(log: cachedLog, progressDays: [:], env: env, now: now, calendar: uc)
+            expect(cachedText.contains("hint sets written 4; recap lines already checked 3"), "summary shows recap cache hits:\n\(cachedText)")
+            let hitsFile = FileManager.default.temporaryDirectory.appendingPathComponent("practice-log-hits-\(UUID().uuidString).json")
+            let hitsStore = PracticeLogStore(url: hitsFile)
+            let callDate = ago(0)
+            hitsStore.append(CallLog(date: callDate, seconds: 60, routes: ["brain": 1]))
+            hitsStore.addRecapHits(2, call: callDate)
+            hitsStore.addRecapHits(5, call: ago(1))
+            hitsStore.addRecapHits(0, call: callDate)
+            expect(PracticeLogStore(url: hitsFile).log.calls.first?.routes == ["brain": 1, "recapCached": 2],
+                   "recap hits are added to their call's record and saved")
+            hitsStore.reset()
             let strings = Mirror(reflecting: full).children.filter { $0.value is String }
             expect(strings.count == 1 && strings.first?.label == "brain", "one String field: brain")
             expect(["standard", "basic", "smarter"].contains(full.brain), "brain is one fixed word")

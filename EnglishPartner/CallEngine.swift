@@ -792,9 +792,9 @@ final class CallEngine {
                          times[times.count / 2], times[min(times.count - 1, Int(Double(times.count) * 0.9))], times.count))
         }
         if lesson != nil { endLesson() }
-        logCall(seconds: seconds, spoken: spoken, replies: replies, firstWord: firstWord)
+        let logged = logCall(seconds: seconds, spoken: spoken, replies: replies, firstWord: firstWord)
         let days = ProgressStore.shared.progress.daysSpoken
-        guard let ended = endedLesson else { return finishChat(seconds: seconds, spoken: spoken, days: days) }
+        guard let ended = endedLesson else { return finishChat(seconds: seconds, spoken: spoken, days: days, logged: logged) }
         endedLesson = nil
         var result = ended.recap
         let said = ended.said
@@ -805,15 +805,20 @@ final class CallEngine {
         guard let lesson = result.lesson?.lesson else { return }
         let llama = brain is LlamaBrain ? llamaBrain : nil
         let confidence = heardConfidence
+        let version = recapVersion(llama: llama)
+        let known = RecapCacheStore.shared.known(said, version, scene: lesson.id)
         Task { [weak self] in
-            let (pairs, skipped, unsure) = await LessonJudge.sayItBetter(said, lesson: lesson, llama: llama, confidence: confidence)
+            let r = await LessonJudge.sayItBetter(said, lesson: lesson, llama: llama, confidence: confidence, known: known)
+            let pairs = r.pairs
             if !pairs.isEmpty {
                 ProgressStore.shared.update { $0.lessons[lesson.id]?.lastBetter = pairs.map { [$0.said, $0.better] } }
             }
+            PracticeLogStore.shared.addRecapHits(r.hits, call: logged)
             guard let self, self.recap?.id == result.id else { return }
-            self.recap?.skipped = skipped
-            self.recap?.unsure = unsure
+            self.recap?.skipped = r.skipped
+            self.recap?.unsure = r.unsure
             self.recap?.better = pairs
+            RecapCacheStore.shared.remember(r.checked, version, scene: lesson.id)  // shown: kept for the next recap
             // Interview lessons: the longest answer of 30+ words, rewritten now / before / next.
             guard lesson.isInterview, let answer = said.max(by: { $0.split(separator: " ").count < $1.split(separator: " ").count }),
                   let upgrade = await LessonJudge.upgrade(answer, facts: said, llama: llama),
@@ -823,8 +828,9 @@ final class CallEngine {
         pairsTimeout(result.id)
     }
 
-    /// One record in practice_log.json: numbers, lesson ids and the brain word, never what was said.
-    private func logCall(seconds: Double, spoken: Double, replies: Int, firstWord: Double?) {
+    /// One record in practice_log.json: numbers, lesson ids and the brain word, never what was said. Returns
+    /// the record's date, which the recap's cache hits are added under (PracticeLogStore.addRecapHits).
+    private func logCall(seconds: Double, spoken: Double, replies: Int, firstWord: Double?) -> Date {
         let turns = lines.filter { $0.fromLearner && !$0.text.isEmpty }.count
         let entry = CallLog(date: callStartedAt ?? Date().addingTimeInterval(-seconds), seconds: seconds,
                             spoken: spoken, turns: turns, ownTurns: max(0, turns - callHintVerbatim),
@@ -837,11 +843,25 @@ final class CallEngine {
                             routes: CallLog.routes(turnLog), echoRetries: brain?.takeEchoRetries() ?? 0,
                             hintsGenerated: max(0, hints.generatedTotal - callHintsBase))
         PracticeLogStore.shared.append(entry)
+        return entry.date
+    }
+
+    /// What the recap cache's verdicts are tied to: the code rules, and the brain that checks the lines (its word,
+    /// its model, whether the second check runs, the recap prompts). Any change drops the cache (RecapCache.use).
+    private func recapVersion(llama: LlamaBrain?) -> RecapCache.Version {
+        let word = llama == nil ? "standard" : (usingSmarter ? "smarter" : "basic")
+        let model = llama == nil ? ProcessInfo.processInfo.operatingSystemVersionString
+            : (usingSmarter ? ModelStore.smarterSpec.url.absoluteString : ModelStore.basicSpec.url.absoluteString)
+        let example = LessonJudge.example.map { "\($0.0) -> \($0.1 ?? "OK")" }
+        let prompts = [LessonJudge.instructions(nil, apple: llama == nil), LessonJudge.verifyInstructions,
+                       LessonJudge.useGrammar ? "grammar" : "no grammar"] + example
+        return RecapCache.Version(rules: RecapCache.rulesVersion,
+                                  brain: RecapCache.brainVersion(brain: word, model: model, checked: Self.appleBrainAvailable, prompts: prompts))
     }
 
     /// The free-talk recap: the same correction pipeline as lessons (rules, model, filters) over the
     /// learner's lines, with no scene. Nothing is saved: the pairs and the transcript live on the screen only.
-    private func finishChat(seconds: Double, spoken: Double, days: Int) {
+    private func finishChat(seconds: Double, spoken: Double, days: Int, logged: Date) {
         let kept = Safety.withoutSafetyTurns(lines, learner: \.fromLearner, flagged: \.safety)
         let said = kept.filter(\.fromLearner).map(\.text)
         let pref = ChatTips.current()
@@ -856,12 +876,16 @@ final class CallEngine {
         recap = result
         let llama = brain is LlamaBrain ? llamaBrain : nil
         let confidence = heardConfidence
+        let version = recapVersion(llama: llama)
+        let known = RecapCacheStore.shared.known(said, version, scene: "")
         Task { [weak self] in
-            let (pairs, skipped, unsure) = await LessonJudge.sayItBetter(said, lesson: nil, llama: llama, confidence: confidence)
+            let r = await LessonJudge.sayItBetter(said, lesson: nil, llama: llama, confidence: confidence, known: known)
+            PracticeLogStore.shared.addRecapHits(r.hits, call: logged)
             guard let self, self.recap?.id == result.id else { return }
-            self.recap?.skipped = skipped
-            self.recap?.unsure = unsure
-            self.recap?.better = pairs
+            self.recap?.skipped = r.skipped
+            self.recap?.unsure = r.unsure
+            self.recap?.better = r.pairs
+            RecapCacheStore.shared.remember(r.checked, version, scene: "")  // shown: kept for the next recap
         }
         pairsTimeout(result.id)
     }

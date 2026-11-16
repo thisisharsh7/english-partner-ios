@@ -20,8 +20,9 @@ struct CallLog: Codable, Equatable {
     var replyAfter: Double?
     var bargeIns = 0
     var droppedTurns = 0
-    /// Turns per path that answered them (`TurnRoute` raw values only), her replies the brain wrote twice
-    /// because they began like an earlier one (Echo retry), and hint sets a model wrote.
+    /// Turns per path that answered them (`TurnRoute` raw values), plus `recapCached`: recap lines answered from
+    /// the recap cache, not the model (RecapCache.swift). Her replies the brain wrote twice because they began like
+    /// an earlier one (Echo retry), and hint sets a model wrote.
     var routes: [String: Int] = [:]
     var echoRetries = 0
     var hintsGenerated = 0
@@ -45,10 +46,15 @@ struct CallLog: Codable, Equatable {
         self.replyAfter = replyAfter
         self.bargeIns = bargeIns
         self.droppedTurns = droppedTurns
-        self.routes = routes.filter { TurnRoute(rawValue: $0.key) != nil }
+        self.routes = routes.filter { Self.routeKeys.contains($0.key) }
         self.echoRetries = echoRetries
         self.hintsGenerated = hintsGenerated
     }
+
+    /// The recap lines the recap cache answered: the one key in `routes` that isn't a turn route.
+    static let recapCached = "recapCached"
+    /// The only keys `routes` keeps: fixed words, never anything the learner said.
+    static let routeKeys = Set(TurnRoute.allCases.map(\.rawValue) + [recapCached])
 
     /// The turn counts per route, from a call's turn log.
     static func routes(_ turns: [SpokenTurn]) -> [String: Int] {
@@ -74,7 +80,7 @@ struct CallLog: Codable, Equatable {
         replyAfter = try c.decodeIfPresent(Double.self, forKey: .replyAfter)
         bargeIns = try c.decodeIfPresent(Int.self, forKey: .bargeIns) ?? 0
         droppedTurns = try c.decodeIfPresent(Int.self, forKey: .droppedTurns) ?? 0
-        routes = (try c.decodeIfPresent([String: Int].self, forKey: .routes) ?? [:]).filter { TurnRoute(rawValue: $0.key) != nil }
+        routes = (try c.decodeIfPresent([String: Int].self, forKey: .routes) ?? [:]).filter { Self.routeKeys.contains($0.key) }
         echoRetries = try c.decodeIfPresent(Int.self, forKey: .echoRetries) ?? 0
         hintsGenerated = try c.decodeIfPresent(Int.self, forKey: .hintsGenerated) ?? 0
     }
@@ -167,6 +173,13 @@ final class PracticeLogStore {
 
     func append(_ c: CallLog) {
         log.append(c)
+        save()
+    }
+
+    /// The recap finishes after the call's record is saved: its cache hits are added to that record (by its date).
+    func addRecapHits(_ n: Int, call date: Date) {
+        guard n > 0, let i = log.calls.lastIndex(where: { $0.date == date }) else { return }
+        log.calls[i].routes[CallLog.recapCached, default: 0] += n
         save()
     }
 
@@ -274,7 +287,9 @@ struct PracticeSummary {
                 }
                 let echo = counted.reduce(0) { $0 + $1.echoRetries }
                 let written = counted.reduce(0) { $0 + $1.hintsGenerated }
-                out.append("Turns answered by: \(parts.joined(separator: ", ")); echo retries \(echo), hint sets written \(written)")
+                let cached = counted.reduce(0) { $0 + ($1.routes[CallLog.recapCached] ?? 0) }
+                out.append("Turns answered by: \(parts.joined(separator: ", ")); echo retries \(echo), hint sets written \(written)"
+                           + (cached > 0 ? "; recap lines already checked \(cached)" : ""))
             }
         }
 

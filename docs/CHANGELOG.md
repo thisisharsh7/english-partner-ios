@@ -3,6 +3,12 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 16 Nov 2026
+
+- When you say the same line in a later call (your self-introduction, say), the recap reuses the check it
+  already made instead of asking the brain again, so it's ready sooner. Only exact repeats count, and changing
+  the brain or an app update to the rules starts it fresh.
+
 ## 13 Nov 2026
 
 - For testing: the Smarter and Basic brains can be held to the recap's exact answer format with a grammar,

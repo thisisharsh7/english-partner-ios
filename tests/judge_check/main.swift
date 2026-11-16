@@ -10,6 +10,7 @@ enum CallEngine { @MainActor static var appleBrainAvailable = false }
 @main
 struct CheckJudge {
     static var failures = 0, checks = 0
+    nonisolated(unsafe) static var asked: [String] = []  // the numbered lists the brain was asked (LessonJudge.heard)
     static func check(_ ok: Bool, _ what: String, line: Int = #line) {
         checks += 1
         if !ok { failures += 1; print("FAIL (line \(line)): \(what)") }
@@ -109,8 +110,36 @@ struct CheckJudge {
         LessonJudge.useGrammar = false
         check(free > 0 && LessonJudge.parseFailures == 0, "parse failures with a short brain: \(free) free, \(LessonJudge.parseFailures) with the grammar")
 
+        // The recap cache's side of sayItBetter (RecapCache.swift; ai_once_replay_as_code.md R4): known lines skip the
+        // model, a known fix still goes through sift, and clean verdicts come only from an answer that worked.
+        let clean = "We went to the market on Sunday."
+        let three = [rule, clean, brainOnly]
+        let lazy = try! LlamaBrain(modelPath: "stub:lazy", name: "Maya", greeting: "Hi!")
+        LessonJudge.heard = { question, _ in CheckJudge.asked.append(question) }
+        asked = []
+        let first = await LessonJudge.sayItBetter(three, llama: lazy)
+        check(first.hits == 0 && asked.count == 1 && first.checked.count == 3 && first.checked[clean] == .some(nil)
+              && first.checked[rule] == .some("I have been working here for two years.")
+              && first.checked[brainOnly] == .some("Yesterday my sister told me a funny story."),
+              "a new recap keeps the clean line and the shown fixes: \(first.checked)")
+        asked = []
+        let again = await LessonJudge.sayItBetter(three, llama: lazy, known: first.checked)
+        check(again.hits == 3 && asked.isEmpty && again.checked.isEmpty && again.pairs == first.pairs,
+              "every line known: no model call, the same pairs in the same order: \(again.pairs.map(\.said))")
+        asked = []
+        let some = await LessonJudge.sayItBetter(three, llama: lazy, known: [clean: nil, "I like tea a lot.": nil])
+        check(some.hits == 1 && asked.count == 1 && !asked[0].contains("market") && some.pairs.count == 2,
+              "a known clean line isn't asked again: \(asked)")
+        let notFix = await LessonJudge.sayItBetter(three, llama: lazy, known: [clean: clean.lowercased(), rule: nil, brainOnly: nil])
+        check(notFix.pairs.isEmpty && notFix.hits == 3, "a known fix still goes through sift: \(notFix.pairs)")
+        let dead = await LessonJudge.sayItBetter(three, llama: try! LlamaBrain(modelPath: "stub:empty", name: "Maya", greeting: "Hi!"))
+        check(!dead.checked.keys.contains(clean) && !dead.checked.keys.contains(brainOnly)
+              && dead.checked[rule] == .some("I have been working here for two years."),
+              "a dead brain's lines aren't kept as clean: \(dead.checked)")
+        LessonJudge.heard = nil
+
         print("\(checks) checks")
-        if checks < 28 { print("FAIL: only \(checks) checks ran (expected 28+)"); exit(1) }
+        if checks < 33 { print("FAIL: only \(checks) checks ran (expected 33+)"); exit(1) }
         print(failures == 0 ? "judge checks passed" : "\(failures) judge check(s) failed")
         exit(failures == 0 ? 0 : 1)
     }

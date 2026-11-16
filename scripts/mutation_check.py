@@ -257,6 +257,11 @@ MUTATIONS = [
      "hash([normalised(line), v.rules, scene].joined(separator: \"\\n\"))", "check_lessons", False),
     ("recap cache answers under an old stamp", "EnglishPartner/RecapCache.swift",
      "        guard stamp == v.stamp else { return nil }\n", "", "check_lessons", False),
+    ("recap cache lines still asked", J, "let ask = lines.filter { known[$0] == nil }", "let ask = lines", "check_judge", False),
+    ("a failed recap kept as clean", J, "if !failed {  // a failed", "if true {  // a failed", "check_judge", False),
+    ("recap cache hits not logged", "EnglishPartner/PracticeLog.swift",
+     "guard n > 0, let i = log.calls.lastIndex(where: { $0.date == date }) else { return }",
+     "guard n < 0, let i = log.calls.lastIndex(where: { $0.date == date }) else { return }", "check_lessons", False),
 ]
 
 # Mutations a check can't catch yet: name -> "reason (date)". Empty since 9 Oct 2026.
