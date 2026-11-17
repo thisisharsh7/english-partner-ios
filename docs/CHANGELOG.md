@@ -3,6 +3,11 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 17 Nov 2026
+
+- What Maya Remembers shows how many lines the recap has already checked, and Forget Everything About Me
+  deletes them; the privacy page says what is kept (a code for each line, not the words, and the fix you saw).
+
 ## 16 Nov 2026
 
 - When you say the same line in a later call (your self-introduction, say), the recap reuses the check it

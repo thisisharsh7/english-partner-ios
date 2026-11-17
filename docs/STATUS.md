@@ -4,7 +4,7 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 16 Nov 2026 (recap verdict cache; Qwen recap grammar behind a flag, off; make_bank drafts; Mac question banks; lesson question banks, schema 2, in code with no content yet; mid-call correction and made-up life gates, Mac port; B1/B2 reply cap in code; coach rule-break counts; Mac Whisper confidence calibrated on accent clips; recogniser confidence in the poorly heard recap; keepsMeaning keeps since -> for; Mac port of the 3 Oct brain quality work done; capture scripts copy turn traces; turn trace replay; rule mining; buyed -> bought kept; fixture screenshots; test screens; recorded recap answers and replay; saved eval numbers; Apple recap by guided generation; recap "not sure"; interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 17 Nov 2026 (recap verdict cache, Forget and privacy page; Qwen recap grammar behind a flag, off; make_bank drafts; Mac question banks; lesson question banks, schema 2, in code with no content yet; mid-call correction and made-up life gates, Mac port; B1/B2 reply cap in code; coach rule-break counts; Mac Whisper confidence calibrated on accent clips; recogniser confidence in the poorly heard recap; keepsMeaning keeps since -> for; Mac port of the 3 Oct brain quality work done; capture scripts copy turn traces; turn trace replay; rule mining; buyed -> bought kept; fixture screenshots; test screens; recorded recap answers and replay; saved eval numbers; Apple recap by guided generation; recap "not sure"; interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
 
 ## Recap verdict cache (16 Nov; ai_once_replay_as_code.md R4)
 
@@ -29,7 +29,13 @@ Last updated: 16 Nov 2026 (recap verdict cache; Qwen recap grammar behind a flag
   not asked, same pairs from the cache, a known non-fix dropped by sift, nothing clean from a dead brain).
   Mutations "recap cache keeps stale keys", "recap cache hits across brains", "recap cache answers under an old
   stamp", "recap cache lines still asked", "a failed recap kept as clean", "recap cache hits not logged" KILLED.
-  Compiled; not tried on the phone. Next: Forget and What Maya Remembers, privacy page, Mac port.
+  Compiled; not tried on the phone.
+- Forget and What Maya Remembers (17 Nov): `Remembered.forgetFiles` has recap_cache.json (Forget, and Reset's
+  Application Support sweep, delete it; CallEngine resets the store); the line "Recap: N lines already checked, so
+  they aren't checked again." (kind `recapChecked`, a count only, like the practice log line) and its Remove clears
+  it. site/privacy.html (a bullet under "Kept on your iPhone", the Forget and Reset paragraph, last updated 17 Nov)
+  and the index page's "Stays on your phone" list name it. check_lessons +5 (floor 32762); mutation "Forget keeps
+  the recap cache" KILLED. Next: Mac port.
 
 ## Qwen recap grammar, behind a flag (13 Nov; small_model_code_does_the_work.md 2.2)
 

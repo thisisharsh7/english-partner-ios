@@ -8,7 +8,7 @@ import Foundation
 @main
 struct CheckLessons {
     static var failures = 0, checks = 0
-    static let minChecks = 32757  // the cases this file has today; raise it when adding some
+    static let minChecks = 32762  // the cases this file has today; raise it when adding some
 
     static func expect(_ ok: Bool, _ what: String, line: Int = #line) {
         checks += 1
@@ -1615,20 +1615,32 @@ struct CheckLessons {
         var plog = PracticeLog()
         for i in 0..<14 { plog.append(CallLog(date: on("2026-10-01").addingTimeInterval(Double(i) * 3600), seconds: 60)) }
         expect(said(mem, log: plog) == ["Practice log: 14 calls since 1 Oct, numbers only."], "practice log")
+        // The recap cache: a count, never the lines (RecapCache.swift).
+        func checkedLines(_ n: Int) -> [String] {
+            Remembered.lines(mem, log: PracticeLog(), facts: .init(), name: "Maya", title: { _ in nil }, checked: n, calendar: rcal).map(\.text)
+        }
+        expect(checkedLines(0).isEmpty, "no recap cache line when it's empty")
+        expect(checkedLines(1) == ["Recap: 1 line already checked, so it isn't checked again."], "recap cache, one line")
+        expect(checkedLines(12) == ["Recap: 12 lines already checked, so they aren't checked again."], "recap cache count: \(checkedLines(12))")
+        expect(Remembered.lines(mem, log: PracticeLog(), facts: .init(), name: "Maya", title: { _ in nil }, checked: 3, calendar: rcal)
+               .map(\.kind) == [.recapChecked], "the recap cache line removes the cache")
         mem.offers = .init(lastCallDay: "2026-10-08", declines: 0, pausedUntil: "2026-10-12", lastDeclineDay: "2026-10-08")
         expect(said(mem) == ["Your last call was on 8 Oct. Lesson offers are paused until 12 Oct."], "offers paused")
         mem.setGoal(.exam, day: on("2026-11-02"), calendar: rcal)
         Remembered.remove(.goal, from: &mem, defaults: UserDefaults(suiteName: "check.remembered")!)
         expect(mem.goal == nil && mem.goalDay == nil && mem.goalAsked == true, "removing the goal keeps it asked")
         // Forget keeps the models: only the learner's files, in a temp dir, and only the learner's keys.
-        expect(Remembered.toForget(["models", "fluidaudio", "smart-turn", "progress.json", "practice_log.json", "x.gguf"])
-               == ["progress.json", "practice_log.json"], "forget list")
+        expect(Remembered.toForget(["models", "fluidaudio", "smart-turn", "progress.json", "practice_log.json", "recap_cache.json", "x.gguf"])
+               == ["progress.json", "practice_log.json", "recap_cache.json"], "forget list")
         let fm = FileManager.default
         let root = fm.temporaryDirectory.appendingPathComponent("check-forget-\(UUID().uuidString)")
         for dir in ["models", "fluidaudio/Models", "smart-turn/smart_turn.mlmodelc"] {
             try? fm.createDirectory(at: root.appendingPathComponent(dir), withIntermediateDirectories: true)
         }
         for file in ["models/q.gguf", "progress.json", "practice_log.json"] { fm.createFile(atPath: root.appendingPathComponent(file).path, contents: Data("x".utf8)) }
+        let forgetCache = RecapCacheStore(url: root.appendingPathComponent("recap_cache.json"))
+        forgetCache.remember(["I am knowing him since two years.": "I have known him for two years."],
+                             RecapCache.Version(rules: "r", brain: "b"), scene: "")
         let defs = UserDefaults(suiteName: "check.forget")!
         for k in Remembered.forgetKeys { defs.set("x", forKey: k) }
         defs.set("smarter", forKey: "brain")
@@ -1639,6 +1651,8 @@ struct CheckLessons {
                && fm.fileExists(atPath: root.appendingPathComponent("smart-turn/smart_turn.mlmodelc").path), "forget keeps the models")
         expect(!fm.fileExists(atPath: root.appendingPathComponent("progress.json").path)
                && !fm.fileExists(atPath: root.appendingPathComponent("practice_log.json").path), "forget deletes the learner's files")
+        expect(!fm.fileExists(atPath: root.appendingPathComponent("recap_cache.json").path)
+               && RecapCacheStore(url: root.appendingPathComponent("recap_cache.json")).cache.entries.isEmpty, "forget deletes the recap cache")
         expect(Remembered.forgetKeys.allSatisfy { defs.object(forKey: $0) == nil }, "forget clears the learner's keys")
         expect(defs.string(forKey: "brain") == "smarter" && defs.bool(forKey: "captions"), "forget keeps settings")
         defs.removePersistentDomain(forName: "check.forget")

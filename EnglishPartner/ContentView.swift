@@ -696,7 +696,8 @@ struct ContentView: View {
     private var rememberedSettings: some View {
         let _ = (rememberedTick, tunedLevel, speechAccent)
         let lines = Remembered.lines(ProgressStore.shared.progress, log: PracticeLogStore.shared.log,
-                                     facts: .current(), name: name, title: { LessonCatalog.shared.lesson($0)?.title })
+                                     facts: .current(), name: name, title: { LessonCatalog.shared.lesson($0)?.title },
+                                     checked: RecapCacheStore.shared.cache.entries.count)
         return Form {
             Section {
                 Text("All of this stays on this iPhone. Nothing is sent anywhere, and \(name) can't send messages, call anyone or do anything outside Saybol.")
@@ -732,7 +733,7 @@ struct ContentView: View {
                 rememberedTick += 1
             }
         } message: {
-            Text("Your name, goal, level, accent, voice level, lessons, days spoken and practice log are deleted. Downloads stay.")
+            Text("Your name, goal, level, accent, voice level, lessons, days spoken, practice log and checked lines are deleted. Downloads stay.")
         }
         .alert("What should \(name) call you?", isPresented: $nameEdit) {
             TextField("Your name", text: $nameDraft)
@@ -792,6 +793,8 @@ struct ContentView: View {
     private func forget(_ kind: Remembered.Kind) {
         if kind == .log {
             PracticeLogStore.shared.reset()
+        } else if kind == .recapChecked {
+            RecapCacheStore.shared.reset()
         } else {
             ProgressStore.shared.update { Remembered.remove(kind, from: &$0, defaults: .standard) }
         }

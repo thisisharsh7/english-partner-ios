@@ -684,6 +684,7 @@ final class CallEngine {
         brainChoice = .standard
         ProgressStore.shared.reset()
         PracticeLogStore.shared.reset()
+        RecapCacheStore.shared.reset()
         lesson = nil
         notice = nil
         phase = .idle
@@ -697,6 +698,7 @@ final class CallEngine {
                           defaults: .standard)
         ProgressStore.shared.reset()
         PracticeLogStore.shared.reset()
+        RecapCacheStore.shared.reset()
     }
 
     /// The voices and speech tools (~140 MB, from Hugging Face) aren't on the phone yet, so the next

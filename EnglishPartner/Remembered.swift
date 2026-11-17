@@ -5,7 +5,7 @@ import Foundation
 /// learner's data and keeps the downloaded models. Pure apart from `forget`; checked in check_lessons.
 enum Remembered {
     enum Kind: Hashable {
-        case name, goal, level, accent, voice, lesson(String), better(String), days, log, offers, greeting
+        case name, goal, level, accent, voice, lesson(String), better(String), days, log, recapChecked, offers, greeting
     }
 
     struct Line: Identifiable, Equatable {
@@ -22,7 +22,7 @@ enum Remembered {
     static let greetingKey = "lastGreeting"
     static let forgetKeys = [SpeechAccent.key, voiceKey, samplesKey, tuneOfferedKey, greetingKey]
     /// The learner's files in Application Support. Only these go: models/, fluidaudio/ and smart-turn/ stay.
-    static let forgetFiles = ["progress.json", "practice_log.json"]
+    static let forgetFiles = ["progress.json", "practice_log.json", "recap_cache.json"]
 
     /// What UserDefaults holds about the learner, read by the view and passed in, so the lines are testable.
     struct Facts: Equatable {
@@ -39,8 +39,9 @@ enum Remembered {
         }
     }
 
+    /// `checked`: the lines the recap cache holds (RecapCacheStore), shown as a count only, like the practice log.
     static func lines(_ p: LearnerProgress, log: PracticeLog, facts: Facts, name: String,
-                      title: (String) -> String?, calendar: Calendar = .current) -> [Line] {
+                      title: (String) -> String?, checked: Int = 0, calendar: Calendar = .current) -> [Line] {
         let day = { (d: Date) in dayText(d, calendar: calendar) }
         var out: [Line] = []
 
@@ -89,6 +90,9 @@ enum Remembered {
             let n = log.calls.count
             out.append(Line(kind: .log, text: "Practice log: \(n == 1 ? "1 call" : "\(n) calls") since \(day(since)), numbers only."))
         }
+        if checked > 0 {
+            out.append(Line(kind: .recapChecked, text: "Recap: \(checked == 1 ? "1 line" : "\(checked) lines") already checked, so \(checked == 1 ? "it isn't" : "they aren't") checked again."))
+        }
         if let o = p.offers, let last = o.lastCallDay.flatMap({ LearnerProgress.date(fromKey: $0, calendar: calendar) }) {
             var s = "Your last call was on \(day(last))."
             if let until = o.pausedUntil.flatMap({ LearnerProgress.date(fromKey: $0, calendar: calendar) }) {
@@ -104,7 +108,8 @@ enum Remembered {
         return out
     }
 
-    /// Removes one line's data. The practice log is its own store: the view resets it for `.log`.
+    /// Removes one line's data. The practice log and the recap cache are their own stores: the view resets them
+    /// for `.log` and `.recapChecked`.
     static func remove(_ kind: Kind, from p: inout LearnerProgress, defaults: UserDefaults) {
         switch kind {
         case .name: p.learnerName = nil                      // stays asked; the line's edit can set it again
@@ -115,7 +120,7 @@ enum Remembered {
         case .lesson(let id): p.lessons[id] = nil
         case .better(let id): p.lessons[id]?.lastBetter = []
         case .days: p.days = [:]
-        case .log: break
+        case .log, .recapChecked: break
         case .offers: p.offers = nil
         case .greeting: defaults.removeObject(forKey: greetingKey)
         }

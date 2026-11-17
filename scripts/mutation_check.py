@@ -262,6 +262,9 @@ MUTATIONS = [
     ("recap cache hits not logged", "EnglishPartner/PracticeLog.swift",
      "guard n > 0, let i = log.calls.lastIndex(where: { $0.date == date }) else { return }",
      "guard n < 0, let i = log.calls.lastIndex(where: { $0.date == date }) else { return }", "check_lessons", False),
+    ("Forget keeps the recap cache", "EnglishPartner/Remembered.swift",
+     'static let forgetFiles = ["progress.json", "practice_log.json", "recap_cache.json"]',
+     'static let forgetFiles = ["progress.json", "practice_log.json"]', "check_lessons", False),
 ]
 
 # Mutations a check can't catch yet: name -> "reason (date)". Empty since 9 Oct 2026.
