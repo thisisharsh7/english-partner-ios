@@ -3,6 +3,13 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 18 Nov 2026
+
+- In a lesson with hand-written questions, Maya is nudged to ask the next one you haven't had yet, and an answer
+  that uses its words ticks the goal straight away. Lessons without them work as before (none have them yet).
+- Mac: the recap reuses its earlier checks of lines you say again, What Maya Remembers counts them, and Forget
+  deletes them, as on the iPhone.
+
 ## 17 Nov 2026
 
 - What Maya Remembers shows how many lines the recap has already checked, and Forget Everything About Me

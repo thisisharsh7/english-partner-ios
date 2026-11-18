@@ -1238,7 +1238,7 @@ final class CallEngine {
     /// ticked for 3 turns (at most once every 3 turns; more makes her pushy).
     private func steer(for text: String) -> String? {
         guard let lesson else { return nil }
-        if !tick(Lesson.goalsMet(by: text, in: lesson.goals)) { turnsSinceTick += 1 }
+        if !tick(Lesson.goalsMet(by: text, in: lesson.bankGoals)) { turnsSinceTick += 1 }  // a bank's keywords too
         turnsSinceSteer += 1
         guard !lessonDone, turnsSinceTick >= 3, turnsSinceSteer >= 3 else { return nil }
         turnsSinceSteer = 0
@@ -2036,7 +2036,9 @@ final class CallEngine {
         }
         if show { turnLog.append(SpokenTurn(route: continued ? .continued : .brain, help: help, kind: continued ? .continued : brainKind)) }
         let herLine = lines.last { !$0.fromLearner }?.text ?? ""
-        let note = ladderNote ?? steer(for: text) ?? variety?.note(for: text)
+        // A lesson with a question bank: her next authored question as the note (no bank: nil, as before).
+        let note = ladderNote ?? steer(for: text) ?? lesson?.askNext(asked: variety?.asked ?? [], met: goalsMet)
+            ?? variety?.note(for: text)
         let speed = slowerOnce ? slower : self.speed
         slowerOnce = false
         phase = .thinking

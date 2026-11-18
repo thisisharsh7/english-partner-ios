@@ -4,7 +4,19 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 17 Nov 2026 (recap verdict cache, Forget and privacy page; Qwen recap grammar behind a flag, off; make_bank drafts; Mac question banks; lesson question banks, schema 2, in code with no content yet; mid-call correction and made-up life gates, Mac port; B1/B2 reply cap in code; coach rule-break counts; Mac Whisper confidence calibrated on accent clips; recogniser confidence in the poorly heard recap; keepsMeaning keeps since -> for; Mac port of the 3 Oct brain quality work done; capture scripts copy turn traces; turn trace replay; rule mining; buyed -> bought kept; fixture screenshots; test screens; recorded recap answers and replay; saved eval numbers; Apple recap by guided generation; recap "not sure"; interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 18 Nov 2026 (bank "ask next" note and bank keywords; recap verdict cache with Forget, privacy page and Mac port; Qwen recap grammar behind a flag, off; make_bank drafts; Mac question banks; lesson question banks, schema 2, in code with no content yet; mid-call correction and made-up life gates, Mac port; B1/B2 reply cap in code; coach rule-break counts; Mac Whisper confidence calibrated on accent clips; recogniser confidence in the poorly heard recap; keepsMeaning keeps since -> for; Mac port of the 3 Oct brain quality work done; capture scripts copy turn traces; turn trace replay; rule mining; buyed -> bought kept; fixture screenshots; test screens; recorded recap answers and replay; saved eval numbers; Apple recap by guided generation; recap "not sure"; interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## Lesson question banks: "ask next" and bank keywords (18 Nov; ai_once_replay_as_code.md R2 leftovers)
+
+- `Lesson.askNext(asked:met:)`: in a lesson with a bank, the brain's note is "For reference, ask next: <question>"
+  for the first bank question she hasn't asked (ChatVariety.asked, sameQuestion), one for an unmet goal first; nil
+  when all are asked. CallEngine uses it after the ladder note and the goal steer, before Variety's note.
+- `Lesson.bankGoals`: each goal's keywords plus its bank questions' keywords (no duplicates); CallEngine.steer ticks
+  goals by these, so an answer to a bank question ticks without the model's goal check.
+- No bank (every bundled lesson today): `bankGoals == goals` and `askNext` is nil, so nothing changes; asserted for
+  every lesson. check_lessons +21 (floor 32783) on the made-up bank (a bank keyword ticks its goal, joins once, other goals stay;
+  asked, open-goal-first and all-asked notes; a plain one-sentence note). Mutations "bank keywords never join the
+  goals", "askNext ignores what she asked" KILLED. Compiled; not tried on the phone (no bank to try).
 
 ## Recap verdict cache (16 Nov; ai_once_replay_as_code.md R4)
 
@@ -35,7 +47,16 @@ Last updated: 17 Nov 2026 (recap verdict cache, Forget and privacy page; Qwen re
   they aren't checked again." (kind `recapChecked`, a count only, like the practice log line) and its Remove clears
   it. site/privacy.html (a bullet under "Kept on your iPhone", the Forget and Reset paragraph, last updated 17 Nov)
   and the index page's "Stays on your phone" list name it. check_lessons +5 (floor 32762); mutation "Forget keeps
-  the recap cache" KILLED. Next: Mac port.
+  the recap cache" KILLED.
+- Mac (17-18 Nov): `recap_cache.py` (memory/recap_cache.json; the same key, stamp, cap and normalising; rules version
+  over `corrections.RULES` / `GLOBAL_RULES` / `RELATED` and `EDITION`; brain version = MODELS key, pinned commit,
+  `system_prompt()`), `corrections.say_it_better(known=)` with `.checked` and `.hits` (`model_failures` now counts
+  empty answers), app.py looks the lines up before the recap and keeps `checked` after `call_ended` is sent,
+  `practice_log.add_recap_hits` / `RECAP_CACHED`, the What Maya Remembers count line and its Remove (Forget already
+  deletes memory/), README table. test_lessons (floor 27840; runs give 27854-27857), test_forget (48); mutations
+  "recap cache keeps stale keys", "... hits across brains", "... answers under an old stamp", "... lines still
+  asked", "a failed recap kept as clean", "recap cache hits not logged", "the recap line never removes the
+  cache" KILLED.
 
 ## Qwen recap grammar, behind a flag (13 Nov; small_model_code_does_the_work.md 2.2)
 
@@ -78,8 +99,8 @@ Last updated: 17 Nov 2026 (recap verdict cache, Forget and privacy page; Qwen re
   skips the model's hint call (`Hints.authored`, HintEngine.prepare `authored:`); "I don't understand" after it
   speaks the authored simpler line, one step slower, without the brain (route control, kind notUnderstood).
   No bank: nothing changes. 3 hints_check cases; mutations "bank hints ignored", "bank question still asks
-  the model for hints" KILLED. Compiled; not tried on the phone (no bank to try). Not done from R2: the
-  "ask next" note to the brain and bank keywords joining the goals' lists.
+  the model for hints" KILLED. Compiled; not tried on the phone (no bank to try). The "ask next" note and bank
+  keywords followed on 18 Nov.
 - Drafting (12 Nov): `scripts/make_bank.py <lesson id> [--count N] [--brain basic|smarter] [--answer FILE]
   [--template]` asks Smarter (default) for N questions in the lesson's role in a block format (Q / Simpler /
   Hint / Hint / Goal / Keywords) through `scripts/make_bank_ask.swift` (LlamaBrain.answer, GGUF from

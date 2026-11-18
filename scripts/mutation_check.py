@@ -265,6 +265,11 @@ MUTATIONS = [
     ("Forget keeps the recap cache", "EnglishPartner/Remembered.swift",
      'static let forgetFiles = ["progress.json", "practice_log.json", "recap_cache.json"]',
      'static let forgetFiles = ["progress.json", "practice_log.json"]', "check_lessons", False),
+    # Added with the R2 leftovers (ai_once_replay_as_code.md R2).
+    ("bank keywords never join the goals", L, "        guard let bank = questions, !bank.isEmpty else { return goals }\n        return goals.map",
+     "        guard let bank = questions, bank.isEmpty else { return goals }\n        return goals.map", "check_lessons", False),
+    ("askNext ignores what she asked", L, "filter { q in !asked.contains { ChatVariety.sameQuestion($0, q.question) } }",
+     "filter { _ in true }", "check_lessons", False),
 ]
 
 # Mutations a check can't catch yet: name -> "reason (date)". Empty since 9 Oct 2026.

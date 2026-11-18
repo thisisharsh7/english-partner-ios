@@ -8,7 +8,7 @@ import Foundation
 @main
 struct CheckLessons {
     static var failures = 0, checks = 0
-    static let minChecks = 32762  // the cases this file has today; raise it when adding some
+    static let minChecks = 32783  // the cases this file has today; raise it when adding some
 
     static func expect(_ ok: Bool, _ what: String, line: Int = #line) {
         checks += 1
@@ -113,6 +113,32 @@ struct CheckLessons {
             expect(withBank(schema: 2, [good[0], good[0]])?.lesson("a2-coffee-wifi")?.bankProblems().count == 1, "a repeated question")
             expect(Lesson.firstPerson("I'm fine.") && Lesson.firstPerson("My name is Asha.") && !Lesson.firstPerson("Two coffees."),
                    "first person")
+            // The bank's keywords join the goals' lists, and the brain's note names the next unasked bank question;
+            // a lesson without a bank keeps its goals and gets no note (R2 leftovers).
+            for l in lessons where l.questions?.isEmpty ?? true {
+                expect(l.bankGoals == l.goals && l.askNext(asked: []) == nil, "\(l.id): no bank, nothing changes")
+            }
+            var oat = good
+            oat[0]["keywords"] = [["latte"], ["cold coffee"], ["oat milk"]]
+            let oatCafe = withBank(schema: 2, oat)?.lesson("a2-coffee-wifi")
+            let order = oatCafe?.bankGoals.first { $0.id == "order" }
+            expect(oatCafe?.bankProblems() == [] && order?.keywords.contains(["oat milk"]) == true
+                   && order?.keywords.filter { $0 == ["latte"] }.count == 1, "bank keywords join the goal once")
+            expect(Lesson.goalsMet(by: "Oat milk for me, thanks.", in: oatCafe?.bankGoals ?? []) == ["order"]
+                   && Lesson.goalsMet(by: "Oat milk for me, thanks.", in: oatCafe?.goals ?? []).isEmpty, "a bank keyword ticks its goal")
+            expect(oatCafe?.bankGoals.map(\.id) == oatCafe?.goals.map(\.id)
+                   && oatCafe?.bankGoals.first { $0.id == "price" } == oatCafe?.goals.first { $0.id == "price" }, "goals without bank questions stay")
+            expect(bankCafe?.askNext(asked: []) == "For reference, ask next: What would you like to drink today?", "the first bank question")
+            expect(bankCafe?.askNext(asked: ["Hi! What would you like to drink today?"]) == "For reference, ask next: Do you need the wifi password as well?",
+                   "an asked question isn't asked again")
+            expect(bankCafe?.askNext(asked: [], met: ["order"]) == "For reference, ask next: Do you need the wifi password as well?",
+                   "a question for an open goal first")
+            expect(bankCafe?.askNext(asked: [], met: ["order", "wifi"]) == "For reference, ask next: What would you like to drink today?",
+                   "every goal met: any unasked question")
+            expect(bankCafe?.askNext(asked: ["What would you like to drink today?", "Do you need the wifi password as well?"]) == nil,
+                   "all asked: no note")
+            let askNote = bankCafe?.askNext(asked: []) ?? ""
+            expect(!askNote.contains(where: { "\"“”()[]".contains($0) }) && askNote.split(separator: "?").count == 1, "the note is one plain sentence")
         }
 
         // Keyword goals

@@ -174,6 +174,26 @@ struct Lesson: Codable, Identifiable, Hashable {
         return bank.first { q in asked.contains { ChatVariety.sameQuestion($0, q.question) } }
     }
 
+    /// The goals with the bank's keywords joined to their own lists (ai_once_replay_as_code.md R2), so an answer to a
+    /// bank question ticks its goal by keyword and the model's goal check runs less. No bank: the goals as they are.
+    var bankGoals: [Goal] {
+        guard let bank = questions, !bank.isEmpty else { return goals }
+        return goals.map { g in
+            var keywords = g.keywords
+            for group in bank.filter({ $0.goal == g.id }).flatMap(\.keywords) where !keywords.contains(group) { keywords.append(group) }
+            return Goal(id: g.id, text: g.text, hint: g.hint, keywords: keywords, judge: g.judge)
+        }
+    }
+
+    /// The lesson brain's note when the bank has a question she hasn't asked yet (`asked`: her questions so far,
+    /// ChatVariety.asked): one for a goal not met yet first, else any unasked one. Nil with no bank or when she has
+    /// asked them all. One sentence naming the new question only (CLAUDE.md: notes never name the old one).
+    func askNext(asked: [String], met: Set<String> = []) -> String? {
+        let open = (questions ?? []).filter { q in !asked.contains { ChatVariety.sameQuestion($0, q.question) } }
+        guard let q = open.first(where: { !met.contains($0.goal) }) ?? open.first else { return nil }
+        return "For reference, ask next: \(q.question)"
+    }
+
     /// What's wrong with this lesson's question bank, a line each; empty when it's fine or there is none.
     /// scripts/check_lessons.swift requires it empty for every lesson in the bundled file, and checks each
     /// line with Brain.unsafe there (Lesson.swift is built without Brain.swift in some checks).
