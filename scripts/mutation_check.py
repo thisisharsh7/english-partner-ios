@@ -40,6 +40,7 @@ CHECKS = {
     "check_mine_rules": ["python3", "scripts/check_mine_rules.py"],
     "check_traces": ["sh", "scripts/check_traces.sh"],
     "check_make_bank": ["python3", "scripts/check_make_bank.py"],
+    "check_good_tags": ["python3", "scripts/check_good_tags.py"],
 }
 
 L, J, T = "EnglishPartner/Lesson.swift", "EnglishPartner/LessonJudge.swift", "EnglishPartner/TurnGate.swift"
@@ -270,6 +271,14 @@ MUTATIONS = [
      "        guard let bank = questions, bank.isEmpty else { return goals }\n        return goals.map", "check_lessons", False),
     ("askNext ignores what she asked", L, "filter { q in !asked.contains { ChatVariety.sameQuestion($0, q.question) } }",
      "filter { _ in true }", "check_lessons", False),
+    # Added with the known-good tags (known_good_references_for_agents.md R5).
+    ("bisect_traces blames a commit it can't judge", "scripts/bisect_traces.sh",
+     '(it can\'t judge this commit), skipped"; exit 125 ;;', '(it can\'t judge this commit), skipped"; exit 1 ;;',
+     "check_good_tags", False),
+    ("tag_good pushes without --push", "scripts/tag_good.sh", 'if [ "$push" -eq 1 ]; then', "if true; then", "check_good_tags", False),
+    ("tag_good moves an existing tag", "scripts/tag_good.sh", '  echo "tag_good: $tag already marks another commit',
+     '  git tag -d "$tag" >/dev/null; git tag -a "$tag" -m moved "$commit"; exit 0\n  echo "tag_good: $tag already marks another commit',
+     "check_good_tags", False),
 ]
 
 # Mutations a check can't catch yet: name -> "reason (date)". Empty since 9 Oct 2026.

@@ -4,7 +4,23 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 18 Nov 2026 (bank "ask next" note and bank keywords; recap verdict cache with Forget, privacy page and Mac port; Qwen recap grammar behind a flag, off; make_bank drafts; Mac question banks; lesson question banks, schema 2, in code with no content yet; mid-call correction and made-up life gates, Mac port; B1/B2 reply cap in code; coach rule-break counts; Mac Whisper confidence calibrated on accent clips; recogniser confidence in the poorly heard recap; keepsMeaning keeps since -> for; Mac port of the 3 Oct brain quality work done; capture scripts copy turn traces; turn trace replay; rule mining; buyed -> bought kept; fixture screenshots; test screens; recorded recap answers and replay; saved eval numbers; Apple recap by guided generation; recap "not sure"; interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 19 Nov 2026 (known-good tags and trace bisect; bank "ask next" note and bank keywords; recap verdict cache with Forget, privacy page and Mac port; Qwen recap grammar behind a flag, off; make_bank drafts; Mac question banks; lesson question banks, schema 2, in code with no content yet; mid-call correction and made-up life gates, Mac port; B1/B2 reply cap in code; coach rule-break counts; Mac Whisper confidence calibrated on accent clips; recogniser confidence in the poorly heard recap; keepsMeaning keeps since -> for; Mac port of the 3 Oct brain quality work done; capture scripts copy turn traces; turn trace replay; rule mining; buyed -> bought kept; fixture screenshots; test screens; recorded recap answers and replay; saved eval numbers; Apple recap by guided generation; recap "not sure"; interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+
+## Known-good tags and trace bisect (19 Nov; known_good_references_for_agents.md R5)
+
+- `scripts/tag_good.sh [--yes] [--push] [--date YYYY-MM-DD] [--note TEXT] [commit]`: after the owner confirms a phone
+  build is good, an annotated tag `good-<date>` on its commit (default HEAD; a capture's build.txt names it). Asks
+  first unless --yes; never moves an existing tag (the same commit again is fine); local only unless --push, which
+  pushes that one tag. **No real tag exists yet**: the owner makes the first one.
+- `scripts/bisect_traces.sh [--good TAG] [dir ...]`: `git bisect run` of scripts/check_traces.sh (on the dirs given,
+  e.g. a captured bad call, else tests/traces) between the latest good-* tag on HEAD's history (by the date in its
+  name) and HEAD, then `git bisect reset`. A commit whose check can't judge it (exit 2, 3, 77, or no check_traces.sh)
+  is skipped (125), never blamed; HEAD passing or unjudgeable stops before bisecting; a dirty tree is refused.
+- `scripts/check_good_tags.py` (21 checks, a temporary repo with a fake check_traces.sh and a bare remote, never this
+  repo): asks, annotated, date name, note, not moved, no push without --push, --push pushes one tag, first bad commit
+  found from the newest tag, STALE commits skipped not blamed, repo back on its branch with the bisect reset,
+  nothing to bisect, dirty tree, missing folder. Mutations "bisect_traces blames a commit it can't judge", "tag_good
+  pushes without --push", "tag_good moves an existing tag" KILLED.
 
 ## Lesson question banks: "ask next" and bank keywords (18 Nov; ai_once_replay_as_code.md R2 leftovers)
 
@@ -17,6 +33,10 @@ Last updated: 18 Nov 2026 (bank "ask next" note and bank keywords; recap verdict
   every lesson. check_lessons +21 (floor 32783) on the made-up bank (a bank keyword ticks its goal, joins once, other goals stay;
   asked, open-goal-first and all-asked notes; a plain one-sentence note). Mutations "bank keywords never join the
   goals", "askNext ignores what she asked" KILLED. Compiled; not tried on the phone (no bank to try).
+- Mac (19 Nov): `lesson.bank_goals` and `lesson.ask_next` (her questions from the assistant messages, as lessons
+  have no ChatVariety there); partner.py's steer_for ticks by bank_goals and the note goes after the steer. Same
+  asserts in test_lessons (floor 27860; runs give 27883); mutations "bank keywords never join the goals",
+  "ask_next ignores what she asked" KILLED.
 
 ## Recap verdict cache (16 Nov; ai_once_replay_as_code.md R4)
 

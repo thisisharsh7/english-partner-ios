@@ -3,6 +3,13 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 19 Nov 2026
+
+- For development: a build confirmed good on the phone can be tagged, and a turn-taking problem can then be
+  traced back to the commit that caused it without the phone.
+- Mac: lessons with hand-written questions nudge Maya to the next one and tick goals by their words, as on the
+  iPhone.
+
 ## 18 Nov 2026
 
 - In a lesson with hand-written questions, Maya is nudged to ask the next one you haven't had yet, and an answer
