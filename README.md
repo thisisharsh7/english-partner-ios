@@ -149,7 +149,7 @@ use is downloading the models; anything else that leaves the iPhone is something
 | Speech recognition, her replies, her voice | No, all done on the iPhone | Nobody but you |
 | Your audio | Never recorded | Nobody: nothing is kept |
 | The call transcript | No. Kept in memory only, gone when the next call starts | Nobody but you |
-| Lesson progress, practice log, last tips, settings | No. Saved on the iPhone; Settings > What Maya Remembers shows each one and Forget Everything About Me deletes them (models kept); Settings > About > Reset Saybol deletes everything | You, on your iPhone (and in your iPhone backup, if you make one) |
+| Lesson progress, practice log, last tips, lines the recap already checked, settings | No. Saved on the iPhone; Settings > What Maya Remembers shows each one and Forget Everything About Me deletes them (models kept); Settings > About > Reset Saybol deletes everything | You, on your iPhone (and in your iPhone backup, if you make one) |
 | Model downloads | A normal download request (so your IP address) to huggingface.co and Apple: about 150 MB on the first call, plus Basic or Smarter if you choose them. Each file is pinned to a fixed version | Hugging Face and Apple see your IP address and which file, nothing about you or your calls |
 | Report This Reply | Only if you press Send. It opens your own Mail app | Your email provider and me; only that reply |
 | Copy My Practice Stats | Only if you paste or share it. Numbers only, never what was said | Whoever you share it with |
@@ -234,8 +234,15 @@ scripts/check_speed.sh       # "slow down" and "speak faster"
 scripts/check_judge.sh       # the word list and the tips review, with stub brains
 scripts/check_corrections_stub.sh  # known-wrong stub brains must score as wrong
 python3 scripts/check_pins.py      # every model download is pinned to a commit
+scripts/check_traces.sh      # recorded turn traces still give the same turns
+python3 scripts/check_good_tags.py  # tag_good.sh and bisect_traces.sh, in a throwaway repo
 python3 scripts/mutation_check.py --quick  # each check must fail when the code it guards is broken
 ```
+
+Known-good builds: when a build has been tried on the phone and works, `scripts/tag_good.sh <commit>` marks it with
+an annotated `good-<date>` tag (local; `--push` shares it). When a turn-taking problem shows up later,
+`scripts/bisect_traces.sh [captured call folder]` runs `git bisect` with `scripts/check_traces.sh` from the latest
+good tag to HEAD and prints the commit that broke it, skipping commits the check can't judge.
 
 `scripts/eval_all.sh [--quick]` runs those plus the tips, coach, repetition and (full mode) latency
 tests for every brain whose model files it finds (`SAYBOL_GGUF_DIR`), and prints one table ending in
