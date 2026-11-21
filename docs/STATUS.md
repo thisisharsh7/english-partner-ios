@@ -4,7 +4,32 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 20 Nov 2026 (known-good tags and trace bisect, documented; bank "ask next" note and bank keywords; recap verdict cache with Forget, privacy page and Mac port; Qwen recap grammar behind a flag, off; make_bank drafts; Mac question banks; lesson question banks, schema 2, in code with no content yet; mid-call correction and made-up life gates, Mac port; B1/B2 reply cap in code; coach rule-break counts; Mac Whisper confidence calibrated on accent clips; recogniser confidence in the poorly heard recap; keepsMeaning keeps since -> for; Mac port of the 3 Oct brain quality work done; capture scripts copy turn traces; turn trace replay; rule mining; buyed -> bought kept; fixture screenshots; test screens; recorded recap answers and replay; saved eval numbers; Apple recap by guided generation; recap "not sure"; interview feedback link; how we measure page; goal check backed by evidence; Smarter and phone memory; poorly heard recap; call capture kit; route counts and repeat replay; hand-drawn coach marks; pinned downloads, privacy table, money decision; instant call and hidden extras; checks can fail; accent WER; n-best for intent turns; learner name; what Maya remembers; call 2 fixes; recap feedback; short answers heard; goal carries over; up next card; answers right after her line; A1/A2 reply cap; "I don't understand" turns; "I heard" labels; "you're muted" cue; system voice fallback; Apple's token count for trimming; call audio recovers after interruptions; safety replies and helpline card; any learner; silence ladder; practice goal; practice log; times spoken in the recap; she watches you; brain quality)
+Last updated: 21 Nov 2026 ("Where things stand, 21 Nov" below; the dated sections after it hold the details).
+
+## Where things stand, 21 Nov
+
+- **Built since 15 Oct** (iOS, compiled and covered by the model-free checks; each section says what reached the Mac): the
+  recap says less for a poorly heard call; Smarter only where the phone has the memory; goal ticks backed by the
+  learner's own words; "How we measure" page; "How did your interview go?" link; "not sure" recap fixes left out;
+  Apple's recap by guided generation; saved eval numbers, recorded recap answers and their replay; test screens
+  and fixture screenshots (iOS); keepsMeaning reads buyed -> bought; rule mining (dev only); turn traces and their
+  replay; long replies, mid-call corrections and a made-up life cut in code; lesson question banks (tooling, no
+  questions written) with the "ask next" note and bank keywords; a Qwen recap grammar behind a flag (iOS, off);
+  the recap verdict cache with Forget, What Maya Remembers and the privacy page; known-good tags and trace bisect
+  (iOS scripts; no tag exists yet).
+- **Untested on the phone**: everything above that runs in a call or on a screen. The checks are model-free; no
+  phone call, Apple-model run or Qwen run has exercised the recap cache, the reply gates, the bank note, the
+  grammar flag, the goal-evidence check or the test screens on a device.
+- **Owner's next steps**, in order:
+  1. Capture real calls (`scripts/capture_call.sh good` / `bad-<symptom>` right after each): a free-talk call, a
+     lesson, and one repeated self-introduction to see `already checked` in the recap timing line and
+     `recapCached` in the practice log. Tag a build that feels right with `scripts/tag_good.sh`.
+  2. Run the Apple-model eval on a Mac with room, one model at a time: `scripts/eval_all.sh --quick` (first real
+     coach rule-break counts, brain-only recall, and the grammar flag against a run without it).
+  3. Screenshots: `scripts/screens.sh` on the phone, then pick the references to keep.
+  4. App Privacy Report: a few days of use, then check Saybol's network activity shows only Hugging Face on
+     download days (README "Privacy").
+  5. TestFlight: `scripts/testflight.sh`, with the texts in docs/testflight.md.
 
 ## Known-good tags and trace bisect (19 Nov; known_good_references_for_agents.md R5)
 
