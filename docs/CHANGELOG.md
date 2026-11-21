@@ -3,6 +3,12 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 20 Nov 2026
+
+- For development: the README explains how to mark a build that works on the phone and trace a turn-taking
+  problem back to the commit that caused it. The Mac README now covers the recap's reuse of earlier checks,
+  hand-written lesson questions, and the Global calls labels it already had.
+
 ## 19 Nov 2026
 
 - For development: a build confirmed good on the phone can be tagged, and a turn-taking problem can then be
@@ -150,7 +156,7 @@ people would notice (the full list is `git log`).
 ## 19 Oct 2026
 
 - A lesson goal judged by the on-device model now ticks only when the model quotes words you really said in
-  that line. A guess with no words of yours behind it no longer counts.
+  that line. A guess with no words of yours behind it no longer counts. Same on the Mac.
 - On a Mac with 16 GB of memory or more, Saybol starts with the Qwen3 4B brain instead of Llama 3B. Your own
   choice in Settings still wins.
 
