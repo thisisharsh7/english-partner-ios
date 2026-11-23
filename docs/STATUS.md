@@ -4,7 +4,7 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 21 Nov 2026 ("Where things stand, 21 Nov" below; the dated sections after it hold the details).
+Last updated: 23 Nov 2026 ("Where things stand, 21 Nov" below; the dated sections after it hold the details).
 
 ## Where things stand, 21 Nov
 
@@ -30,6 +30,20 @@ Last updated: 21 Nov 2026 ("Where things stand, 21 Nov" below; the dated section
   4. App Privacy Report: a few days of use, then check Saybol's network activity shows only Hugging Face on
      download days (README "Privacy").
   5. TestFlight: `scripts/testflight.sh`, with the texts in docs/testflight.md.
+
+## Learner pacing on the Mac: already there, now shown to fail (23 Nov; learner_pacing.md)
+
+- The "In progress" entry said learner pacing was not ported to the Mac. It was, on 30 Sep (Mac 203b64a): `pacing.py`
+  is TurnPacing.swift line for line (same waits, word sets, tail rules, steps), `turn_gate.py` asks it at every quiet
+  chunk and drops filler-only turns, and the web Settings sheet has "Give Me More Time" (`--more-time` in the
+  terminal). Nothing was rebuilt; the entry below is corrected.
+- What was missing was proof its asserts can fail. Mac `scripts/mutation_check.py` has five new rows, all KILLED by
+  test_turn_gate (702 asserts): "pacing.tail always complete", "an open ending waits no longer", "TurnPacing ignores
+  the setting", "a filler-only turn is answered", "a held filler-only turn is answered". `--quick` still 9 killed.
+- Not added: a row for the lone-filler test in the one-word-answer rule. No sequence reaches it (speech that carries
+  on after her line is taken as an answer first, and a filler-only turn is dropped at its end), so no assert can
+  kill it. iOS has no such rows for TurnPacing beyond "resumes never true"; not added here.
+- Model-free only: not run in a Mac call, and the iOS side is still not tried on the phone.
 
 ## Known-good tags and trace bisect (19 Nov; known_good_references_for_agents.md R5)
 
@@ -1441,7 +1455,7 @@ Top optimisations (not built; owner to choose):
   scored 0.76-0.97 after "I think", "experience in", "matlab"). Filler-only turns are dropped and
   fillers never barge in. Research: learner_pacing.md. Device test script: end of
   learner_pacing.md (pauses and fillers at each setting, free talk and an interview lesson; watch
-  the "pause: smart turn" logs). Not yet ported to the Mac app.
+  the "pause: smart turn" logs). On the Mac since 30 Sep (`pacing.py`, Mac 203b64a; see 23 Nov above).
 - **TV / background voices** (30 Sep, uncommitted, awaiting a device test): TurnGate.swift (pure
   gating rules, `scripts/check_turn_gate.sh`), VoiceLevel (tuned or adaptive learner level in
   UserDefaults), VoiceTune.swift (tune screen, MicMode picker), CallEngine.listen() runs on the
