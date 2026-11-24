@@ -3,6 +3,11 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 24 Nov 2026
+
+- The helpline card now has numbers for Canada (9-8-8) and Australia (Lifeline 13 11 14), on the iPhone and the
+  Mac. The website's FAQ says what happens if you say something worrying to her.
+
 ## 20 Nov 2026
 
 - For development: the README explains how to mark a build that works on the phone and trace a turn-taking

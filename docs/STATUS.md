@@ -4,7 +4,7 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 23 Nov 2026 ("Where things stand, 21 Nov" below; the dated sections after it hold the details).
+Last updated: 24 Nov 2026 ("Where things stand, 21 Nov" below; the dated sections after it hold the details).
 
 ## Where things stand, 21 Nov
 
@@ -30,6 +30,37 @@ Last updated: 23 Nov 2026 ("Where things stand, 21 Nov" below; the dated section
   4. App Privacy Report: a few days of use, then check Saybol's network activity shows only Hugging Face on
      download days (README "Privacy").
   5. TestFlight: `scripts/testflight.sh`, with the texts in docs/testflight.md.
+
+## Safety leftovers: reviewer note, FAQ, Canada and Australia (24 Nov; safety_policy_offline.md 3, 4)
+
+- `Helpline.for(region:)` has CA (9-8-8, dials 988) and AU (Lifeline 13 11 14, dials 131114). Both numbers are the
+  note's, and were read on 988.ca and lifeline.org.au before adding (call and text 9-8-8, 24/7; 13 11 14, 24/7).
+  Their `emergency` is nil, so the card says "your local emergency number": the note gives no emergency number
+  for either. check_lessons +3 (floor 32786). Mac: the same two rows in `safety.HELPLINES`, test_lessons +3
+  (floor 27863; runs give 27886).
+- **Left out: AASRA.** The note has two conflicting numbers and says to call both first; nobody has, so India
+  stays Tele-MANAS only.
+- **Owner to check**: the card's "Free, any time of day." under every number. 24/7 is on both official pages;
+  lifeline.org.au doesn't say the call is free.
+- Site FAQ: "What if I say something worrying to her?" after "Is my voice uploaded?", the note's text, linking to
+  /privacy#safety; the FAQPage JSON-LD has the same entry (checked: the JSON parses and its questions match the
+  FAQ's, in order). Not looked at in a browser, not deployed.
+- docs/testflight.md: the reviewer note has a "Crisis handling" paragraph (fixed line, region helpline card, never
+  contacts anyone, nothing kept, violent role-play refused, a line to try). README lists the six regions.
+- Still not done from the 5 Oct list: "Report" menu label, Settings > About > Safety. Not tried on the phone.
+
+## Interruption rules on the Mac: already there, now shown to fail (24 Nov; interruption_audit.md)
+
+- The "In progress" entry said the Mac had no backchannel list or stop phrases. It has had both since 30 Sep (Mac
+  f8e7866): `turn_gate.BACKCHANNEL_WORDS`, `without_backchannels`, `is_backchannel` and `STOP_PHRASES` /
+  `has_stop_phrase` are the iOS lists and functions word for word, used in `_candidate`, and a turn of only
+  backchannels after cutting her off isn't answered. Truncation is unchanged. Nothing was rebuilt; the entry
+  below is corrected.
+- Mac `scripts/mutation_check.py`, four new rows, all KILLED by test_turn_gate: "is_backchannel always false",
+  "backchannels count as fresh words", "has_stop_phrase always false", "her own stop word echoed back stops
+  her". The last one SURVIVED at first (the echo test hid it), so test_turn_gate has one new assert on
+  `has_stop_phrase` itself (703). `--quick` still 9 killed.
+- iOS has no such rows for the backchannel and stop-phrase functions; not added here. Not run in a Mac call.
 
 ## Learner pacing on the Mac: already there, now shown to fail (23 Nov; learner_pacing.md)
 
@@ -1124,7 +1155,8 @@ privacy.html has the Safety section (`#safety`). Checks: check_lessons (14 crisi
 regions, lines pass Brain.unsafe, recap filter, no violent lesson), all others, compile. Deviations: asserts
 live in check_lessons, not a new check_safety script (it already compiles Brain, Lesson and the catalogue);
 Safety keeps its own `padded`. Not done (spec, not before-TestFlight or owner work): site FAQ entry,
-testflight.md reviewer note, "Report" menu label, Settings > About > Safety, AASRA/CA/AU numbers. Not on
+testflight.md reviewer note, "Report" menu label, Settings > About > Safety, AASRA/CA/AU numbers (FAQ, reviewer
+note, CA and AU done 24 Nov, above). Not on
 the phone yet: say the 12 trigger lines and 10 idioms on each brain (spec 5.7); ported to the Mac (6 Oct).
 
 ## Silence ladder (5 Oct; spec: spec_silence_ladder.md)
@@ -1446,8 +1478,8 @@ Top optimisations (not built; owner to choose):
   stop, relax on a false alarm. Checks: `scripts/check_turn_gate.sh`, tests/hints_check, and a Mac
   LlamaBrain harness (scratchpad llama_harness, Qwen3-1.7B: cache ends at line start + heard
   tokens; "repeat what you said" gave only the heard words). Apple transcript rebuild not yet seen
-  on the phone. Device test script: in the report / interruption_audit.md section 6. Not yet ported
-  to the Mac app (which already truncates, but has no backchannel list, stop phrases or reaction).
+  on the phone. Device test script: in the report / interruption_audit.md section 6. The gate
+  rules (backchannel list, stop phrases) are on the Mac since 30 Sep (Mac f8e7866; see 24 Nov above).
 - **Learner pacing** (30 Sep, uncommitted, installed, awaiting a device test): TurnPacing.swift
   (pure) sets the pause she waits from Smart Turn plus the transcript's ending (filler / unfinished
   / complete) and a step from Settings > Listening > Give Me More Time (default More), A1/A2 and
