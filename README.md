@@ -63,8 +63,8 @@ about yourself or an HR round. Each takes a few minutes inside a normal call.
   day.
 - **A chat view** with the whole conversation as text, during the call.
 - **Safety turns** are caught in code before any brain sees them: she answers with a fixed line,
-  and for self-harm or harm to others a helpline card shows (India, US, UK and Ireland numbers;
-  findahelpline.com elsewhere).
+  and for self-harm or harm to others a helpline card shows (India, US, UK, Ireland, Canada and
+  Australia numbers; findahelpline.com elsewhere).
 - **Settings > What Maya Remembers** lists everything kept about you in plain sentences; each line
   can be removed.
 

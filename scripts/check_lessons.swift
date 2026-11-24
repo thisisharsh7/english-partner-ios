@@ -8,7 +8,7 @@ import Foundation
 @main
 struct CheckLessons {
     static var failures = 0, checks = 0
-    static let minChecks = 32783  // the cases this file has today; raise it when adding some
+    static let minChecks = 32786  // the cases this file has today; raise it when adding some
 
     static func expect(_ ok: Bool, _ what: String, line: Int = #line) {
         checks += 1
@@ -1392,6 +1392,9 @@ struct CheckLessons {
             expect(Helpline.for(region: "US").number == "988", "US: 988")
             expect(Helpline.for(region: "GB").number == "116123" && Helpline.for(region: "IE").number == "116123", "UK and Ireland: Samaritans")
             expect(Helpline.for(region: "GB").callURL?.absoluteString == "tel:116123", "tap-to-call dials digits")
+            expect(Helpline.for(region: "CA").number == "988" && Helpline.for(region: "CA").shown == "9-8-8", "Canada: 9-8-8")
+            expect(Helpline.for(region: "AU").callURL?.absoluteString == "tel:131114" && Helpline.for(region: "AU").shown == "13 11 14", "Australia: Lifeline")
+            expect(Helpline.for(region: "CA").emergency == nil && Helpline.for(region: "AU").emergency == nil, "no number we haven't checked")
             expect(Helpline.for(region: "ZZ").number == nil && Helpline.for(region: "ZZ").callURL == nil, "unknown: no number, findahelpline")
             expect(Helpline.for(region: nil).number == nil && Helpline.for(region: nil).emergency == nil, "no region")
             for k in [Safety.Kind.selfHarm, .harmOthers, .violentRoleplay] {
