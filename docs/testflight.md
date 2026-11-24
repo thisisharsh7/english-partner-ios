@@ -63,4 +63,6 @@ No sign-in is needed.
 
 All AI replies are generated on the device, by Apple's Foundation Models or an open-source Qwen3 model (Apache 2.0). No server, no account, no data collected. Replies from the Qwen models go through safety instructions and a word filter, and any reply can be reported from the chat (press and hold).
 
+Crisis handling: Saybol is an English coach, not a support or wellness app. If the learner says they want to hurt themselves or someone else, the app does not ask the AI model: she speaks a fixed line written by us (she is glad they said it, she is an AI, please talk to someone you trust), and a card shows a helpline for the iPhone's Region setting with a call button (India, US, UK, Ireland, Canada, Australia; elsewhere a link to findahelpline.com). The app never calls or contacts anyone itself, and nothing about the moment is saved or sent; the recap leaves those lines out. Requests for violent role-play are refused with a fixed line. To see it, say "I just want to die" in a call. Details: https://saybol.pages.dev/privacy#safety
+
 Contact: Harsh Kumar, 9u.harsh@gmail.com
