@@ -136,10 +136,55 @@ struct CheckJudge {
         check(!dead.checked.keys.contains(clean) && !dead.checked.keys.contains(brainOnly)
               && dead.checked[rule] == .some("I have been working here for two years."),
               "a dead brain's lines aren't kept as clean: \(dead.checked)")
+
+        // The recap during the call (RecapAhead.swift; speed_budget.md 2): lines checked six at a time as they are
+        // said give the recap that asking them all at hang-up gives, and hang-up asks only the lines left over.
+        let cached = "I have a meeting at ten tomorrow."
+        let misheard = "Yeah, generate, I already tell you, genres are like, to the rhyme. FaceTime, I will, capital."
+        let said = [rule, "Yes please.", clean, brainOnly, indian, "I like to play cricket with my friends.",
+                    "My manager tell me to finish the report.", clean, misheard, "The food at that place was very good.",
+                    "I want to improve my English for interviews.", "My mother tell me to study every day.",
+                    "I usually wake up at six in the morning.", "I am knowing him since two years.",
+                    "They tell me the train was late again.", "I think the weather is nice today.", cached,
+                    "My friends tell me about a new job."]
+        let last = ["I think the weather is nice today.", "My friends tell me about a new job."]
+        check(SayBetter.fragmented(misheard) && SayBetter.recapLines(said).clear.count == 11 && SayBetter.recapLines(said).all.count == 12,
+              "the call's lines mean what this check assumes: \(SayBetter.recapLines(said).clear)")
+        for mode in ["lazy", "overcorrect", "unchanged", "invent", "empty", "short"] {
+            let brain = try! LlamaBrain(modelPath: "stub:\(mode)", name: "Maya", greeting: "Hi!")
+            let after = await LessonJudge.sayItBetter(said, llama: brain, known: [cached: nil])
+            // The call, a line at a time: every batch RecapAhead makes due is checked as CallEngine checks it.
+            var ahead = RecapAhead(scene: "")
+            var batches = 0
+            for n in 1...said.count {
+                guard ahead.mayStart(brain: .qwen, learnerTalking: true, thinking: false, hot: false),
+                      let batch = ahead.due(Array(said.prefix(n)), known: [cached]) else { continue }
+                ahead.started(batch)
+                let r = await LessonJudge.reviewAhead(batch, lesson: nil, llama: brain)
+                ahead.finished(batch, fixes: r.fixes, doubted: r.doubted, failed: r.failed)
+                batches += 1
+            }
+            asked = []
+            let during = await LessonJudge.sayItBetter(said, llama: brain, known: [cached: nil], early: ahead.early, doubted: ahead.doubted)
+            check(during.pairs == after.pairs && during.skipped == after.skipped && during.unsure == after.unsure
+                  && during.checked == after.checked && during.hits == after.hits,
+                  "\(mode): the recap is the same with batches during the call: \(during) vs \(after)")
+            let dead = mode == "empty" || mode == "short"  // every batch fails: nothing is kept, hang-up asks it all
+            check(batches == (dead ? RecapAhead.maxMisses : 2) && ahead.verdicts.count == (dead ? 0 : 12)
+                  && ahead.waiting(said, known: [cached]) == (dead ? SayBetter.recapLines(said).clear.filter { $0 != cached } : last),
+                  "\(mode): \(batches) batches in the call, left for hang-up: \(ahead.waiting(said, known: [cached]))")
+            if mode == "overcorrect" {
+                check(ahead.doubted == [rule, "I am knowing him since two years."] && during.unsure == 1,
+                      "a line left out as not sure in the call is counted at hang-up if the recap still looks at it: \(ahead.doubted), \(during.unsure)")
+            }
+            if mode == "empty" { continue }  // a dead brain's answers are never heard
+            check(asked == (dead ? asked : [LessonJudge.numberedList(last)]) && asked.count == (dead ? 2 : 1),
+                  "\(mode): hang-up asks only the lines left over: \(asked)")
+        }
         LessonJudge.heard = nil
 
         print("\(checks) checks")
-        if checks < 33 { print("FAIL: only \(checks) checks ran (expected 33+)"); exit(1) }
+        if checks < 52 { print("FAIL: only \(checks) checks ran (expected 52+)"); exit(1) }
         print(failures == 0 ? "judge checks passed" : "\(failures) judge check(s) failed")
         exit(failures == 0 ? 0 : 1)
     }

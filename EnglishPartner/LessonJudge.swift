@@ -57,8 +57,11 @@ enum LessonJudge {
     /// before; RecapCacheStore). Those lines skip the model, and a known fix still goes through sift with the rest.
     /// `checked`: the new verdicts worth keeping: lines the model answered with no failure, no fix and no doubt
     /// (clean), and fixes sift kept (shown). `hits`: lines answered from `known`.
+    /// `early`, `doubted`: what the batches during the call found (RecapAhead): each checked line with the line
+    /// review gave back for it (nil: none), and the ones left out as not sure. Those lines aren't asked again and
+    /// count as if asked now, so the recap is the one hang-up alone would have made.
     static func sayItBetter(_ said: [String], lesson: Lesson? = nil, llama: LlamaBrain?, confidence: [Double] = [],
-                            known: [String: String?] = [:]) async
+                            known: [String: String?] = [:], early: [String: String?] = [:], doubted: Set<String> = []) async
         -> (pairs: [SayBetter], skipped: Int, unsure: Int, checked: [String: String?], hits: Int) {
         // Skip 1-2 word turns, drop repeats, keep the last 12; misheard lines (fragments) never go to the model.
         let (all, lines) = SayBetter.recapLines(said)
@@ -69,11 +72,13 @@ enum LessonJudge {
         let byText = SayBetter.poorlyHeard(Array(all), isWord: isWord)
         let byConfidence = SayBetter.poorlyHeard(confidence: confidence)
         let strict = byText || byConfidence
-        // Lines the cache knows skip the model; a batch where every line is known asks nothing.
-        let ask = lines.filter { known[$0] == nil }
+        // Lines the cache knows skip the model, and so do lines checked during the call; a recap where every
+        // line is one or the other asks nothing.
+        let ahead = lines.filter { known[$0] == nil && early[$0] != nil }
+        let ask = lines.filter { known[$0] == nil && early[$0] == nil }
         let global = lesson.map { Lesson.globalCalls.contains($0.id) } ?? false
         let remembered = lines.compactMap { line -> SayBetter? in
-            guard let fix = known[line] ?? nil else { return nil }
+            guard let fix = (known[line] ?? early[line]) ?? nil else { return nil }
             return SayBetter(said: line, better: fix, global: global && SayBetter.ruleFix(line) == nil && SayBetter.ruleFix(line, global: true) == fix)
         }
         let failures = modelFailures + parseFailures
@@ -84,22 +89,37 @@ enum LessonJudge {
         let merged = (reviewed.pairs + remembered).sorted { (order[$0.said] ?? 0) < (order[$1.said] ?? 0) }
         let result = SayBetter.sift(merged, isWord: isWord, strict: strict)
         let skipped = result.skipped + all.count - lines.count
+        let unsure = reviewed.unsure + ahead.filter(doubted.contains).count
         var checked: [String: String?] = [:]
         let shown = Set(result.pairs.map(\.line))
-        for pair in reviewed.pairs where shown.contains(pair.said) { checked[pair.said] = .some(pair.better) }
+        // The answers now and the ones from the call, as (line, the line review gave back).
+        let answers = reviewed.pairs.map { (said: $0.said, better: $0.better) }
+            + ahead.compactMap { line in (early[line] ?? nil).map { (said: line, better: $0) } }
+        for pair in answers where shown.contains(pair.said) { checked[pair.said] = .some(pair.better) }
         if !failed {  // a failed or unreadable answer looks clean, so nothing from this recap is kept as clean
             // review hands back copies too (said == better): only a real fix makes a line not clean.
-            let fixed = Set(reviewed.pairs.filter { SayBetter.isFix(said: $0.said, better: $0.better) }.map(\.said))
-            let doubted = Set(reviewed.unsureLines)
-            for line in ask where !fixed.contains(line) && !doubted.contains(line) { checked[line] = .some(nil) }
+            let fixed = Set(answers.filter { SayBetter.isFix(said: $0.said, better: $0.better) }.map(\.said))
+            let unsureLines = Set(reviewed.unsureLines).union(doubted)
+            for line in ask + ahead where !fixed.contains(line) && !unsureLines.contains(line) { checked[line] = .some(nil) }
         }
-        let hits = lines.count - ask.count
-        print(String(format: "timing: recap ready %.1f s for %d lines (%d pairs, %d unclear, %d not sure, %d already checked)",
-                     Date().timeIntervalSince(started), lines.count, result.pairs.count, skipped, reviewed.unsure, hits))
+        let hits = lines.count - ask.count - ahead.count
+        print(String(format: "timing: recap ready %.1f s for %d lines (%d pairs, %d unclear, %d not sure, %d already checked, %d checked in the call)",
+                     Date().timeIntervalSince(started), lines.count, result.pairs.count, skipped, unsure, hits, ahead.count))
         if strict {
             print("recap: poorly heard call (\(byText ? "text" : "")\(byText && byConfidence ? ", " : "")\(byConfidence ? "recogniser confidence" : "")), strict garble filter and one pair at most")
         }
-        return (result.pairs, skipped, reviewed.unsure, checked, hits)
+        return (result.pairs, skipped, unsure, checked, hits)
+    }
+
+    /// One batch of the recap during the call (RecapAhead): `review` over its lines, as the recap at hang-up
+    /// asks them, with the same second check. `fixes`: line -> the line review gave back for it (a copy
+    /// included); `doubted`: fixes left out as not sure; `failed`: the model gave nothing or the answer didn't parse.
+    static func reviewAhead(_ lines: [String], lesson: Lesson?, llama: LlamaBrain?) async
+        -> (fixes: [String: String], doubted: [String], failed: Bool) {
+        let failures = modelFailures + parseFailures
+        let reviewed = await review(lines, lesson: lesson, llama: llama, verify: await verifier())
+        let fixes = Dictionary(reviewed.pairs.map { ($0.said, $0.better) }, uniquingKeysWith: { first, _ in first })
+        return (fixes, reviewed.unsureLines, modelFailures + parseFailures != failures)
     }
 
     /// "Try saying it like this" (recap_feedback_quality.md P6): the learner's longest interview answer
