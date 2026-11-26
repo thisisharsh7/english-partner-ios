@@ -667,6 +667,15 @@ struct SayBetter: Hashable {
         return (Array(rank(out).prefix(strict ? 1 : 3)), skipped)
     }
 
+    /// The lines a recap looks at: turns of 3+ words, repeats dropped, the last 12 (`all`), and of those the ones
+    /// heard clearly enough to check (`clear`: misheard fragments never go to the model). One rule for the recap
+    /// at hang-up (LessonJudge.sayItBetter) and the batches during the call (RecapAhead).
+    static func recapLines(_ said: [String]) -> (all: [String], clear: [String]) {
+        var seen = Set<String>()
+        let all = Array(said.filter { $0.split(separator: " ").count >= 3 && seen.insert($0.lowercased()).inserted }.suffix(12))
+        return (all, all.filter { !fragmented($0) })
+    }
+
     /// A call the recogniser heard poorly, so the recap should say less (accents_narrowing_raw_text.md 8:
     /// conversational Nigerian, Kenyan and heavy L2 speech runs at 28-41% WER, half the clips over 30%): of the
     /// learner's lines of 3+ words, at least `poorMinLines`, a third or more are `garbled` (fragmented, or a

@@ -61,9 +61,7 @@ enum LessonJudge {
                             known: [String: String?] = [:]) async
         -> (pairs: [SayBetter], skipped: Int, unsure: Int, checked: [String: String?], hits: Int) {
         // Skip 1-2 word turns, drop repeats, keep the last 12; misheard lines (fragments) never go to the model.
-        var seen = Set<String>()
-        let all = said.filter { $0.split(separator: " ").count >= 3 && seen.insert($0.lowercased()).inserted }.suffix(12)
-        let lines = all.filter { !SayBetter.fragmented($0) }
+        let (all, lines) = SayBetter.recapLines(said)
         guard !lines.isEmpty else { return ([], all.count, 0, [:], 0) }
         let started = Date()  // speed budget (speed_budget.md)
         // A poorly heard call (a third of its lines misheard, or the recogniser unsure of a third of its turns):

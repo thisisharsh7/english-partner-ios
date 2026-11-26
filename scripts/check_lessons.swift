@@ -8,7 +8,7 @@ import Foundation
 @main
 struct CheckLessons {
     static var failures = 0, checks = 0
-    static let minChecks = 32786  // the cases this file has today; raise it when adding some
+    static let minChecks = 32879  // the cases this file has today; raise it when adding some
 
     static func expect(_ ok: Bool, _ what: String, line: Int = #line) {
         checks += 1
@@ -1147,6 +1147,88 @@ struct CheckLessons {
                    "cache: a call with another brain drops the file's entries")
             store.reset()
             expect(!FileManager.default.fileExists(atPath: file.path) && store.cache == RecapCache(), "cache: reset deletes it")
+        }
+
+        // Recap during the call (RecapAhead.swift; speed_budget.md 2): which lines are due, when a batch may
+        // start, what its answer becomes, and what is left for hang-up.
+        do {
+            let line = { (n: Int) in "This is my line number \(n)." }
+            let six = (1...6).map(line)
+            let misheard = "Yeah, generate, I already tell you, genres are like, to the rhyme. FaceTime, I will, capital."
+            expect(SayBetter.fragmented(misheard) && !SayBetter.fragmented(line(1)), "ahead: the lines mean what this check assumes")
+            let mixed = ["Yes please.", line(1), line(1).uppercased(), misheard, line(2)]
+            expect(SayBetter.recapLines(mixed).all == [line(1), misheard, line(2)] && SayBetter.recapLines(mixed).clear == [line(1), line(2)],
+                   "ahead: short turns and repeats aren't recap lines, misheard ones aren't checked")
+            expect(SayBetter.recapLines((1...15).map(line)).all == (4...15).map(line), "ahead: a recap looks at the last 12 lines")
+
+            var ahead = RecapAhead(scene: "")
+            expect(ahead.due(Array(six.prefix(5))) == nil && ahead.waiting(Array(six.prefix(5))).count == 5, "ahead: five lines wait")
+            expect(ahead.due(six) == six, "ahead: the sixth line makes a batch")
+            expect(ahead.due(six + [line(7)]) == six, "ahead: a batch is the first six, in order")
+            expect(ahead.due(mixed + (3...5).map(line)) == nil && ahead.due(mixed + (3...6).map(line)) == six,
+                   "ahead: short, repeated and misheard lines never count towards a batch")
+            expect(ahead.due(six, known: [line(3)]) == nil && ahead.due(six + [line(7)], known: [line(3)]) == [1, 2, 4, 5, 6, 7].map(line),
+                   "ahead: a line the recap cache knows is never in a batch")
+
+            // When a batch may start.
+            for brain in [RecapAhead.Brain.apple, .qwen] {
+                expect(ahead.mayStart(brain: brain, learnerTalking: true, thinking: false, hot: false), "ahead: \(brain) may check while the learner talks")
+                expect(!ahead.mayStart(brain: brain, learnerTalking: true, thinking: false, hot: true), "ahead: \(brain) never on a hot phone")
+                expect(!ahead.mayStart(brain: brain, learnerTalking: false, thinking: true, hot: false), "ahead: \(brain) never while she writes her reply")
+            }
+            expect(ahead.mayStart(brain: .apple, learnerTalking: false, thinking: false, hot: false), "ahead: Apple's model may check while she speaks")
+            expect(!ahead.mayStart(brain: .qwen, learnerTalking: false, thinking: false, hot: false), "ahead: a Qwen brain only while the learner talks")
+
+            // A batch running: its lines aren't waiting, and no second batch starts.
+            ahead.started(six)
+            expect(ahead.flying == six && ahead.waiting(six + [line(7)]) == [line(7)], "ahead: lines being checked aren't waiting")
+            expect(!ahead.mayStart(brain: .apple, learnerTalking: true, thinking: false, hot: false), "ahead: one batch at a time")
+            ahead.finished((7...12).map(line), fixes: [line(7): "x"], doubted: [], failed: false)
+            expect(ahead.flying == six && ahead.verdicts.isEmpty, "ahead: an answer for another batch is ignored")
+
+            // Its answer: a fix, a copy, a doubt and nothing back, each kept for hang-up as review gave it.
+            ahead.finished(six, fixes: [line(1): "This is my first line.", line(2): line(2)], doubted: [line(3)], failed: false)
+            expect(ahead.flying.isEmpty && ahead.verdicts.count == 6 && ahead.waiting(six + [line(7)]) == [line(7)], "ahead: checked lines aren't asked again")
+            expect(ahead.early[line(1)] == .some("This is my first line.") && ahead.early[line(2)] == .some(line(2))
+                   && ahead.early[line(4)] == .some(nil) && ahead.early[line(7)] == nil, "ahead: fixes, copies and clean lines for hang-up")
+            expect(ahead.doubted == [line(3)], "ahead: a line left out as not sure stays not sure")
+            expect(ahead.mayStart(brain: .apple, learnerTalking: true, thinking: false, hot: false) && ahead.misses == 0, "ahead: the next batch may start")
+
+            // A failed or cut-short batch keeps nothing: its lines wait again. Three in a row and the call stops trying.
+            var flaky = RecapAhead(scene: "b1-office-english")
+            for miss in 1...RecapAhead.maxMisses {
+                expect(flaky.mayStart(brain: .apple, learnerTalking: true, thinking: false, hot: false), "ahead: try \(miss) may start")
+                flaky.started(six)
+                flaky.finished(six, fixes: [line(1): "This is my first line."], doubted: [], failed: true)
+                expect(flaky.verdicts.isEmpty && flaky.early.isEmpty && flaky.due(six) == six && flaky.misses == miss, "ahead: failed batch \(miss) keeps nothing")
+            }
+            expect(!flaky.mayStart(brain: .apple, learnerTalking: true, thinking: false, hot: false), "ahead: three misses in a row end the tries")
+            var once = RecapAhead(scene: "")
+            once.started(six)
+            once.finished(six, fixes: [:], doubted: [], failed: true)
+            once.started(six)
+            once.finished(six, fixes: [:], doubted: [], failed: false)
+            expect(once.misses == 0 && once.verdicts.count == 6, "ahead: a batch that works clears the misses")
+
+            // A whole call, a line at a time: hang-up is never left with a full batch, and every line the recap
+            // looks at was either checked in the call or is waiting.
+            for total in 0...30 {
+                var call = RecapAhead(scene: "")
+                var said: [String] = []
+                var batches = 0
+                for n in 0..<total {
+                    said.append(line(n))
+                    if n % 5 == 4 { said.append("Okay then.") }
+                    guard let batch = call.due(said) else { continue }
+                    call.started(batch)
+                    call.finished(batch, fixes: [:], doubted: [], failed: false)
+                    batches += 1
+                }
+                let left = call.waiting(said), looked = SayBetter.recapLines(said).clear
+                expect(left.count < RecapAhead.size && batches == total / RecapAhead.size, "ahead: \(total) lines leave \(left.count) for hang-up after \(batches) batches")
+                expect(looked.allSatisfy { call.verdicts[$0] != nil || left.contains($0) } && left == looked.filter { call.verdicts[$0] == nil },
+                       "ahead: \(total) lines are each checked or waiting")
+            }
         }
 
         // What are you practising for? (spec_practice_goal.md 6): order, lines, past date, storage.
