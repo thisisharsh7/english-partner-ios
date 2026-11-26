@@ -9,7 +9,7 @@ import Foundation
 struct RecapAhead: Equatable {
     /// Lines per batch, the number LessonJudge.review sends the model at a time.
     static let size = 6
-    /// Batches in a row that failed or were cut short before the call stops trying (hang-up asks instead).
+    /// Batches in a row that failed before the call stops trying (hang-up asks instead).
     static let maxMisses = 3
 
     /// Who checks the lines: Apple's model runs out of process; a Qwen brain is the call's own, in the app's memory.
@@ -55,12 +55,14 @@ struct RecapAhead: Equatable {
     mutating func started(_ batch: [String]) { flying = batch }
 
     /// The batch's answer: `fixes` (line -> the line review gave back for it), `doubted` (fixes left out as not
-    /// sure). `failed` (the model gave nothing, the answer didn't parse, or the batch was cut short when the
-    /// turn ended): nothing is kept, so its lines wait again and a failed answer never passes as clean.
+    /// sure). `failed` (the model gave nothing or the answer didn't parse): nothing is kept, so its lines wait
+    /// again and a failed answer never passes as clean; it counts as a miss. `cut` (the batch was stopped
+    /// because the learner's turn ended and her reply comes first): nothing is kept either, but it isn't a miss.
     /// An answer for a batch that isn't the one running (an earlier call's) is ignored.
-    mutating func finished(_ batch: [String], fixes: [String: String], doubted: [String], failed: Bool) {
+    mutating func finished(_ batch: [String], fixes: [String: String], doubted: [String], failed: Bool, cut: Bool = false) {
         guard batch == flying, !batch.isEmpty else { return }
         flying = []
+        guard !cut else { return }
         guard !failed else { misses += 1; return }
         misses = 0
         for line in batch { verdicts[line] = Verdict(better: fixes[line], unsure: doubted.contains(line)) }

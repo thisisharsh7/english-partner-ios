@@ -292,6 +292,11 @@ final class CallEngine {
     private var endedLesson: (recap: CallRecap, said: [String])?
     /// A lesson ran at some point in this call (then only the lesson recap, as before).
     private var hadLesson = false
+    /// The recap during the call (RecapAhead.swift; speed_budget.md 2): the learner's lines are checked six at a
+    /// time as the call goes, for the scene the recap at hang-up would be about, so hang-up waits for the batch
+    /// still running and the lines after it, not for the whole recap. Apple's model only (`reviewAhead`).
+    private var ahead = RecapAhead(scene: "")
+    private var aheadTask: Task<Void, Never>?
 
     /// A lesson she offered (chips under the captions or at the end of the chat), until the learner's
     /// next turn answers it. `mention`: a suggestion after the learner named one ("I have an interview
@@ -489,6 +494,8 @@ final class CallEngine {
             lessonStartedAt = nil
             endedLesson = nil
             hadLesson = false
+            ahead = RecapAhead(scene: "")
+            aheadTask?.cancel()  // a batch from the last call: its answer is for another batch now, so ignored
             offer = nil
             mentioned = []
             applyLevel()
@@ -809,8 +816,11 @@ final class CallEngine {
         let confidence = heardConfidence
         let version = recapVersion(llama: llama)
         let known = RecapCacheStore.shared.known(said, version, scene: lesson.id)
+        let running = aheadTask
         Task { [weak self] in
-            let r = await LessonJudge.sayItBetter(said, lesson: lesson, llama: llama, confidence: confidence, known: known)
+            let early = await self?.checkedAhead(running, scene: lesson.id)
+            let r = await LessonJudge.sayItBetter(said, lesson: lesson, llama: llama, confidence: confidence, known: known,
+                                                  early: early?.early ?? [:], doubted: early?.doubted ?? [])
             let pairs = r.pairs
             if !pairs.isEmpty {
                 ProgressStore.shared.update { $0.lessons[lesson.id]?.lastBetter = pairs.map { [$0.said, $0.better] } }
@@ -880,8 +890,11 @@ final class CallEngine {
         let confidence = heardConfidence
         let version = recapVersion(llama: llama)
         let known = RecapCacheStore.shared.known(said, version, scene: "")
+        let running = aheadTask
         Task { [weak self] in
-            let r = await LessonJudge.sayItBetter(said, lesson: nil, llama: llama, confidence: confidence, known: known)
+            let early = await self?.checkedAhead(running, scene: "")
+            let r = await LessonJudge.sayItBetter(said, lesson: nil, llama: llama, confidence: confidence, known: known,
+                                                  early: early?.early ?? [:], doubted: early?.doubted ?? [])
             PracticeLogStore.shared.addRecapHits(r.hits, call: logged)
             guard let self, self.recap?.id == result.id else { return }
             self.recap?.skipped = r.skipped
@@ -890,6 +903,58 @@ final class CallEngine {
             RecapCacheStore.shared.remember(r.checked, version, scene: "")  // shown: kept for the next recap
         }
         pairsTimeout(result.id)
+    }
+
+    /// The learner's lines the recap would be about if the call ended now, as endLesson and finishChat collect
+    /// them, with the lesson (nil: a call that stayed free talk). Nil once a lesson has ended and the call went
+    /// back to free talk (that lesson's lines are fixed). A last line she hasn't answered yet is left out: the
+    /// learner's next words may still join it.
+    private func recapLinesNow() -> (said: [String], lesson: Lesson?)? {
+        guard lesson != nil || !hadLesson else { return nil }
+        let part = lesson == nil ? lines : Array(lines.suffix(from: min(lessonLineStart, lines.count)))
+        var kept = Safety.withoutSafetyTurns(part, learner: \.fromLearner, flagged: \.safety)
+        if kept.last?.fromLearner == true { kept.removeLast() }
+        return (kept.filter(\.fromLearner).map(\.text), lesson)
+    }
+
+    /// Starts the next batch of the recap during the call, if six lines are waiting and one may start
+    /// (RecapAhead). Called when she has finished a line (the hints for it are written by then) and when the
+    /// learner starts talking; `respond` cuts a batch still running when the turn ends, so her reply never
+    /// waits for it. Apple's model only (Standard): it runs out of process, in a session of its own. A Qwen
+    /// brain isn't asked mid-call: LlamaBrain.answer clears the call's history from its KV cache, so on Basic
+    /// and Smarter the whole recap still runs at hang-up.
+    private func reviewAhead(learnerTalking: Bool) {
+        guard inCall, aheadTask == nil, brain is Brain, let now = recapLinesNow() else { return }
+        let scene = now.lesson?.id ?? ""
+        if ahead.scene != scene { ahead = RecapAhead(scene: scene) }  // another lesson: its lines start again
+        let hot = ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
+        guard ahead.mayStart(brain: .apple, learnerTalking: learnerTalking, thinking: replyTask != nil && !replyWritten, hot: hot)
+        else { return }
+        let known = RecapCacheStore.shared.known(now.said, recapVersion(llama: nil), scene: scene)
+        guard let batch = ahead.due(now.said, known: Set(known.keys)) else { return }
+        ahead.started(batch)
+        let lesson = now.lesson
+        aheadTask = Task { [weak self] in
+            let t0 = Date()
+            let r = await LessonJudge.reviewAhead(batch, lesson: lesson, llama: nil)
+            let cut = Task.isCancelled
+            guard let self else { return }
+            self.aheadTask = nil
+            self.ahead.finished(batch, fixes: r.fixes, doubted: r.doubted, failed: r.failed, cut: cut)
+            print(String(format: "timing: recap batch %.1f s for %d lines during the call (%@)", Date().timeIntervalSince(t0),
+                         batch.count, cut ? "cut short, the turn ended" : r.failed ? "failed" : "kept"))
+        }
+    }
+
+    /// What the batches during the call found for `scene`, once the one still running at hang-up (`running`)
+    /// has finished: the recap waits for it rather than asking its lines again.
+    private func checkedAhead(_ running: Task<Void, Never>?, scene: String) async -> RecapAhead {
+        if let running {
+            let t0 = Date()
+            await running.value
+            print(String(format: "timing: recap waited %.1f s for the batch still running", Date().timeIntervalSince(t0)))
+        }
+        return ahead.scene == scene ? ahead : RecapAhead(scene: scene)
     }
 
     /// The pairs can take a while on a slow phone: after 30 s the screen says there's nothing to fix
@@ -1723,6 +1788,7 @@ final class CallEngine {
         disarmLadder()
         ladderHeld = waiting
         guard let audio else { return }
+        defer { reviewAhead(learnerTalking: true) }  // after anything of hers has been stopped
         showPartial = true
         // Talking over the hint clip (repeating it): the clip stops, nothing of hers is cut.
         if hintPlaying {
@@ -1831,6 +1897,7 @@ final class CallEngine {
                 self.phase = .listening
                 if hints { self.armLadder(after: said.joined(separator: " ")) }
                 then?()
+                self.reviewAhead(learnerTalking: false)
             }
         }
     }
@@ -2042,6 +2109,7 @@ final class CallEngine {
         let speed = slowerOnce ? slower : self.speed
         slowerOnce = false
         phase = .thinking
+        aheadTask?.cancel()  // her reply comes first: a recap batch still running is cut short, its lines wait
         schedule = []
         beats = false
         // Her reply to the learner's earlier words was cut before a word was heard, so the brain
@@ -2141,6 +2209,7 @@ final class CallEngine {
                 self.mayaStoppedAt = self.herAudioEnd
                 self.phase = .listening
                 self.armLadder(after: spokenPieces.joined(separator: " "))
+                self.reviewAhead(learnerTalking: false)
             }
         }
     }

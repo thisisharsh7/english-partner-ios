@@ -8,7 +8,7 @@ import Foundation
 @main
 struct CheckLessons {
     static var failures = 0, checks = 0
-    static let minChecks = 32879  // the cases this file has today; raise it when adding some
+    static let minChecks = 32880  // the cases this file has today; raise it when adding some
 
     static func expect(_ ok: Bool, _ what: String, line: Int = #line) {
         checks += 1
@@ -1194,7 +1194,7 @@ struct CheckLessons {
             expect(ahead.doubted == [line(3)], "ahead: a line left out as not sure stays not sure")
             expect(ahead.mayStart(brain: .apple, learnerTalking: true, thinking: false, hot: false) && ahead.misses == 0, "ahead: the next batch may start")
 
-            // A failed or cut-short batch keeps nothing: its lines wait again. Three in a row and the call stops trying.
+            // A failed batch keeps nothing: its lines wait again. Three in a row and the call stops trying.
             var flaky = RecapAhead(scene: "b1-office-english")
             for miss in 1...RecapAhead.maxMisses {
                 expect(flaky.mayStart(brain: .apple, learnerTalking: true, thinking: false, hot: false), "ahead: try \(miss) may start")
@@ -1209,6 +1209,14 @@ struct CheckLessons {
             once.started(six)
             once.finished(six, fixes: [:], doubted: [], failed: false)
             expect(once.misses == 0 && once.verdicts.count == 6, "ahead: a batch that works clears the misses")
+            // A batch cut short when the learner's turn ended (her reply comes first) keeps nothing and isn't a miss.
+            var cut = RecapAhead(scene: "")
+            for _ in 0...RecapAhead.maxMisses {
+                cut.started(six)
+                cut.finished(six, fixes: [line(1): "This is my first line."], doubted: [], failed: true, cut: true)
+            }
+            expect(cut.verdicts.isEmpty && cut.flying.isEmpty && cut.due(six) == six && cut.misses == 0
+                   && cut.mayStart(brain: .apple, learnerTalking: true, thinking: false, hot: false), "ahead: a cut batch keeps nothing and isn't a miss")
 
             // A whole call, a line at a time: hang-up is never left with a full batch, and every line the recap
             // looks at was either checked in the call or is waiting.
