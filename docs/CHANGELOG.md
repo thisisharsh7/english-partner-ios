@@ -3,6 +3,13 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 26 Nov 2026
+
+- With the Standard brain, the tips after a call are ready sooner: your lines are checked a few at a time while
+  the call is still going, so hanging up waits only for the last ones. The tips themselves are chosen the same
+  way as before. Basic and Smarter still check after the call. Mac: the same, while you are talking. Not tried
+  on the phone yet.
+
 ## 24 Nov 2026
 
 - The helpline card now has numbers for Canada (9-8-8) and Australia (Lifeline 13 11 14), on the iPhone and the

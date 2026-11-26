@@ -4,7 +4,7 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 24 Nov 2026 ("Where things stand, 21 Nov" below; the dated sections after it hold the details).
+Last updated: 26 Nov 2026 ("Where things stand, 21 Nov" below; the dated sections after it hold the details).
 
 ## Where things stand, 21 Nov
 
@@ -30,6 +30,59 @@ Last updated: 24 Nov 2026 ("Where things stand, 21 Nov" below; the dated section
   4. App Privacy Report: a few days of use, then check Saybol's network activity shows only Hugging Face on
      download days (README "Privacy").
   5. TestFlight: `scripts/testflight.sh`, with the texts in docs/testflight.md.
+
+## Recap during the call (26 Nov; speed_budget.md 2, Speed optimisation 2)
+
+- `RecapAhead` (RecapAhead.swift, pure): of the learner's lines so far, the ones a recap looks at
+  (`SayBetter.recapLines`: 3+ words, no repeats, the last 12, heard clearly; now the one rule for sayItBetter too)
+  that the recap cache doesn't know and no batch has checked are waiting; six waiting make a batch. A batch may
+  start when none is running, the phone isn't hot (thermal state serious, as for the warm-up) and she isn't writing
+  a reply; a Qwen brain only while the learner talks. A failed batch (nothing back, or an answer that didn't parse)
+  keeps nothing and its lines wait again; three in a row and the call stops trying. A batch cut because the turn
+  ended keeps nothing and isn't a miss.
+- `LessonJudge.reviewAhead` is `review` over one batch with the same second check; `sayItBetter(early:doubted:)`
+  takes the call's verdicts: those lines aren't asked again, their fixes go through sift with the rest, in line
+  order, "not sure" ones are still left out and counted, and the poorly heard rule runs at the end over all the
+  lines, as before. The recap cache is looked up first (a known line is never in a batch) and gets what the recap
+  showed, the in-call lines included; cache hits count only the cache's lines. The timing line ends with
+  `N checked in the call`.
+- CallEngine (**Standard only**): `reviewAhead` runs when she has finished a line and when the learner starts
+  talking, for the lines the recap would be about (the running lesson's, or the whole call while it stays free
+  talk; a new lesson starts again; a last line she hasn't answered waits, as it may still grow). `respond` cuts a
+  batch still running before her reply, so the reply never waits for it. At hang-up the recap waits for the batch
+  still running, then asks only the lines left: under six unless batches were cut or failed. Logs
+  `timing: recap batch N s for 6 lines during the call (kept | failed | cut short, the turn ended)` and
+  `timing: recap waited N s for the batch still running`.
+- **Not built for Basic and Smarter**: `LlamaBrain.answer` clears the KV cache, so asking it mid-call drops the
+  call's history. Asking without that (decode after the history, roll back with `llama_memory_seq_rm`) can't be
+  tried without a model, and a batch of six took 7 s on Smarter on the Mac, longer than many learner turns.
+  Those phones run the whole recap at hang-up, as before. The pure rule for them is there and checked.
+- **Already there, so not built** (the Speed list said otherwise): the recap uses the call's Qwen brain when it
+  has one (Smarter's Qwen3-4B; `finishCall`, `LessonJudge.review`), and `LlamaBrain.answer` already has its own
+  greedy sampler (`plainSampler`).
+- Checks: check_lessons +94 (floor 32880: what waits, a batch at six, cache lines and repeats never in one, when
+  one may start per brain, one at a time, a stray answer ignored, failed and cut batches, a whole call of 0 to 30
+  lines leaves under six). check_judge +19 (52): for six stub brains, a call checked in batches gives the same
+  pairs, left-out counts, cache verdicts and hits as asking at hang-up, and hang-up asks the two lines left, not
+  ten. Mutations, all KILLED: "a recap batch starts before six lines wait", "a Qwen brain checks lines while she
+  speaks", "a recap batch starts on a hot phone or over her reply", "a failed recap batch is kept", "a cut recap
+  batch counts as a miss", "a recap batch asks a line the cache knows", "recap lines keep repeats", "lines checked
+  in the call asked again at hang-up", "fixes from the call never reach the recap", "not sure lines from the call
+  not counted", "clean lines from the call not kept". Two rows stale since 16 Nov ("recap conflict shows as
+  Better", "recap second check ignored") match the code again and are KILLED. `--quick` 9 killed. Compiles.
+- Mac (26 Nov): `recap_ahead.py` (`RecapAhead`, the same rule with the Mac's one brain: only while the learner
+  talks; `Runner`: a batch on its own thread through `Brain.side` at the recap's temperature, so the call's cache
+  is untouched and her reply runs in between, cut at `end_turn`, joined at hang-up), `corrections.recap_lines`,
+  `review_ahead`, `say_it_better(early=, doubted=)`; app.py makes the runner and run_duplex kicks it in
+  `learner_started`. `scripts/test_recap_ahead.py` (501 asserts, the same cases plus the runner with stand-in
+  brains); 14 mutation rows KILLED, "recap cache lines still asked" updated to the new line and KILLED, `--quick` 9
+  killed. The Mac's get_feedback call after the recap is unchanged,
+  so its after-call wait shrinks by the recap's part only. One Mac row was already stale and is left: "review
+  never passes the global-calls lesson" (its text is in corrections.py twice since the cache port).
+- **Not tried on the phone, not run with a real model, not run in a Mac call.** With a real model a line's verdict
+  can differ from the after-call one, because its batch holds other lines; the stub brains answer line by line.
+  To look at on the phone: the `recap batch` timings, whether a batch slows her reply or the hints (both use
+  Apple's model), and how often batches are cut.
 
 ## Safety leftovers: reviewer note, FAQ, Canada and Australia (24 Nov; safety_policy_offline.md 3, 4)
 
@@ -1451,15 +1504,16 @@ Smarter 3.0-3.8 s. Recap: Standard borderline at 12 lines, Basic and Smarter ove
 Replies already stream: the first piece is cut at the first comma after 3+ words, any sentence end,
 or 10 words, and is spoken while the rest is written.
 
-Top optimisations (not built; owner to choose):
+Top optimisations (the owner chose 2 to 5 on 26 Nov; 1 not built):
 1. Start her reply during the wait: when Smart Turn says finished and the words end a sentence,
    run the brain and voice the first piece at the first quiet chunk, play it when the turn ends,
    throw it away (Qwen: roll the cache back as `interrupted` does) if the learner goes on. Hides up
    to ~1 s of the felt delay on every brain (realtime_human_feel.md has the plan).
-2. Recap during the call: review the learner's lines 6 at a time as the call goes (Apple runs out
-   of process; Qwen only while the learner talks), so hang-up waits for at most one batch (~3-6 s).
-   Then prefer Qwen3-4B for the recap when it's loaded (better fixes, correction_quality.md) without
-   breaking the 8 s target; give `LlamaBrain.answer` a greedy sampler. The placeholder stays.
+2. ~~Recap during the call: review the learner's lines 6 at a time as the call goes (Apple runs out
+   of process; Qwen only while the learner talks), so hang-up waits for at most one batch (~3-6 s).~~
+   Built 26 Nov for Standard ("Recap during the call" above); Basic and Smarter still check at hang-up.
+   The rest was already there: the recap uses Qwen3-4B when the call does, and `LlamaBrain.answer` is
+   greedy. The placeholder stays.
 3. Voice warm-up at call start: synthesize a few silent dummy pieces of different lengths while the
    greeting plays (the first run of a new length after install took 2.4 s on the Mac).
 4. Smarter only: cut the first piece at 6 words instead of 10 (each token is ~0.1 s at 10 tok/s).
