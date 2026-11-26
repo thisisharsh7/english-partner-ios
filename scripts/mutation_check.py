@@ -44,6 +44,7 @@ CHECKS = {
 }
 
 L, J, T = "EnglishPartner/Lesson.swift", "EnglishPartner/LessonJudge.swift", "EnglishPartner/TurnGate.swift"
+A = "EnglishPartner/RecapAhead.swift"
 
 
 def early(signature, value):
@@ -173,10 +174,11 @@ MUTATIONS = [
     # Added with the recap's "not sure" path (small_model_code_does_the_work.md 3.1).
     ("recap conflict counts as agreement", L, "if let ruled { return keepsMeaning(from: ruled, to: model) ? .conflict : .rule }",
      "if let ruled { return keepsMeaning(from: ruled, to: model) ? .both : .rule }", "check_lessons", False),
-    ("recap conflict shows as Better", J, "if sources[i] == .conflict { fixed[i] = nil; unsure += 1 }", "",
+    ("recap conflict shows as Better", J, "if sources[i] == .conflict { fixed[i] = nil; unsure += 1; unsureLines.append(lines[i]) }", "",
      "check_corrections_stub", False),
     ("recap second check ignored", J,
-     "if sources[i] == .model, let verify, await !verify(lines[i], better) { fixed[i] = nil; unsure += 1 }", "", "check_judge", False),
+     "if sources[i] == .model, let verify, await !verify(lines[i], better) { fixed[i] = nil; unsure += 1; unsureLines.append(lines[i]) }", "",
+     "check_judge", False),
     # Added with Apple's recap by guided generation (small_model_code_does_the_work.md 2.1).
     ("recap parse failures not counted", J, "if !answer.isEmpty && got.count < part.count {", "if false {",
      "check_corrections_stub", False),
@@ -280,6 +282,24 @@ MUTATIONS = [
     ("tag_good moves an existing tag", "scripts/tag_good.sh", '  echo "tag_good: $tag already marks another commit',
      '  git tag -d "$tag" >/dev/null; git tag -a "$tag" -m moved "$commit"; exit 0\n  echo "tag_good: $tag already marks another commit',
      "check_good_tags", False),
+    # Added with the recap during the call (speed_budget.md 2).
+    ("a recap batch starts before six lines wait", A, "return lines.count >= Self.size ? Array(lines.prefix(Self.size)) : nil",
+     "return lines.isEmpty ? nil : Array(lines.prefix(Self.size))", "check_lessons", False),
+    ("a Qwen brain checks lines while she speaks", A, "return brain == .apple || learnerTalking", "return true", "check_lessons", False),
+    ("a recap batch starts on a hot phone or over her reply", A,
+     "guard flying.isEmpty, misses < Self.maxMisses, !hot, !thinking else { return false }",
+     "guard flying.isEmpty, misses < Self.maxMisses else { return false }", "check_lessons", False),
+    ("a failed recap batch is kept", A, "        guard !failed else { misses += 1; return }\n", "", "check_lessons", False),
+    ("a cut recap batch counts as a miss", A, "        guard !cut else { return }\n", "", "check_lessons", False),
+    ("a recap batch asks a line the cache knows", A, "!known.contains($0) && verdicts[$0] == nil", "verdicts[$0] == nil", "check_lessons", False),
+    ("recap lines keep repeats", L, " && seen.insert($0.lowercased()).inserted }.suffix(12))", " }.suffix(12))", "check_lessons", False),
+    ("lines checked in the call asked again at hang-up", J, "let ask = lines.filter { known[$0] == nil && early[$0] == nil }",
+     "let ask = lines.filter { known[$0] == nil }", "check_judge", False),
+    ("fixes from the call never reach the recap", J, "guard let fix = (known[line] ?? early[line]) ?? nil else { return nil }",
+     "guard let fix = known[line] ?? nil else { return nil }", "check_judge", False),
+    ("not sure lines from the call not counted", J, "let unsure = reviewed.unsure + ahead.filter(doubted.contains).count",
+     "let unsure = reviewed.unsure", "check_judge", False),
+    ("clean lines from the call not kept", J, "for line in ask + ahead where", "for line in ask where", "check_judge", False),
 ]
 
 # Mutations a check can't catch yet: name -> "reason (date)". Empty since 9 Oct 2026.
