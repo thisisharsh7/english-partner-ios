@@ -272,6 +272,16 @@ enum Persona {
         return options.filter { $0 != last }.randomElement()!
     }
 
+    /// Dummy lines for the voice warm-up at call start (CallEngine.warmVoiceLengths; speed_budget.md 3): one per
+    /// size her spoken pieces come in (Brain.cut: a 3-word clause, a 6-word one, the first piece's 10-word cap, a
+    /// later piece's 14), each a single piece. Synthesised and thrown away: never played, shown or sent to a brain.
+    static let voiceWarmUps = [
+        "That sounds nice.",
+        "I like the sound of that.",
+        "Tell me a little more about what you did there.",
+        "It sounds like you had a really good time with your family last weekend.",
+    ]
+
     /// A fixed line (a greeting or an offer) in sentence pieces, split after . ! or ?, so her first word waits
     /// only for the first sentence to be synthesised. The pieces joined with spaces are the line again.
     static func pieces(_ line: String) -> [String] {

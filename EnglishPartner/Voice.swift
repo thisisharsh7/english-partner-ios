@@ -9,6 +9,8 @@ final class Voice {
     var name: String
     /// Kokoro didn't load: the system voice is speaking (the next call tries Kokoro again).
     var isFallback: Bool { manager == nil }
+    /// How many of Persona.voiceWarmUps this voice has synthesised (CallEngine.warmVoiceLengths).
+    var warmedLengths = 0
 
     private init(manager: KokoroAneManager?, name: String) {
         self.manager = manager

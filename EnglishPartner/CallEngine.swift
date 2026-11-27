@@ -639,6 +639,33 @@ final class CallEngine {
     /// The start screen or the Welcome sheet is loading the call (`warmUp`).
     var isWarming: Bool { warming != nil }
 
+    private var voiceWarming: Task<Void, Never>?
+
+    /// The voice's first run at a new length is slow (2.4 s on the Mac after install; speed_budget.md 3), and
+    /// `warmUp` runs one length only. So while she says a fixed line (the greeting first), once its pieces are
+    /// made, a dummy piece of each size her replies come in (Persona.voiceWarmUps) is synthesised and thrown
+    /// away, once per loaded voice. Skipped like `warmUp` on a hot phone, and with the system voice (nothing to
+    /// warm). It stops when the learner is heard or she starts a reply, and carries on at her next fixed line.
+    private func warmVoiceLengths() {
+        guard let voice, !voice.isFallback, voiceWarming == nil, inCall, voice.warmedLengths < Persona.voiceWarmUps.count,
+              ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue else { return }
+        let speed = self.speed
+        voiceWarming = Task { [weak self] in
+            let t0 = Date()
+            var times: [String] = []
+            for text in Persona.voiceWarmUps.dropFirst(voice.warmedLengths) {
+                guard let self, self.inCall, !self.hearing, self.phase != .thinking else { break }
+                let t = Date()
+                guard (try? await voice.synthesize(text, speed: speed)) != nil else { break }
+                voice.warmedLengths += 1
+                times.append(String(format: "%d words %.2f s", text.split(separator: " ").count, Date().timeIntervalSince(t)))
+            }
+            print(String(format: "timing: voice warm-up %.2f s while she speaks (%@; %d of %d lengths done)", Date().timeIntervalSince(t0),
+                         times.joined(separator: ", "), voice.warmedLengths, Persona.voiceWarmUps.count))
+            self?.voiceWarming = nil
+        }
+    }
+
     /// Smoothed mic level for the meter, updated at most ~15 times a second.
     private var lastLoud = Date.distantPast
     private func updateLevel(_ rms: Double) {
@@ -1887,6 +1914,7 @@ final class CallEngine {
                 said.append(text)
             }
             guard !Task.isCancelled, let self else { return }
+            self.warmVoiceLengths()  // her pieces are made: the voice is free while they play
             if hints, !said.isEmpty { self.prepareHints(for: said.joined(separator: " ")) }
             while !Task.isCancelled, audio.isSpeaking { try? await Task.sleep(for: .milliseconds(100)) }
             if !Task.isCancelled {

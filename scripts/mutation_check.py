@@ -300,6 +300,9 @@ MUTATIONS = [
     ("not sure lines from the call not counted", J, "let unsure = reviewed.unsure + ahead.filter(doubted.contains).count",
      "let unsure = reviewed.unsure", "check_judge", False),
     ("clean lines from the call not kept", J, "for line in ask + ahead where", "for line in ask where", "check_judge", False),
+    # Added with the voice warm-up at several lengths (speed_budget.md 3).
+    ("the voice warm-up skips a length", "EnglishPartner/Persona.swift",
+     '        "Tell me a little more about what you did there.",\n', "", "check_lessons", False),
 ]
 
 # Mutations a check can't catch yet: name -> "reason (date)". Empty since 9 Oct 2026.

@@ -8,7 +8,7 @@ import Foundation
 @main
 struct CheckLessons {
     static var failures = 0, checks = 0
-    static let minChecks = 32880  // the cases this file has today; raise it when adding some
+    static let minChecks = 32882  // the cases this file has today; raise it when adding some
 
     static func expect(_ ok: Bool, _ what: String, line: Int = #line) {
         checks += 1
@@ -1585,6 +1585,10 @@ struct CheckLessons {
                 return out
             }
             expect(brainPieces("Nice, I like that a lot. Do you?") == ["Nice, I like that a lot.", "Do you?"], "brain-like pieces")
+            // The voice warm-up's dummy lines (speed_budget.md 3): one per size her pieces come in, each one piece.
+            expect(Persona.voiceWarmUps.map { $0.split(separator: " ").count } == [3, 6, 10, 14], "voice warm-up: a line per piece size")
+            expect(Persona.voiceWarmUps.allSatisfy { Persona.pieces($0) == [$0] && !$0.contains(",") && !Brain.unsafe($0) },
+                   "voice warm-up: each line is one plain piece")
             let breaks = (try? String(contentsOfFile: "tests/coach/breaks.tsv", encoding: .utf8)) ?? ""
             let rows = breaks.split(separator: "\n").map { $0.split(separator: "\t", omittingEmptySubsequences: false).map(String.init) }
             expect(rows.count == 21 && rows.allSatisfy { $0.count == 5 }, "tests/coach/breaks.tsv: 21 rows of 5 fields")
