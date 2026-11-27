@@ -59,6 +59,8 @@ final class LlamaBrain: SpeakingBrain, @unchecked Sendable {
     /// (after the learner's turn at `userAt`) or a line from `said`.
     private enum LastLine { case reply(userAt: Int, replyAt: Int), said(at: Int) }
     private var lastLine: LastLine?
+    /// The first spoken piece's word cap (Brain.cut): Brain.smarterFirstCap for Smarter.
+    private let firstCap: Int
     /// Replies asked for again because they began like an earlier one (the practice log's count).
     private let echoRetries = Tally()
     func takeEchoRetries() -> Int { echoRetries.take() }
@@ -68,8 +70,9 @@ final class LlamaBrain: SpeakingBrain, @unchecked Sendable {
     /// In a `lesson` she plays its scene: lesson instructions, no generic example turns, and the
     /// lesson's opener as `greeting`.
     init(modelPath: String, name: String, goal: String? = nil, greeting: String, lesson: Lesson? = nil, contextSize: Int32 = 4096,
-         thinkingModel: Bool = false) throws {
+         thinkingModel: Bool = false, firstCap: Int = Brain.firstCap) throws {
         self.contextSize = contextSize
+        self.firstCap = firstCap
         self.goal = goal
         replyStart = "<|im_start|>assistant\n" + (thinkingModel ? "<think>\n\n</think>\n\n" : "")
         llama_backend_init()
@@ -216,7 +219,7 @@ final class LlamaBrain: SpeakingBrain, @unchecked Sendable {
                     said = full
                     break
                 }
-                while let cut = Brain.cut(String(full.dropFirst(said.count)), first: first) {
+                while let cut = Brain.cut(String(full.dropFirst(said.count)), first: first, firstCap: firstCap) {
                     let chunk = String(full.dropFirst(said.count).prefix(cut))
                     said += chunk
                     first = false

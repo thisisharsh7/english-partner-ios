@@ -480,8 +480,12 @@ final class Brain {
         return nil
     }
 
+    /// The most words the first spoken piece waits for when no comma or sentence end comes: 10, and 6 for the
+    /// Smarter brain, where each token takes about 0.1 s (speed_budget.md 4). Later pieces: 14.
+    static let firstCap = 10, smarterFirstCap = 6
+
     /// Where to cut the next spoken piece out of `buf`, or nil to wait for more text.
-    static func cut(_ buf: String, first: Bool) -> Int? {
+    static func cut(_ buf: String, first: Bool, firstCap: Int = Brain.firstCap) -> Int? {
         let chars = Array(buf)
         let words = { (n: Int) in String(chars[0..<n]).split(separator: " ").count }
         for (i, c) in chars.enumerated() where i + 1 < chars.count && chars[i + 1] == " " {
@@ -489,7 +493,7 @@ final class Brain {
             if ",;:".contains(c) && words(i + 1) >= (first ? 3 : 6) { return i + 1 }
         }
         let n = buf.split(separator: " ").count
-        if n > (first ? 10 : 14), let lastSpace = buf.lastIndex(of: " ") {
+        if n > (first ? firstCap : 14), let lastSpace = buf.lastIndex(of: " ") {
             return buf.distance(from: buf.startIndex, to: lastSpace)
         }
         return nil

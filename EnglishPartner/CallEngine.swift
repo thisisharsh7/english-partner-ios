@@ -453,7 +453,9 @@ final class CallEngine {
                     do {
                         // `-forceSmarterFail YES` makes the load throw, to test the fall back on the phone.
                         if UserDefaults.standard.bool(forKey: "forceSmarterFail") { throw CocoaError(.fileReadCorruptFile) }
-                        llamaBrain = try await Task.detached { try LlamaBrain(modelPath: path, name: name, goal: brainNote, greeting: greeting) }.value
+                        llamaBrain = try await Task.detached {
+                            try LlamaBrain(modelPath: path, name: name, goal: brainNote, greeting: greeting, firstCap: Brain.smarterFirstCap)
+                        }.value
                         brain = llamaBrain
                         usingSmarter = true
                     } catch {

@@ -8,7 +8,7 @@ import Foundation
 @main
 struct CheckLessons {
     static var failures = 0, checks = 0
-    static let minChecks = 32882  // the cases this file has today; raise it when adding some
+    static let minChecks = 32890  // the cases this file has today; raise it when adding some
 
     static func expect(_ ok: Bool, _ what: String, line: Int = #line) {
         checks += 1
@@ -1585,6 +1585,24 @@ struct CheckLessons {
                 return out
             }
             expect(brainPieces("Nice, I like that a lot. Do you?") == ["Nice, I like that a lot.", "Do you?"], "brain-like pieces")
+            // The first piece's word cap (speed_budget.md 4): 10 words, 6 for Smarter; commas, sentence ends and
+            // later pieces are cut as before. The text grows a word at a time, as a brain streams it.
+            let count = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
+                         "thirteen", "fourteen", "fifteen"]
+            let words = { (n: Int) in count.prefix(n).joined(separator: " ") }
+            let pieceAt = { (n: Int, first: Bool, cap: Int) in Brain.cut(words(n), first: first, firstCap: cap).map { String(words(n).prefix($0)) } }
+            expect(Brain.firstCap == 10 && Brain.smarterFirstCap == 6, "first piece: 10 words, 6 for Smarter")
+            expect(Brain.cut(words(10), first: true) == nil && Brain.cut(words(11), first: true).map { String(words(11).prefix($0)) } == words(10),
+                   "first piece: cut at ten words when the eleventh comes")
+            expect(pieceAt(6, true, Brain.smarterFirstCap) == nil && pieceAt(7, true, Brain.smarterFirstCap) == words(6),
+                   "first piece: Smarter's is cut at six words when the seventh comes")
+            expect(pieceAt(14, false, Brain.smarterFirstCap) == nil && pieceAt(15, false, Brain.smarterFirstCap) == words(14),
+                   "first piece: later pieces still wait for fourteen words")
+            for cap in [Brain.firstCap, Brain.smarterFirstCap] {
+                expect(Brain.cut("Well I think, yes", first: true, firstCap: cap) == 13 && Brain.cut("Yes, I do", first: true, firstCap: cap) == nil,
+                       "first piece (cap \(cap)): a comma after three words cuts, an earlier one doesn't")
+                expect(Brain.cut("Sure. And", first: true, firstCap: cap) == 5, "first piece (cap \(cap)): a sentence end cuts")
+            }
             // The voice warm-up's dummy lines (speed_budget.md 3): one per size her pieces come in, each one piece.
             expect(Persona.voiceWarmUps.map { $0.split(separator: " ").count } == [3, 6, 10, 14], "voice warm-up: a line per piece size")
             expect(Persona.voiceWarmUps.allSatisfy { Persona.pieces($0) == [$0] && !$0.contains(",") && !Brain.unsafe($0) },
