@@ -307,6 +307,19 @@ final class Brain {
         }
     }
 
+    /// The learner started talking: prewarm again, in case the system unloaded the model during her line or a
+    /// long turn (speed_budget.md 5). After a pending cut of the history and any reply still stopping
+    /// (`interrupted` and `restart` swap the session and prewarm the new one themselves), so the session asked
+    /// is the one the next reply uses.
+    func learnerTalking() {
+        let earlier = cutting, reply = current
+        Task {
+            await earlier?.value
+            await reply?.task?.value
+            self.session.prewarm()
+        }
+    }
+
     /// Thrown by `stream` before anything is said when the reply begins with words from one of her
     /// recent replies.
     private struct Echo: Error { let line: String }

@@ -1817,7 +1817,10 @@ final class CallEngine {
         disarmLadder()
         ladderHeld = waiting
         guard let audio else { return }
-        defer { reviewAhead(learnerTalking: true) }  // after anything of hers has been stopped
+        defer {  // after anything of hers has been stopped
+            brain?.learnerTalking()
+            reviewAhead(learnerTalking: true)
+        }
         showPartial = true
         // Talking over the hint clip (repeating it): the clip stops, nothing of hers is cut.
         if hintPlaying {

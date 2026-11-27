@@ -18,10 +18,14 @@ protocol SpeakingBrain: AnyObject {
     /// Replies asked for again since the last call to this because they began like an earlier one
     /// (Echo retry), for the practice log; then back to 0.
     func takeEchoRetries() -> Int
+    /// The learner started talking, so a reply will be wanted soon: a brain the system may have unloaded gets
+    /// ready again (Apple's model). Nothing to do for a brain in the app's own memory.
+    func learnerTalking()
 }
 
 extension SpeakingBrain {
     func takeEchoRetries() -> Int { 0 }
+    func learnerTalking() {}
 }
 
 extension Brain {
