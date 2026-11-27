@@ -4,7 +4,7 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 26 Nov 2026 ("Where things stand, 21 Nov" below; the dated sections after it hold the details).
+Last updated: 27 Nov 2026 ("Where things stand, 21 Nov" below; the dated sections after it hold the details).
 
 ## Where things stand, 21 Nov
 
@@ -30,6 +30,36 @@ Last updated: 26 Nov 2026 ("Where things stand, 21 Nov" below; the dated section
   4. App Privacy Report: a few days of use, then check Saybol's network activity shows only Hugging Face on
      download days (README "Privacy").
   5. TestFlight: `scripts/testflight.sh`, with the texts in docs/testflight.md.
+
+## Voice warm-up lengths, Smarter's first piece, Apple prewarm (27 Nov; speed_budget.md 3-5, Speed optimisations 3 to 5)
+
+- Voice warm-up (3): `warmUp` on the start screen still runs one line. `CallEngine.warmVoiceLengths` adds, while
+  she says a fixed line (the greeting first, once its pieces are made), a dummy piece of each size her replies
+  come in (`Persona.voiceWarmUps`: 3, 6, 10 and 14 words, the sizes `Brain.cut` makes), synthesised and thrown
+  away, once per loaded voice (`Voice.warmedLengths`). Skipped on a hot phone (thermal state serious, as
+  `warmUp`) and with the system voice; it stops when the learner is heard or she starts a reply and carries on at
+  her next fixed line. `warmUp`'s other skips (before the first download, no brain yet) can't be true in a call.
+  Logs `timing: voice warm-up N s while she speaks (3 words N s, ...; N of 4 lengths done)`. Kokoro's calls
+  run one at a time, so a reply's first piece can wait for a dummy still being made.
+- Smarter's first piece (4): `Brain.cut(_:first:firstCap:)`, `Brain.firstCap` 10 and `Brain.smarterFirstCap` 6;
+  CallEngine gives the Smarter `LlamaBrain` 6. Standard and Basic keep 10; commas (3+ words), sentence ends and
+  later pieces (14) are unchanged.
+- Apple prewarm (5): `SpeakingBrain.learnerTalking()`, called in `CallEngine.learnerStarted`. `Brain` calls
+  `session.prewarm()` (as its init, `restart` and `interrupted` do) after any pending cut of the history, so the
+  session asked is the one the next reply uses; a Qwen brain does nothing. The other half of 5 (shorter lesson
+  instructions) wasn't asked for and isn't done.
+- Checks: check_lessons +10 (floor 32890: a warm-up line per piece size, each one plain piece; the first piece at
+  ten words, Smarter's at six, later pieces at fourteen, commas and sentence ends at both caps). Mutations "the
+  voice warm-up skips a length", "Smarter's first piece waits for ten words" KILLED. Compiles. The warm-up task
+  and the prewarm call have no check of their own beyond the compile.
+- Mac (27 Nov): `brain_pick.first_piece_words` gives Qwen3 4B six words and the others ten, used by
+  `Brain.stream_sentences`; test_brain_pick +6 (18), mutation "Qwen3 4B's first piece waits for ten words" KILLED.
+  Not ported: the voice warm-up (the slow first run per length was measured on Kokoro's CoreML build; nothing
+  says MLX Kokoro has it, and it can't be measured here without loading the model) and the prewarm (no Apple
+  model on the Mac).
+- **Not tried on the phone; nothing here was timed.** To look at: the `voice warm-up` line on a first call after
+  install, whether a 6-word first piece sounds choppy on Smarter, and "timing: brain first token" on Standard
+  after a long learner turn.
 
 ## Recap during the call (26 Nov; speed_budget.md 2, Speed optimisation 2)
 
@@ -1502,9 +1532,9 @@ Standard ~1.0 s (0.7-1.4), Basic ~1.0 s (0.7-1.3), Smarter ~2.0 s (1.6-2.5): all
 Felt from when the learner stops (adding the 1.0-1.8 s wait): Standard and Basic 2.0-2.8 s,
 Smarter 3.0-3.8 s. Recap: Standard borderline at 12 lines, Basic and Smarter over 8 s.
 Replies already stream: the first piece is cut at the first comma after 3+ words, any sentence end,
-or 10 words, and is spoken while the rest is written.
+or 10 words (6 on Smarter since 27 Nov), and is spoken while the rest is written.
 
-Top optimisations (the owner chose 2 to 5 on 26 Nov; 1 not built):
+Top optimisations (the owner chose 2 to 5; built 26-27 Nov, untried on the phone; 1 not built):
 1. Start her reply during the wait: when Smart Turn says finished and the words end a sentence,
    run the brain and voice the first piece at the first quiet chunk, play it when the turn ends,
    throw it away (Qwen: roll the cache back as `interrupted` does) if the learner goes on. Hides up
@@ -1514,11 +1544,13 @@ Top optimisations (the owner chose 2 to 5 on 26 Nov; 1 not built):
    Built 26 Nov for Standard ("Recap during the call" above); Basic and Smarter still check at hang-up.
    The rest was already there: the recap uses Qwen3-4B when the call does, and `LlamaBrain.answer` is
    greedy. The placeholder stays.
-3. Voice warm-up at call start: synthesize a few silent dummy pieces of different lengths while the
-   greeting plays (the first run of a new length after install took 2.4 s on the Mac).
-4. Smarter only: cut the first piece at 6 words instead of 10 (each token is ~0.1 s at 10 tok/s).
-5. Apple: call `prewarm()` again when the learner starts talking, in case the model was unloaded
-   during a long turn; shorter lesson instructions shorten the Qwen restart (already hidden).
+3. ~~Voice warm-up at call start: synthesize a few silent dummy pieces of different lengths while the
+   greeting plays (the first run of a new length after install took 2.4 s on the Mac).~~ Built 27 Nov.
+4. ~~Smarter only: cut the first piece at 6 words instead of 10 (each token is ~0.1 s at 10 tok/s).~~
+   Built 27 Nov.
+5. ~~Apple: call `prewarm()` again when the learner starts talking, in case the model was unloaded
+   during a long turn~~ (built 27 Nov); shorter lesson instructions shorten the Qwen restart (already
+   hidden; not done).
 
 ## In progress
 

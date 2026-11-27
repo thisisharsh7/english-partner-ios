@@ -3,6 +3,12 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 27 Nov 2026
+
+- Three small speed changes, none tried on the phone yet: Maya's voice gets ready for short and long lines while
+  she greets you, the Smarter brain starts speaking after six words instead of ten, and the Standard brain is
+  woken again when you start talking. Mac: Qwen3 4B also starts speaking after six words.
+
 ## 26 Nov 2026
 
 - With the Standard brain, the tips after a call are ready sooner: your lines are checked a few at a time while
