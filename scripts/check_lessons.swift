@@ -8,7 +8,7 @@ import Foundation
 @main
 struct CheckLessons {
     static var failures = 0, checks = 0
-    static let minChecks = 32890  // the cases this file has today; raise it when adding some
+    static let minChecks = 32905  // the cases this file has today; raise it when adding some
 
     static func expect(_ ok: Bool, _ what: String, line: Int = #line) {
         checks += 1
@@ -802,6 +802,25 @@ struct CheckLessons {
         tipped.note = nil
         tipped.lesson = CallRecap.LessonPart(lesson: tmay, completed: false, goalsMet: [], next: nil, nextDeclined: false)
         expect(tipped.noteLine == nil, "no tip with Next time goals")
+        // Speaking pace (SpeakingPace): words over spoken seconds, rounded to five, only with enough speech.
+        expect(SpeakingPace.wordsPerMinute(words: 120, seconds: 60) == 120, "pace: 120 words in a minute")
+        expect(SpeakingPace.wordsPerMinute(words: 97, seconds: 60) == 95 && SpeakingPace.wordsPerMinute(words: 98, seconds: 60) == 100,
+               "pace: rounded to five")
+        expect(SpeakingPace.wordsPerMinute(words: 50, seconds: 30) == 100, "pace: at both floors")
+        expect(SpeakingPace.wordsPerMinute(words: 49, seconds: 30) == nil, "pace: under 50 words, no number")
+        expect(SpeakingPace.wordsPerMinute(words: 60, seconds: 29.9) == nil, "pace: under 30 s spoken, no number")
+        expect(SpeakingPace.wordsPerMinute(words: 0, seconds: 0) == nil, "pace: nothing said")
+        expect(SpeakingPace.wordsPerMinute(words: 260, seconds: 60) == nil, "pace: 260 a minute means undercounted seconds")
+        expect(SpeakingPace.wordsPerMinute(words: 50, seconds: 120) == nil, "pace: 25 a minute means miscounted words or seconds")
+        expect(SpeakingPace.wordsPerMinute(words: 220, seconds: 60) == 220 && SpeakingPace.wordsPerMinute(words: 80, seconds: 120) == 40,
+               "pace: the ends of the plausible range show")
+        expect(SpeakingPace.line(words: 97, seconds: 60) == "About 95 words a minute while you were speaking.", "pace: the line")
+        expect(SpeakingPace.line(words: 20, seconds: 60) == nil, "pace: no line for little speech")
+        for (w, s) in [(50, 30.0), (97, 60.0), (220, 60.0), (300, 200.0)] {
+            let text = SpeakingPace.line(words: w, seconds: s) ?? ""
+            expect(!text.isEmpty && text.count <= 50 && !["slow", "fast", "good", "great", "too", "!"].contains { text.lowercased().contains($0) },
+                   "pace: one line at 375 pt, no judgement word: \(text)")
+        }
         // "How did your interview go?" (moats_when_code_is_cheap.md 6.5): a finished interview lesson only, opt-in mailto.
         expect(tipped.interviewFeedback == nil, "feedback: not after an unfinished interview lesson")
         tipped.lesson = CallRecap.LessonPart(lesson: tmay, completed: true, goalsMet: [], next: nil, nextDeclined: false)

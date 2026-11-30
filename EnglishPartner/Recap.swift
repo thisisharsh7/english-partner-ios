@@ -43,7 +43,7 @@ struct TurnTally: Equatable {
 
 /// One note on how the learner spoke, measured from their lines in code (recap_feedback_quality.md
 /// P5): restarts, then fillers, then (interview and exam lessons) answer length. Never a score or a
-/// judgement word; at most one line. Pace is left out until speaking seconds are trusted.
+/// judgement word; at most one line. Pace is its own line (SpeakingPace).
 enum SpeechHabits {
     struct Fillers: Equatable {
         var like = 0, um = 0, other = 0
@@ -129,6 +129,27 @@ enum SpeechHabits {
         if median < 8 { return "Most answers were short. In an interview, add one example." }
         if let longest = counts.last, longest >= 90 { return "Your longest answer ran \(longest) words. Try three sentences: now, before, next." }
         return nil
+    }
+}
+
+/// Speaking pace for the recap (recap_feedback_quality.md P5, left out there until speaking seconds counted
+/// soft syllables): the learner's words over the seconds their voice was heard (TurnGate.speakingSeconds, so
+/// pauses between words and turns aren't in it), rounded to five. A number only, never "slow" or "fast":
+/// the note gives no range to judge against. Nil for little speech, where one short turn swings it, and
+/// for a rate nobody speaks at, which means the seconds or the words were miscounted.
+enum SpeakingPace {
+    static let minWords = 50
+    static let minSeconds = 30.0
+    static let plausible = 40...220
+
+    static func wordsPerMinute(words: Int, seconds: Double) -> Int? {
+        guard words >= minWords, seconds >= minSeconds else { return nil }
+        let rate = Int((Double(words) * 60 / seconds / 5).rounded()) * 5
+        return plausible.contains(rate) ? rate : nil
+    }
+
+    static func line(words: Int, seconds: Double) -> String? {
+        wordsPerMinute(words: words, seconds: seconds).map { "About \($0) words a minute while you were speaking." }
     }
 }
 

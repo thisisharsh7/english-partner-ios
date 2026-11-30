@@ -306,6 +306,12 @@ MUTATIONS = [
     # Added with Smarter's shorter first piece (speed_budget.md 4).
     ("Smarter's first piece waits for ten words", "EnglishPartner/Brain.swift", "if n > (first ? firstCap : 14)",
      "if n > (first ? Self.firstCap : 14)", "check_lessons", False),
+    # Added with the recap's speaking pace (recap_feedback_quality.md P5).
+    ("pace shown for little speech", "EnglishPartner/Recap.swift",
+     "guard words >= minWords, seconds >= minSeconds else { return nil }", "guard seconds > 0 else { return nil }",
+     "check_lessons", False),
+    ("pace shows a rate nobody speaks at", "EnglishPartner/Recap.swift", "return plausible.contains(rate) ? rate : nil",
+     "return rate", "check_lessons", False),
 ]
 
 # Mutations a check can't catch yet: name -> "reason (date)". Empty since 9 Oct 2026.
