@@ -312,6 +312,9 @@ MUTATIONS = [
      "check_lessons", False),
     ("pace shows a rate nobody speaks at", "EnglishPartner/Recap.swift", "return plausible.contains(rate) ? rate : nil",
      "return rate", "check_lessons", False),
+    ("pace counts her words too", "EnglishPartner/Recap.swift",
+     "let words = transcript.filter(\\.fromLearner).reduce(0) { $0 + $1.text.split(separator: \" \").count }",
+     "let words = transcript.reduce(0) { $0 + $1.text.split(separator: \" \").count }", "check_lessons", False),
 ]
 
 # Mutations a check can't catch yet: name -> "reason (date)". Empty since 9 Oct 2026.

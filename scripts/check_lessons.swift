@@ -8,7 +8,7 @@ import Foundation
 @main
 struct CheckLessons {
     static var failures = 0, checks = 0
-    static let minChecks = 32905  // the cases this file has today; raise it when adding some
+    static let minChecks = 32912  // the cases this file has today; raise it when adding some
 
     static func expect(_ ok: Bool, _ what: String, line: Int = #line) {
         checks += 1
@@ -821,6 +821,23 @@ struct CheckLessons {
             expect(!text.isEmpty && text.count <= 50 && !["slow", "fast", "good", "great", "too", "!"].contains { text.lowercased().contains($0) },
                    "pace: one line at 375 pt, no judgement word: \(text)")
         }
+        var paced = CallRecap(voiceId: "af_heart", name: "Maya", seconds: 300, spoken: 60)
+        let twenty = Array(repeating: "word", count: 20).joined(separator: " ")
+        paced.transcript = (0..<5).flatMap { _ in [CallRecap.Turn(fromLearner: false, text: twenty), CallRecap.Turn(fromLearner: true, text: twenty)] }
+        expect(paced.paceLine == "About 100 words a minute while you were speaking.", "pace: the learner's words only, not hers")
+        expect(paced.noteLine == paced.paceLine, "pace: the note line in free talk with nothing else to say")
+        paced.note = "You said “like” 9 times. A short pause works better."
+        expect(paced.noteLine == paced.note, "pace: the speaking note comes first")
+        paced.note = nil
+        paced.upgrade = "Now I build apps."
+        expect(paced.noteLine == nil, "pace: not with the upgrade card")
+        paced.upgrade = nil
+        paced.lesson = CallRecap.LessonPart(lesson: tmay, completed: true, goalsMet: [], next: nil, nextDeclined: false)
+        expect(paced.noteLine == tmay.tip, "pace: the lesson's tip comes first")
+        paced.lesson = CallRecap.LessonPart(lesson: cafe, completed: true, goalsMet: [], next: nil, nextDeclined: false)
+        expect(paced.noteLine == paced.paceLine, "pace: a lesson with no tip shows it")
+        paced.lesson = CallRecap.LessonPart(lesson: cafe, completed: false, goalsMet: [], next: nil, nextDeclined: false)
+        expect(paced.noteLine == nil, "pace: not with Next time goals")
         // "How did your interview go?" (moats_when_code_is_cheap.md 6.5): a finished interview lesson only, opt-in mailto.
         expect(tipped.interviewFeedback == nil, "feedback: not after an unfinished interview lesson")
         tipped.lesson = CallRecap.LessonPart(lesson: tmay, completed: true, goalsMet: [], next: nil, nextDeclined: false)

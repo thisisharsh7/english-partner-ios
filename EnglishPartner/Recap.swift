@@ -258,12 +258,18 @@ struct CallRecap: Identifiable {
         }
     }
 
-    /// The one line under the cards: the speaking note, else the lesson's tip when there's no upgrade
-    /// card and no "Next time" goals (details budget: 2 cards and 1 line).
+    /// The learner's pace over this recap's lines and speaking time (SpeakingPace); nil for little speech.
+    var paceLine: String? {
+        let words = transcript.filter(\.fromLearner).reduce(0) { $0 + $1.text.split(separator: " ").count }
+        return SpeakingPace.line(words: words, seconds: spoken)
+    }
+
+    /// The one line under the cards: the speaking note, else the lesson's tip, else the pace, the last two
+    /// only when there's no upgrade card and no "Next time" goals (details budget: 2 cards and 1 line).
     var noteLine: String? {
         if let note { return note }
         guard upgrade == nil, nextTime.isEmpty else { return nil }
-        return lesson?.lesson.tip
+        return lesson?.lesson.tip ?? paceLine
     }
 
     /// At most 2 cards on the screen (pairs, or one pair and the upgrade); the rest show under their line
