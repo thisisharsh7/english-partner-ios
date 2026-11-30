@@ -2,8 +2,9 @@ import SwiftUI
 
 /// The drawn half of a coach mark (Coach.swift has the rule): a rough loop round the target button
 /// and an arrow down from the sign, laid out from anchor preferences. It stays between the sign and
-/// the control bar, so it never reaches her face (hand_drawn_coach_marks.md 3).
-enum CoachPart: Hashable { case hint, mic, sign }
+/// the control bar, so it never reaches her face (hand_drawn_coach_marks.md 3). Mark C's target (the gear)
+/// is above its sign, at the far corner: the loop alone, no arrow (it would cross the faces row and the room).
+enum CoachPart: Hashable { case hint, mic, gear, sign }
 
 struct CoachTargets: PreferenceKey {
     static var defaultValue: [CoachPart: Anchor<CGRect>] = [:]
@@ -88,8 +89,8 @@ struct CoachOverlay: View {
 
     var body: some View {
         GeometryReader { geo in
-            if let kind, let t = anchors[kind == .hint ? .hint : .mic], let s = anchors[.sign] {
-                CoachStrokes(target: geo[t], sign: geo[s], seed: kind == .hint ? 1 : 2)
+            if let kind, let t = anchors[Self.part(kind)], let s = anchors[.sign] {
+                CoachStrokes(target: geo[t], sign: geo[s], seed: Self.seed(kind))
                     .trim(from: 0, to: progress)
                     .stroke(.white.opacity(0.9), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
                     .shadow(color: .black.opacity(0.5), radius: 4)
@@ -98,5 +99,21 @@ struct CoachOverlay: View {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    static func part(_ kind: Coach.Kind) -> CoachPart {
+        switch kind {
+        case .hint: .hint
+        case .talkOver: .mic
+        case .remembers: .gear
+        }
+    }
+
+    static func seed(_ kind: Coach.Kind) -> UInt64 {
+        switch kind {
+        case .hint: 1
+        case .talkOver: 2
+        case .remembers: 3
+        }
     }
 }

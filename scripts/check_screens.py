@@ -36,7 +36,7 @@ def screens(*args, phone="ok", out=None):
 source = open(os.path.join(ROOT, "EnglishPartner", "Fixture.swift")).read()
 enum = source[source.index("enum Fixture"):source.index("static let key")]
 names = [raw or case for case, raw in re.findall(r'^    case (\w+)(?: = "([a-z-]+)")?', enum, re.M)]
-check(len(names) == 9 and "start-returning" in names and "remembered" in names, f"Fixture.swift names: {names}")
+check(len(names) == 10 and "start-returning" in names and "remembered" in names, f"Fixture.swift names: {names}")
 
 check(subprocess.run(["bash", "-n", SCRIPT]).returncode == 0, "screens.sh parses")
 rc, out = screens("--help", phone="absent")

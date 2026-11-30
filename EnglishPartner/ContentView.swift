@@ -175,12 +175,23 @@ struct ContentView: View {
         // Back on the start screen (after any recap) from the first call that got as far as her
         // greeting, with the models downloaded: the offline promise, once.
         .onChange(of: call.inCall || call.recap != nil) { _, busy in
+            guard !busy else { return }
             let defaults = UserDefaults.standard
-            guard !busy, !call.lines.isEmpty, !CallEngine.firstDownloadNeeded,
-                  !defaults.bool(forKey: Self.offlineNoteKey) else { return }
-            if case .failed = call.phase { return }
-            defaults.set(true, forKey: Self.offlineNoteKey)
-            offlineNote = true
+            var failed = false
+            if case .failed = call.phase { failed = true }
+            if !failed, !call.lines.isEmpty, !CallEngine.firstDownloadNeeded, !defaults.bool(forKey: Self.offlineNoteKey) {
+                defaults.set(true, forKey: Self.offlineNoteKey)
+                offlineNote = true
+            }
+            coachMoment(.startScreen)  // mark C; never on the offline note's visit (it holds the slot)
+        }
+        // At launch too, once the start screen has settled.
+        .task {
+            try? await Task.sleep(for: .seconds(1))
+            coachMoment(.startScreen)
+        }
+        .onChange(of: showSettings) { _, open in
+            if open, call.coach == .remembers { call.coach = nil }
         }
         // One recap after a lesson or a free-talk call; the free-talk one asks about tips the first time.
         .fullScreenCover(item: $call.recap, onDismiss: { call.stopClip(); call.safetyCard = nil }) { recap in
@@ -221,6 +232,7 @@ struct ContentView: View {
     /// and what they're practising for, then offers "Tune to your voice", each once and skippable.
     private func startCall(practise: Lesson? = nil) {
         call.recap = nil
+        if call.coach == .remembers { call.coach = nil }
         videoMode = true
         let go = { Task { await call.start(practise: practise) } }
         let defaults = UserDefaults.standard
@@ -269,6 +281,11 @@ struct ContentView: View {
                 dock
             }
         }
+        .overlayPreferenceValue(CoachTargets.self) { anchors in
+            if coachStrokes, call.coach == .remembers {
+                CoachOverlay(kind: .remembers, anchors: anchors, progress: coachDraw)
+            }
+        }
         .contentShape(.rect)
         // Settings slide up from the bottom, so a swipe up anywhere here opens them too.
         .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { g in
@@ -300,6 +317,7 @@ struct ContentView: View {
             .buttonStyle(PressStyle())
             // Dark glass without the interactive press glow, which flashed the circle white.
             .glassEffect(.regular.tint(.black.opacity(0.35)), in: .circle)
+            .coachTarget(.gear)
             .accessibilityLabel("Settings")
             .accessibilityValue(call.needsBasic ? "Needs attention" : "")
             .frame(width: 72, alignment: .trailing)
@@ -341,6 +359,8 @@ struct ContentView: View {
                         try? await Task.sleep(for: .seconds(6))
                         withAnimation(.easeInOut(duration: 0.3)) { offlineNote = false }
                     }
+            } else if call.coach == .remembers {
+                coachSign(.remembers)  // mark C borrows the Up next card's slot for one visit
             } else if !call.isLoading, let card = returnCard {
                 ReturnCardView(card: card, start: { startCall(practise: card.lesson) }, edit: { goalSheet = true })
                     .padding(.horizontal, 16)
@@ -727,6 +747,12 @@ struct ContentView: View {
             }
         }
         .task { speechLocales = await Transcriber.supported() }
+        .onAppear {
+            #if DEBUG
+            if Fixture.current != nil { return }
+            #endif
+            Coach.markDone(.remembers)  // found: mark C has nothing left to show
+        }
         .confirmationDialog("Forget everything about you?", isPresented: $confirmForget, titleVisibility: .visible) {
             Button("Forget Everything", role: .destructive) {
                 call.forgetLearner()
@@ -1004,13 +1030,16 @@ struct ContentView: View {
     /// The sign: the normal transient capsule, upright rounded type; only the strokes are hand-drawn.
     /// With strokes it keeps room below for the arrow, so nothing is drawn above the slot.
     private func coachSign(_ kind: Coach.Kind) -> some View {
-        Text(Coach.text(kind))
+        HStack(spacing: 6) {
+            if kind == .remembers { Image(systemName: "gearshape.fill") }  // no arrow reaches the gear: the sign shows it
+            Text(Coach.text(kind))
+        }
             .font(.subheadline).fontDesign(.rounded).foregroundStyle(.white)
             .lineLimit(typeSize.isAccessibilitySize ? 2 : 1).multilineTextAlignment(.center)
             .padding(.horizontal, 14).padding(.vertical, 8)
             .background(.black.opacity(0.55), in: .rect(cornerRadius: 20))
             .coachTarget(.sign)
-            .padding(.bottom, coachStrokes ? 26 : 0)
+            .padding(.bottom, coachStrokes && kind != .remembers ? 26 : 0)
             .padding(.horizontal, 16)
             .transition(.opacity)
             .accessibilityHidden(true)  // the tip was announced, and is the button's hint for this call
@@ -1026,14 +1055,23 @@ struct ContentView: View {
     @discardableResult private func coachMoment(_ moment: Coach.Moment) -> Coach.Kind? {
         let calls = PracticeLogStore.shared.log.calls
         let today = Coach.day(Date())
-        let state = Coach.State(moment: moment, callIndex: call.coachCallIndex,
+        let start = moment == .startScreen
+        if start {
+            #if DEBUG
+            if Fixture.current != nil { return nil }  // test screens set their mark themselves and save nothing
+            #endif
+            guard !call.inCall, call.recap == nil, !showSettings, !tuneBeforeCall else { return nil }
+        }
+        let state = Coach.State(moment: moment, callIndex: start ? calls.count : call.coachCallIndex,
                                 hintsEverOpened: call.hintsOpenedSelf || calls.contains { $0.hintsOpened > 0 },
                                 bargedInEver: call.bargedIn || calls.contains { $0.bargeIns > 0 },
                                 seen: Coach.seen(), lastDay: Coach.lastDay(), today: today,
-                                shownThisCall: call.coachShown != nil, outranked: aboveCoach != nil)
+                                shownThisCall: !start && call.coachShown != nil,
+                                outranked: start ? startSlotTaken : aboveCoach != nil,
+                                remembered: start && somethingRemembered)
         guard let kind = Coach.next(state) else { return nil }
         Coach.markShown(kind, today: today)
-        call.coachShown = kind
+        if !start { call.coachShown = kind }
         print("coach: \(kind.rawValue)")
         if voiceOver {
             // No drawing: the tip once, never over her voice, and never moving focus.
@@ -1053,6 +1091,20 @@ struct ContentView: View {
             if call.coach == kind { call.coach = nil }
         }
         return kind
+    }
+
+    /// The start screen's dock slot is taken by something that outranks mark C: the Basic brain line, an
+    /// error, the offline note, or the call getting ready.
+    private var startSlotTaken: Bool {
+        if case .failed = call.phase { return true }
+        return call.needsBasic || offlineNote || call.isLoading
+    }
+
+    /// What Maya Remembers has at least one line (mark C has something to point at).
+    private var somethingRemembered: Bool {
+        !Remembered.lines(ProgressStore.shared.progress, log: PracticeLogStore.shared.log, facts: .current(), name: name,
+                          title: { LessonCatalog.shared.lesson($0)?.title },
+                          checked: RecapCacheStore.shared.cache.entries.count).isEmpty
     }
 
     private func announceCoach(_ kind: Coach.Kind) {
@@ -1518,6 +1570,9 @@ extension ContentView {
             break
         case .recapLesson, .recapFree, .recapEmpty:
             call.recap = fixture.recap(voiceId: call.voiceId ?? Persona.voices[0].id, name: name)
+        case .coachRemembers:
+            coachDraw = 1
+            call.coach = .remembers
         case .coachHint, .coachMic:
             call.fixtureCall = true
             call.lines = fixture.lines

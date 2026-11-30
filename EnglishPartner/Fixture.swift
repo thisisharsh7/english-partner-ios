@@ -14,6 +14,7 @@ enum Fixture: String, CaseIterable {
     case recapEmpty = "recap-empty"           // free talk with nothing to fix
     case coachHint = "coach-hint"             // in a call: coach mark A round Hint
     case coachMic = "coach-mic"               // in a call: coach mark B round the mic while she talks
+    case coachRemembers = "coach-remembers"   // the start screen: coach mark C round the gear
     case remembered                           // What Maya Remembers with every line
     case rememberedEmpty = "remembered-empty" // What Maya Remembers with nothing kept
 
@@ -38,7 +39,7 @@ enum Fixture: String, CaseIterable {
         print("fixture: \(rawValue)")
     }
 
-    private var full: Bool { self == .startReturning || self == .remembered }
+    private var full: Bool { self == .startReturning || self == .remembered || self == .coachRemembers }
 
     /// `Data()` reads as nil for the string and number keys, which hides a real value underneath.
     private var defaults: [String: Any] {
