@@ -8,7 +8,7 @@ import Foundation
 @main
 struct CheckLessons {
     static var failures = 0, checks = 0
-    static let minChecks = 32912  // the cases this file has today; raise it when adding some
+    static let minChecks = 32923  // the cases this file has today; raise it when adding some
 
     static func expect(_ ok: Bool, _ what: String, line: Int = #line) {
         checks += 1
@@ -1958,6 +1958,21 @@ struct CheckLessons {
             expect(coach(m) { $0.lastDay = cday } == nil, "coach: at most one per day (\(m))")
             expect(coach(m) { $0.lastDay = "2026-10-09" } != nil, "coach: yesterday's mark doesn't block today (\(m))")
         }
+        // Mark C (What Maya Remembers): the start screen after a call, once, only with something remembered.
+        func startMark(call: Int = 1, _ edit: (inout Coach.State) -> Void = { _ in }) -> Coach.Kind? {
+            coach(.startScreen, call: call) { $0.remembered = true; edit(&$0) }
+        }
+        expect(startMark() == .remembers && startMark(call: 9) == .remembers, "coach: the start screen with something remembered shows mark C")
+        expect(coach(.startScreen, call: 1) == nil, "coach: no mark C with nothing remembered")
+        expect(startMark(call: 0) == nil, "coach: no mark C before the first call")
+        expect(startMark { $0.seen = [.remembers] } == nil, "coach: mark C never shows again")
+        expect(startMark { $0.seen = [.hint, .talkOver] } == .remembers, "coach: the call marks' seen flags don't block mark C")
+        expect(startMark { $0.outranked = true } == nil, "coach: mark C waits while the offline note or an error has the slot")
+        expect(startMark { $0.lastDay = cday } == nil && startMark { $0.lastDay = "2026-10-09" } == .remembers,
+               "coach: mark C not on a day another mark showed")
+        expect(startMark { $0.hintsEverOpened = true; $0.bargedInEver = true } == .remembers, "coach: the call marks' never-again rules aren't mark C's")
+        expect(coach(.hintPulse) { $0.remembered = true } == .hint && coach(.longReply) { $0.seen = [.remembers] } == .talkOver,
+               "coach: something remembered changes nothing in a call")
         for kind in Coach.Kind.allCases {
             expect(Coach.text(kind).count <= 24, "coach: sign fits 375 pt: \(Coach.text(kind))")
             expect(!Coach.spoken(kind, name: "Maya").contains("\""), "coach: no quotes in the spoken tip")

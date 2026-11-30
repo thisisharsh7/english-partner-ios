@@ -315,6 +315,16 @@ MUTATIONS = [
     ("pace counts her words too", "EnglishPartner/Recap.swift",
      "let words = transcript.filter(\\.fromLearner).reduce(0) { $0 + $1.text.split(separator: \" \").count }",
      "let words = transcript.reduce(0) { $0 + $1.text.split(separator: \" \").count }", "check_lessons", False),
+    # Added with coach mark C (hand_drawn_coach_marks.md 4).
+    ("mark C shows with nothing remembered", "EnglishPartner/Coach.swift",
+     "return s.seen.contains(.remembers) || !s.remembered || s.callIndex < 1 ? nil : .remembers",
+     "return s.seen.contains(.remembers) || s.callIndex < 1 ? nil : .remembers", "check_lessons", False),
+    ("mark C shows again", "EnglishPartner/Coach.swift",
+     "return s.seen.contains(.remembers) || !s.remembered || s.callIndex < 1 ? nil : .remembers",
+     "return !s.remembered || s.callIndex < 1 ? nil : .remembers", "check_lessons", False),
+    ("mark C shows before the first call", "EnglishPartner/Coach.swift",
+     "return s.seen.contains(.remembers) || !s.remembered || s.callIndex < 1 ? nil : .remembers",
+     "return s.seen.contains(.remembers) || !s.remembered ? nil : .remembers", "check_lessons", False),
 ]
 
 # Mutations a check can't catch yet: name -> "reason (date)". Empty since 9 Oct 2026.
