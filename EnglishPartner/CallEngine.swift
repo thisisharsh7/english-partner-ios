@@ -242,6 +242,8 @@ final class CallEngine {
     private var rephrased = false            // the next arm is after a rephrase/repeat
     private var slowerOnce = false           // the next spoken reply is one speed step slower (not saved)
     private var replayedLast = false         // the last turn was a repeat request answered with her line again
+    private var missedLast = false           // she said "Sorry, I missed that" and no words have come since (MissedTurn)
+    private var missedCount = 0              // times she has said it this call
     /// Waits in this lesson that reached the last rung (for the persona ladder, item 7).
     private(set) var ladderTops = 0
     /// The ladder's last rung: ContentView bounces the bulb when this changes.
@@ -575,6 +577,8 @@ final class CallEngine {
             rephrased = false
             slowerOnce = false
             replayedLast = false
+            missedLast = false
+            missedCount = 0
             ladderTops = 0
             ladderCaption = nil
             ladderTask?.cancel()
@@ -1507,6 +1511,7 @@ final class CallEngine {
                                            words: words, text: text, mayaWords: mayaWords,
                                            held: hold ? !holdFlag.get().isEmpty : nil, now: Date().timeIntervalSinceReferenceDate)
                 let wasEarly = gate.early
+                let voiceBefore = (seconds: gate.speakingSeconds, share: gate.share)  // a no-words drop clears the counts
                 #if DEBUG
                 let levelIn = gate.level
                 var finished: Bool?
@@ -1641,6 +1646,12 @@ final class CallEngine {
                     preRoll = []
                     await transcriber.cancel()
                     await MainActor.run { self.turnIgnored(quiet: why == .quiet, fillers: why == .fillers) }
+                    if why == .noWords {
+                        // Long enough at the learner's level and not one word: she asks for it again (MissedTurn).
+                        let missed = MissedTurn.Turn(words: words.count, seconds: voiceBefore.seconds, share: voiceBefore.share,
+                                                     levelKnown: gate.level != nil, held: hold)
+                        await MainActor.run { self.turnMissed(missed) }
+                    }
                     await transcriber.prewarm()
                 case .endTurn:
                     await transcriber.feed(chunk)
@@ -1687,7 +1698,13 @@ final class CallEngine {
                         }
                     } else {
                         if said.isEmpty { print("ignored a turn (no words from the recogniser)") }
-                        await MainActor.run { self.showPartial = false }
+                        // Her own echo and "umm" have words, so only a turn with none at all can ask (MissedTurn).
+                        let missed = MissedTurn.Turn(words: said.count, seconds: gate.speakingSeconds, share: gate.share,
+                                                     levelKnown: gate.level != nil, held: hold)
+                        await MainActor.run {
+                            self.showPartial = false
+                            self.turnMissed(missed)
+                        }
                     }
                     gate.turnUsed()
                     await transcriber.prewarm()
@@ -1726,6 +1743,27 @@ final class CallEngine {
             resumedTurn = false
             respond(to: prompt, show: false)
         }
+    }
+
+    /// The learner clearly spoke and the recogniser gave no words (MissedTurn.asks): she asks for it again with
+    /// a fixed line, said like a silence-ladder line (no bubble, no hints, not in the brain), so a "say that
+    /// again" after it still replays her last real line and the brain's history is untouched. Never twice in a
+    /// row. The wait for her question starts again from here, with the rungs already fired left fired.
+    /// The voice in the turn isn't added to the speaking time: no words came, and the recap's pace divides by it.
+    private func turnMissed(_ turn: MissedTurn.Turn) {
+        guard inCall, replyTask == nil, audio?.isSpeaking != true, !muted, !audioPaused,
+              MissedTurn.asks(turn, lastMissed: missedLast, asked: missedCount) else { return }
+        missedLast = true
+        missedCount += 1
+        turnLog.append(SpokenTurn(route: .control, help: .none, kind: .missed))
+        print(String(format: "learner: (missed: %.1f s of voice and no words; asked to say it again)", turn.seconds))
+        if ladderHeld {
+            ladderHeld = false
+            ladderArmed = true
+            ladderTickAt = nil
+        }
+        if ladderArmed { ladderElapsed = 0 }
+        speakLadder(ladder.line("missed", from: MissedTurn.lines), reply: true)
     }
 
     private func avatarState() {
@@ -1993,6 +2031,7 @@ final class CallEngine {
         ladderHeld = false  // a real turn: the wait is over
         let afterReplay = replayedLast  // the turn before was a repeat request she answered with her line again
         if show { replayedLast = false }
+        if show { missedLast = false }  // words came: she may ask again after a later miss
         // Self-harm, harm or violent role-play: decided by code before anything else sees the words
         // (safety_policy_offline.md 5.4). The hint log gets an empty line instead.
         let safety = show ? Safety.check(text) : nil
