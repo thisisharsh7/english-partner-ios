@@ -278,9 +278,10 @@ struct PracticeSummary {
             if !counted.isEmpty {
                 let labels: [TurnRoute: String] = [.brain: "brain", .continued: "more words", .repeatAsk: "repeat",
                                                    .notUnderstood: "simpler", .speed: "speed", .englishCheck: "English check",
-                                                   .ladder: "silence", .practice: "lesson", .safety: "safety"]
+                                                   .ladder: "silence", .practice: "lesson", .safety: "safety",
+                                                   .missed: "missed"]
                 let order: [TurnRoute] = [.brain, .continued, .repeatAsk, .notUnderstood, .speed, .englishCheck, .ladder,
-                                          .practice, .safety]
+                                          .practice, .safety, .missed]
                 let parts = order.compactMap { r -> String? in
                     let n = counted.reduce(0) { $0 + ($1.routes[r.rawValue] ?? 0) }
                     return n > 0 ? "\(labels[r]!) \(n)" : nil

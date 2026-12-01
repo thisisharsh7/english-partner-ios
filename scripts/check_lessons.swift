@@ -8,7 +8,7 @@ import Foundation
 @main
 struct CheckLessons {
     static var failures = 0, checks = 0
-    static let minChecks = 32923  // the cases this file has today; raise it when adding some
+    static let minChecks = 32927  // the cases this file has today; raise it when adding some
 
     static func expect(_ ok: Bool, _ what: String, line: Int = #line) {
         checks += 1
@@ -1053,6 +1053,15 @@ struct CheckLessons {
             expect(routedText.contains("Turns answered by: brain 1, more words 1, repeat 2, simpler 1, safety 1; echo retries 2, hint sets written 4"),
                    "summary shows the route counts:\n\(routedText)")
             expect(!text.contains("Turns answered by"), "calls from before route counts show no route line")
+            // "Sorry, I missed that" (MissedTurn): counted as its own route, never as a time the learner spoke.
+            let withMissed = turns + [SpokenTurn(route: .control, help: .none, kind: .missed), SpokenTurn(route: .control, help: .none, kind: .missed)]
+            expect(CallLog.routes(withMissed)["missed"] == 2 && CallLog.routes(turns)["missed"] == nil, "missed turns are a route count")
+            expect(TurnTally.count(withMissed) == TurnTally.count(turns), "a missed turn isn't a time the learner spoke")
+            expect(CallLog(date: now, seconds: 60, routes: ["missed": 1]).routes == ["missed": 1], "the missed count is kept on save")
+            var missedLog = PracticeLog()
+            missedLog.append(CallLog(date: ago(0), seconds: 300, spoken: 100, turns: 6, ownTurns: 6, routes: CallLog.routes(withMissed)))
+            expect(PracticeSummary.text(log: missedLog, progressDays: [:], env: env, now: now, calendar: uc)
+                .contains("Turns answered by: brain 1, more words 1, repeat 2, simpler 1, safety 1, missed 2;"), "summary shows the missed count last")
             // Recap cache hits (RecapCache.swift): one more fixed route key, added after the call's record is saved.
             let cachedFile = PracticeLog.decode(Data(#"{"schema":1,"calls":[{"date":"2026-10-01T10:00:00Z","seconds":60,"routes":{"brain":2,"recapCached":3}}]}"#.utf8))
             expect(cachedFile?.calls.first?.routes == ["brain": 2, "recapCached": 3], "the recap cache count loads")

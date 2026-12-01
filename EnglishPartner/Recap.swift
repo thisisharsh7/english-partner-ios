@@ -17,9 +17,10 @@ struct SpokenTurn: Equatable {
 /// The path in CallEngine.respond that answered a learner turn. Fixed words only: they are the keys of
 /// the practice log's `routes` counts (ai_once_replay_as_code.md R1). `repeatAsk`: her last line
 /// replayed from code; `notUnderstood`: the brain's simpler line (also a second repeat request in a
-/// row); `ladder`: an answer to the silence ladder's offer; `practice`: a lesson yes/no/start/stop.
+/// row); `ladder`: an answer to the silence ladder's offer; `practice`: a lesson yes/no/start/stop; `missed`:
+/// the learner spoke, the recogniser gave no words and she asked for it again (MissedTurn).
 enum TurnRoute: String, CaseIterable, Codable {
-    case safety, speed, englishCheck, ladder, practice, repeatAsk = "repeat", notUnderstood, brain, continued
+    case safety, speed, englishCheck, ladder, practice, repeatAsk = "repeat", notUnderstood, brain, continued, missed
 }
 
 /// Times the learner spoke (turns to her, one per bubble) and how many came from a hint read word

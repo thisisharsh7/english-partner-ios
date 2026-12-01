@@ -337,6 +337,8 @@ MUTATIONS = [
     ("missed asks over the learner's words", "EnglishPartner/MissedTurn.swift",
      "guard t.words == 0, t.seconds >= minSeconds else { return false }", "guard t.seconds >= minSeconds else { return false }",
      "check_turn_gate", False),
+    ("summary leaves out the missed count", "EnglishPartner/PracticeLog.swift", ".practice, .safety, .missed]", ".practice, .safety]",
+     "check_lessons", False),
 ]
 
 # Mutations a check can't catch yet: name -> "reason (date)". Empty since 9 Oct 2026.
