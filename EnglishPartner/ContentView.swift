@@ -46,6 +46,7 @@ struct ContentView: View {
     @AppStorage(ChatTips.key) private var chatTips = ChatTips.notAsked
     @AppStorage(TurnPacing.Patience.key) private var patience = TurnPacing.Patience.standard.rawValue
     @AppStorage(SpeakingSpeed.key) private var speakingSpeed = SpeakingSpeed.normal.rawValue
+    @AppStorage(CallLength.key) private var callLength = 0  // minutes; 0 is Off
     @AppStorage(VoiceLevel.enrolledKey) private var tunedLevel: Double?
     @State private var tuneBeforeCall = false  // the one-time "Tune to your voice" before the first call
     @State private var askName = false  // that sheet starts with the one-time "What should she call you?"
@@ -665,6 +666,14 @@ struct ContentView: View {
                 Toggle("Hold to Talk", isOn: $holdToTalk)
             } footer: {
                 Text("For noisy rooms: hold the mic while you speak.")
+            }
+            Section {
+                Picker("Call Length", selection: $callLength) {
+                    ForEach(CallLength.choices, id: \.self) { Text(CallLength.title($0)).tag($0) }
+                }
+                .pickerStyle(.menu)
+            } footer: {
+                Text("In a chat, \(name) says goodbye near this time. Lessons keep their own.")
             }
         }
         .onAppear { micMode = MicMode.name }
