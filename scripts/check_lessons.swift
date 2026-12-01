@@ -8,7 +8,7 @@ import Foundation
 @main
 struct CheckLessons {
     static var failures = 0, checks = 0
-    static let minChecks = 32927  // the cases this file has today; raise it when adding some
+    static let minChecks = 32960  // the cases this file has today; raise it when adding some
 
     static func expect(_ ok: Bool, _ what: String, line: Int = #line) {
         checks += 1
@@ -2062,6 +2062,44 @@ struct CheckLessons {
                 expect(BrainPick.fallbackNotice(kind, noRoom: noRoom).count <= 50, "brain pick: notice fits 375 pt")
             }
         }
+
+        // Call length (CallLength.swift): Off by default, a wrap-up once near the chosen time, never mid-sentence
+        // or in a lesson.
+        func wraps(_ minutes: Int, _ elapsed: Double, _ edit: (inout CallLength.State) -> Void = { _ in }) -> Bool {
+            var s = CallLength.State(minutes: minutes, elapsed: elapsed)
+            edit(&s)
+            return CallLength.wrapsUp(s)
+        }
+        expect(!wraps(0, 0) && !wraps(0, 600) && !wraps(0, 86_400), "call length: Off never wraps up")
+        for m in CallLength.choices where m > 0 {
+            let at = Double(m) * 60 - CallLength.lead
+            expect(!wraps(m, at - 0.25) && wraps(m, at) && wraps(m, at + 300), "call length: \(m) minutes wraps up from \(Int(at)) s")
+            expect(!wraps(m, at + 60) { $0.busy = true }, "call length: \(m) minutes waits while someone is mid-sentence")
+            expect(!wraps(m, at + 60) { $0.inLesson = true }, "call length: \(m) minutes waits for a lesson to end")
+            expect(!wraps(m, at + 60) { $0.wrapped = true }, "call length: \(m) minutes says it once")
+        }
+        expect(wraps(5, 900) && !wraps(5, 900) { $0.inLesson = true }, "call length: after a lesson that ran past the time, she wraps up")
+        expect(CallLength.choices == [0, 5, 10, 15] && CallLength.choices.first == 0, "call length: Off, 5, 10, 15")
+        expect(CallLength.lead > 0 && CallLength.lead < 60, "call length: the lead is seconds, not minutes")
+        for (stored, minutes) in [(0, 0), (5, 5), (10, 10), (15, 15), (7, 0), (-5, 0), (600, 0)] {
+            expect(CallLength.minutes(stored) == minutes, "call length: a stored \(stored) reads as \(minutes)")
+        }
+        let lengthDefs = UserDefaults(suiteName: "check.callLength")!
+        lengthDefs.removePersistentDomain(forName: "check.callLength")
+        expect(CallLength.current(lengthDefs) == 0, "call length: Off until the learner chooses")
+        lengthDefs.set(10, forKey: CallLength.key)
+        expect(CallLength.current(lengthDefs) == 10, "call length: the choice is read back")
+        lengthDefs.set(3, forKey: CallLength.key)
+        expect(CallLength.current(lengthDefs) == 0, "call length: an odd stored value is Off")
+        lengthDefs.removePersistentDomain(forName: "check.callLength")
+        expect(!Remembered.forgetKeys.contains(CallLength.key), "call length: a setting, so Forget keeps it")
+        expect(CallLength.title(0) == "Off" && CallLength.title(5) == "5 minutes" && CallLength.title(15) == "15 minutes", "call length: titles")
+        let bye = CallLength.wrapUp
+        expect(Persona.pieces(bye).count == 3 && Persona.pieces(bye).joined(separator: " ") == bye, "call length: the wrap-up in three sentence pieces")
+        expect((Persona.pieces(bye).first?.split(separator: " ").count ?? 99) <= 8, "call length: its first piece is short")
+        expect(!bye.contains("?") && !bye.contains("\"") && !bye.contains("("), "call length: the wrap-up asks nothing and is plain speech")
+        expect(!["Great", "Amazing", "Excellent", "Well done", "Good job"].contains { bye.contains($0) }, "call length: no praise in the wrap-up")
+        expect(Safety.check(bye) == nil && Brain.spokenOnly(bye) == bye, "call length: the wrap-up passes the reply filters unchanged")
 
         // A check that ran fewer cases than it has (an emptied list, a skipped block) fails.
         print("\(checks) checks")

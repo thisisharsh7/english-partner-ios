@@ -339,6 +339,20 @@ MUTATIONS = [
      "check_turn_gate", False),
     ("summary leaves out the missed count", "EnglishPartner/PracticeLog.swift", ".practice, .safety, .missed]", ".practice, .safety]",
      "check_lessons", False),
+    # Added with the learner-chosen call length (duolingo_video_call.md 3.5).
+    ("call length wraps up when Off", "EnglishPartner/CallLength.swift", "guard s.minutes > 0, !s.wrapped, !s.inLesson, !s.busy else { return false }",
+     "guard !s.wrapped, !s.inLesson, !s.busy else { return false }", "check_lessons", False),
+    ("call length wraps up mid-sentence", "EnglishPartner/CallLength.swift", "guard s.minutes > 0, !s.wrapped, !s.inLesson, !s.busy else { return false }",
+     "guard s.minutes > 0, !s.wrapped, !s.inLesson else { return false }", "check_lessons", False),
+    ("call length cuts a lesson short", "EnglishPartner/CallLength.swift", "guard s.minutes > 0, !s.wrapped, !s.inLesson, !s.busy else { return false }",
+     "guard s.minutes > 0, !s.wrapped, !s.busy else { return false }", "check_lessons", False),
+    ("call length says goodbye again", "EnglishPartner/CallLength.swift", "guard s.minutes > 0, !s.wrapped, !s.inLesson, !s.busy else { return false }",
+     "guard s.minutes > 0, !s.inLesson, !s.busy else { return false }", "check_lessons", False),
+    ("call length wraps up at once", "EnglishPartner/CallLength.swift", "return s.elapsed >= Double(s.minutes) * 60 - lead",
+     "return true", "check_lessons", False),
+    ("call length keeps an odd stored value", "EnglishPartner/CallLength.swift",
+     "static func minutes(_ stored: Int) -> Int { choices.contains(stored) ? stored : 0 }",
+     "static func minutes(_ stored: Int) -> Int { stored }", "check_lessons", False),
 ]
 
 # Mutations a check can't catch yet: name -> "reason (date)". Empty since 9 Oct 2026.
