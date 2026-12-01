@@ -244,6 +244,7 @@ final class CallEngine {
     private var replayedLast = false         // the last turn was a repeat request answered with her line again
     private var missedLast = false           // she said "Sorry, I missed that" and no words have come since (MissedTurn)
     private var missedCount = 0              // times she has said it this call
+    private var wrappedUp = false            // she has said the call length's wrap-up this call (CallLength)
     /// Waits in this lesson that reached the last rung (for the persona ladder, item 7).
     private(set) var ladderTops = 0
     /// The ladder's last rung: ContentView bounces the bulb when this changes.
@@ -579,6 +580,7 @@ final class CallEngine {
             replayedLast = false
             missedLast = false
             missedCount = 0
+            wrappedUp = false
             ladderTops = 0
             ladderCaption = nil
             ladderTask?.cancel()
@@ -586,6 +588,7 @@ final class CallEngine {
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .milliseconds(250))
                     self?.ladderTick()
+                    self?.lengthTick()
                 }
             }
             if let autoLesson {
@@ -2370,6 +2373,24 @@ extension CallEngine {
             ladderTops += 1
             if hints.hints != nil { hintNudge += 1 }
         }
+    }
+
+    /// Every 250 ms in a call: the learner's chosen call length (Settings > Listening > Call Length, Off by
+    /// default). Near the time, in free talk, once she has finished her line and the learner isn't talking,
+    /// she says one fixed goodbye and the call ends into the recap as a hang-up does. Said once: talking over
+    /// it cuts it like any fixed line and the call carries on.
+    private func lengthTick() {
+        guard inCall, !wrappedUp else { return }
+        let busy = phase != .listening || replyTask != nil || ladderSpeaking || hintPlaying || holding || voiceActive
+            || !partial.isEmpty || Date().timeIntervalSince(lastLoud) <= 1.0 || audioPaused
+        guard CallLength.wrapsUp(.init(minutes: CallLength.current(), elapsed: elapsed, inLesson: lesson != nil,
+                                       busy: busy, wrapped: wrappedUp, calm: calmCall)) else { return }
+        wrappedUp = true
+        print(String(format: "call length: wrap-up at %.0f s (%d minutes chosen)", elapsed, CallLength.current()))
+        disarmLadder()
+        hideOffer()
+        waveOnNext = true  // she waves as she says it
+        speakGreeting(Persona.pieces(CallLength.wrapUp), hints: false) { [weak self] in self?.end() }
     }
 
     /// A ladder line: no bubble, no new hints, not in the brain, no re-arm (the wait carries on).

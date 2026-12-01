@@ -8,7 +8,7 @@ import Foundation
 @main
 struct CheckLessons {
     static var failures = 0, checks = 0
-    static let minChecks = 32960  // the cases this file has today; raise it when adding some
+    static let minChecks = 32963  // the cases this file has today; raise it when adding some
 
     static func expect(_ ok: Bool, _ what: String, line: Int = #line) {
         checks += 1
@@ -2077,6 +2077,7 @@ struct CheckLessons {
             expect(!wraps(m, at + 60) { $0.busy = true }, "call length: \(m) minutes waits while someone is mid-sentence")
             expect(!wraps(m, at + 60) { $0.inLesson = true }, "call length: \(m) minutes waits for a lesson to end")
             expect(!wraps(m, at + 60) { $0.wrapped = true }, "call length: \(m) minutes says it once")
+            expect(!wraps(m, at + 60) { $0.calm = true }, "call length: \(m) minutes never ends a call that had a safety reply")
         }
         expect(wraps(5, 900) && !wraps(5, 900) { $0.inLesson = true }, "call length: after a lesson that ran past the time, she wraps up")
         expect(CallLength.choices == [0, 5, 10, 15] && CallLength.choices.first == 0, "call length: Off, 5, 10, 15")
