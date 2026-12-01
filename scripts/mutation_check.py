@@ -325,6 +325,18 @@ MUTATIONS = [
     ("mark C shows before the first call", "EnglishPartner/Coach.swift",
      "return s.seen.contains(.remembers) || !s.remembered || s.callIndex < 1 ? nil : .remembers",
      "return s.seen.contains(.remembers) || !s.remembered ? nil : .remembers", "check_lessons", False),
+    # Added with "Sorry, I missed that" (duolingo_video_call.md 3.1).
+    ("missed asks twice in a row", "EnglishPartner/MissedTurn.swift", "return !lastMissed && asked < maxPerCall",
+     "return asked < maxPerCall", "check_turn_gate", False),
+    ("missed asks all call", "EnglishPartner/MissedTurn.swift", "return !lastMissed && asked < maxPerCall",
+     "return !lastMissed", "check_turn_gate", False),
+    ("missed asks for a quieter voice", "EnglishPartner/MissedTurn.swift",
+     "guard t.held || (t.levelKnown && t.share >= TurnGate.loudShare) else { return false }", "", "check_turn_gate", False),
+    ("missed asks after a cough", "EnglishPartner/MissedTurn.swift", "guard t.words == 0, t.seconds >= minSeconds else { return false }",
+     "guard t.words == 0 else { return false }", "check_turn_gate", False),
+    ("missed asks over the learner's words", "EnglishPartner/MissedTurn.swift",
+     "guard t.words == 0, t.seconds >= minSeconds else { return false }", "guard t.seconds >= minSeconds else { return false }",
+     "check_turn_gate", False),
 ]
 
 # Mutations a check can't catch yet: name -> "reason (date)". Empty since 9 Oct 2026.

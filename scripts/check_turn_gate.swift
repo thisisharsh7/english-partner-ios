@@ -7,7 +7,7 @@ import Foundation
 @main
 struct CheckTurnGate {
     static var failures = 0, checks = 0
-    static let minChecks = 446  // the cases this file has today; raise it when adding some
+    static let minChecks = 473  // the cases this file has today; raise it when adding some
     static func check(_ ok: Bool, _ what: String, line: Int = #line) {
         checks += 1
         if !ok { failures += 1; print("FAIL (line \(line)): \(what)") }
@@ -195,6 +195,8 @@ struct CheckTurnGate {
         check(Intent.pick("Know.", alternatives: ["No."], when: SilenceLadder.isNo), "ladder no from an alternative")
         check(!Intent.pick("Jess went to the market today with me", alternatives: ["Yes went to the market today with me"],
                            when: SilenceLadder.isYes), "a long turn keeps its best text")
+
+        checkMissedTurn()
 
         // A check that ran fewer cases than it has (an emptied list, a skipped block) fails.
         print("\(checks) checks")
@@ -801,6 +803,68 @@ struct CheckTurnGate {
             }
             print(row)
         }
+    }
+
+    // MARK: "Sorry, I missed that" (MissedTurn.swift)
+
+    static func checkMissedTurn() {
+        typealias M = MissedTurn
+        func turn(words: Int = 0, seconds: Double = 2, share: Double = 1, levelKnown: Bool = true, held: Bool = false) -> M.Turn {
+            M.Turn(words: words, seconds: seconds, share: share, levelKnown: levelKnown, held: held)
+        }
+        func asks(_ t: M.Turn, lastMissed: Bool = false, asked: Int = 0) -> Bool { M.asks(t, lastMissed: lastMissed, asked: asked) }
+        check(asks(turn()), "missed: 2 s of the learner's voice and no words: she asks")
+        check(asks(turn(seconds: 1.024)) && !asks(turn(seconds: 0.768)), "missed: 4 chunks of voice ask, 3 don't")
+        check(!asks(turn(seconds: 0)), "missed: no voice (her own echo blanked a silent turn): nothing")
+        check(!asks(turn(words: 1)) && !asks(turn(words: 5)), "missed: any words (an answer, umm, her echo): never")
+        check(!asks(turn(), lastMissed: true), "missed: never twice in a row")
+        check(asks(turn(), asked: 2) && !asks(turn(), asked: 3) && !asks(turn(), asked: 9), "missed: at most three a call")
+        check(!asks(turn(share: 0.7)) && asks(turn(share: 0.75)), "missed: a turn mostly below the learner's level (a TV) never asks")
+        check(!asks(turn(levelKnown: false)), "missed: with no learner level yet a TV can't be told apart: nothing")
+        check(asks(turn(share: 0, levelKnown: false, held: true)), "missed: Hold to Talk held is the learner, whatever the level")
+        check(!asks(turn(seconds: 0.5, held: true)) && !asks(turn(held: true), lastMissed: true), "missed: Hold to Talk keeps the other rules")
+        check(M.lines.count >= 2 && Set(M.lines).count == M.lines.count, "missed: more than one line, none twice")
+        for line in M.lines {
+            check(line.hasPrefix("Sorry, ") && line.split(separator: " ").count <= 9, "missed: a short sorry: \(line)")
+            check(line.filter { $0 == "?" }.count == 1 && line.hasSuffix("?"), "missed: asks once, at the end: \(line)")
+            check(SilenceLadder.isQuestion(line) && SilenceLadder.lastQuestion(in: line) != nil, "missed: reads as a question: \(line)")
+            check(!line.contains("\"") && !line.contains("("), "missed: nothing the voice can't say: \(line)")
+        }
+        // The numbers as CallEngine keeps them: read before each chunk, since a no-words drop clears the gate's counts.
+        func through(_ chunks: [C]) -> (actions: [TurnGate.Action], seconds: Double, share: Double) {
+            var gate = TurnGate(level: learnerDb)
+            var before = (seconds: 0.0, share: 0.0)
+            var actions: [TurnGate.Action] = []
+            for (i, c) in chunks.enumerated() {
+                let now = (gate.speakingSeconds, gate.share)
+                let a = gate.step(TurnGate.Chunk(prob: c.prob, rms: rms(c.db), now: Double(i) * TurnGate.chunkSecs))
+                if a != .none && a != .feed { actions.append(a) }
+                if a == .endTurn || a == .dropTurn(.noWords) { before = a == .endTurn ? (gate.speakingSeconds, gate.share) : now }
+            }
+            return (actions, before.seconds, before.share)
+        }
+        // A short turn the recogniser gave nothing for ends as a turn, with the voice and share to ask.
+        let kept = through(Array(repeating: speech(learnerDb), count: 4) + Array(repeating: quiet(), count: 12))
+        check(kept.actions == [.startTurn, .endTurn], "missed: four chunks of the learner with no words end as a turn: \(kept.actions)")
+        check(asks(M.Turn(words: 0, seconds: kept.seconds, share: kept.share, levelKnown: true)),
+              "missed: that turn asks (\(kept.seconds) s, share \(kept.share))")
+        // Three seconds of the learner mumbling: the gate drops it for having no words, and she asks.
+        let mumble = through(Array(repeating: speech(learnerDb), count: 8) + Array(repeating: quiet(), count: 6))
+        check(mumble.actions == [.startTurn, .dropTurn(.noWords)], "missed: a long turn with no words is the gate's no-words drop: \(mumble.actions)")
+        check(asks(M.Turn(words: 0, seconds: mumble.seconds, share: mumble.share, levelKnown: true)),
+              "missed: the learner's no-words drop asks (\(mumble.seconds) s, share \(mumble.share))")
+        // Two chunks of the learner, then a TV carrying on: a short turn with half a second of their voice. No ask.
+        let overTv = through([speech(learnerDb), speech(learnerDb)] + Array(repeating: speech(tv), count: 14))
+        check(overTv.actions == [.startTurn, .endTurn] && overTv.seconds < M.minSeconds,
+              "missed: a TV after two chunks of the learner adds no voice: \(overTv.actions), \(overTv.seconds) s")
+        check(!asks(M.Turn(words: 0, seconds: overTv.seconds, share: overTv.share, levelKnown: true)), "missed: so it never asks")
+        // The learner's two chunks, then far-away talk mixed in at speech level: mostly below their level. No ask.
+        let mixed = through([speech(learnerDb), speech(learnerDb), speech(tv), speech(tv), speech(tv), speech(learnerDb),
+                             speech(tv), speech(tv), speech(tv), speech(learnerDb), speech(tv), speech(tv), speech(tv),
+                             speech(learnerDb), speech(tv), speech(tv), speech(tv)])
+        check(mixed.actions.last == .dropTurn(.noWords) && mixed.share < TurnGate.loudShare,
+              "missed: talk mostly below the learner's level is dropped with a low share: \(mixed.actions), \(mixed.share)")
+        check(!asks(M.Turn(words: 0, seconds: mixed.seconds, share: mixed.share, levelKnown: true)), "missed: and it never asks")
     }
 
     // MARK: Silence ladder (spec_silence_ladder.md 7)
