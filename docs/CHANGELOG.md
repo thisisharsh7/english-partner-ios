@@ -3,6 +3,23 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 1 Dec 2026
+
+- When you clearly said something and no words came through, Maya now says "Sorry, I missed that. Can you say it
+  again?" instead of waiting in silence. Never twice in a row, and not for a TV or a voice across the room.
+- New setting, Listening > Call Length (Off, 5, 10 or 15 minutes; Off unless you choose): in a chat she says
+  goodbye near the time and the call ends with the usual tips. Lessons keep their own time. If you keep
+  talking over her goodbye, the call carries on.
+- Both are on the Mac too. Not tried on the phone yet.
+
+## 30 Nov 2026
+
+- After a call where you spoke enough, the tips page can show your speaking pace ("About 95 words a minute while
+  you were speaking"), when there is no other note to show.
+- A third hand-drawn tip, shown once: after your first call, a circle round the gear says where to see what
+  Maya remembers about you. Only when she remembers something.
+- Both are on the Mac too. Not tried on the phone yet.
+
 ## 27 Nov 2026
 
 - Three small speed changes, none tried on the phone yet: Maya's voice gets ready for short and long lines while
