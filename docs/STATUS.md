@@ -4,7 +4,7 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 27 Nov 2026 ("Where things stand, 21 Nov" below; the dated sections after it hold the details).
+Last updated: 2 Dec 2026 ("Where things stand, 21 Nov" below; the dated sections after it hold the details).
 
 ## Where things stand, 21 Nov
 
@@ -30,6 +30,36 @@ Last updated: 27 Nov 2026 ("Where things stand, 21 Nov" below; the dated section
   4. App Privacy Report: a few days of use, then check Saybol's network activity shows only Hugging Face on
      download days (README "Privacy").
   5. TestFlight: `scripts/testflight.sh`, with the texts in docs/testflight.md.
+
+## Pace, coach mark C, "Sorry, I missed that", call length (30 Nov - 1 Dec)
+
+All four compiled and covered by model-free checks and mutation rows (all KILLED). **None tried on the phone.**
+
+- Speaking pace (`SpeakingPace` in Recap.swift): the learner's words in the transcript over `spokenSeconds`,
+  rounded to 5, "About N words a minute while you were speaking." Nothing under 50 words or 30 s, or outside
+  40...220 (a miscount shows nothing). No judgement words. It is the last fallback of `CallRecap.noteLine`
+  (note, then the lesson tip, then pace), so the recap gets no extra row. On the phone: check the number against
+  a call timed by hand before trusting it.
+- Coach mark C (`Coach.Kind.remembers`, moment `.startScreen`): once, from the second call, only when something
+  is remembered and the Up next slot is free: a loop round the gear, the sign (gear icon + "What I remember is
+  here") in the dock. No arrow: it would cross her face. Opening What Maya Remembers marks it done. Fixture
+  `coach-remembers`. On the phone: the loop's fit round the gear at 375 pt.
+- "Sorry, I missed that" (`MissedTurn.asks`): a turn with 1 s or more of voice at the learner's level (or Hold
+  to Talk) and no words back, either a no-words drop or an empty ended turn. She says one of two fixed lines as
+  a ladder line (no bubble, not in the brain, "say that again" still replays her last real line), the silence
+  wait starts again. Never twice in a row, at most 3 a call, never without a known level, never for fillers or
+  quiet voices. Route `missed` in the practice log, last in "Turns answered by". On the phone: a mumbled turn,
+  and a TV on with the learner silent (must not ask).
+- Call length (`CallLength`, Settings > Listening > Call Length: Off, 5, 10, 15 minutes; Off by default): in
+  free talk, 15 s before the time and once nobody is mid-sentence, she says one fixed goodbye
+  (`speakGreeting`, with a wave) and `end()` runs into the recap. Said once a call; talking over it cuts it and
+  the call carries on. Waits for a lesson to end; never after a safety reply. A plain setting (`callLength` in
+  UserDefaults): Reset clears it, Forget keeps it, nothing new is kept about the learner. On the phone: a
+  5-minute chat to the goodbye, and one where the learner talks over it.
+- Mac (same days): `recap.pace_line`; mark C in web/coach.js with `practice_log.coach_flags(log, remembered)`
+  and a `coach` event after Forget (screen state `start-coach`, seen in screenshots); `missed_turn.py` and
+  `call_length.py` wired in `run_duplex`, with Call Length in the web settings (that row not screenshotted: no
+  screen state opens Listening). Not tried in a real call.
 
 ## Voice warm-up lengths, Smarter's first piece, Apple prewarm (27 Nov; speed_budget.md 3-5, Speed optimisations 3 to 5)
 
@@ -430,6 +460,7 @@ Last updated: 27 Nov 2026 ("Where things stand, 21 Nov" below; the dated section
   - `recap-free`: free talk with two pairs. `recap-empty`: free talk, nothing to fix, a clear line quoted.
   - `coach-hint`: in a call (no audio, mic or brain: `CallEngine.fixtureCall`), coach mark A round Hint.
   - `coach-mic`: in a call while she talks, coach mark B round the mic.
+  - `coach-remembers`: the start screen with coach mark C round the gear (added 30 Nov).
   - `remembered`: Settings open on What Maya Remembers with every line. `remembered-empty`: the same, nothing kept.
 - The learner's data is never read or written: `ProgressStore.shared` and `PracticeLogStore.shared` are made-up and
   in memory only (no file), and the learner's UserDefaults (character, coach marks seen, accent, voice level,
@@ -703,7 +734,7 @@ Last updated: 27 Nov 2026 ("Where things stand, 21 Nov" below; the dated section
   draw-on or a fade with reduced motion, `#coachSay` live region. Python: `practice_log.coach_flags` in
   `call_started`, `reply` on brain-reply `say` events. `scripts/test_coach.py` runs coach.js under node; 3
   mutation rows KILLED (mutation_check now copies web/coach.js). The Mac has no Reset; Forget keeps the flags.
-- Skipped: mark C (What Maya Remembers).
+- Mark C (What Maya Remembers): skipped here, built on 30 Nov (section near the top).
 
 ## Privacy table: who can read it (9 Oct; pocketty_learnings.md 1)
 
@@ -994,7 +1025,7 @@ Owner: "'Better' and what I hear are the same: no correction, nothing in the fee
   (10 answers) reports rewrites shown / dropped for new facts in eval_all. Not measured on a model yet.
 - P8: optional `tip` in lessons.json (Tell me about yourself, HR round; schema stays 1), shown as
   `CallRecap.noteLine` when there's no speaking note, no upgrade card and no "Next time" goals.
-- Not done: ASR confidence (`.transcriptionConfidence`), pace. On the phone: one Tell me about yourself call
+- Not done: ASR confidence (`.transcriptionConfidence`). Pace: built on 30 Nov (section near the top). On the phone: one Tell me about yourself call
   and one 6-turn free-talk call; check the recaps and the `turn: ... words` lines.
 
 ## Short answers are heard and shown sooner (8 Oct; missed_first_words_2.md)
