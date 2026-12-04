@@ -728,6 +728,7 @@ final class CallEngine {
         ProgressStore.shared.reset()
         PracticeLogStore.shared.reset()
         RecapCacheStore.shared.reset()
+        InterviewReminder.sync()  // the setting and the date are gone: nothing stays pending
         lesson = nil
         notice = nil
         phase = .idle
@@ -742,6 +743,7 @@ final class CallEngine {
         ProgressStore.shared.reset()
         PracticeLogStore.shared.reset()
         RecapCacheStore.shared.reset()
+        InterviewReminder.sync()  // the date and the reminder's key are gone: the pending one is cancelled
     }
 
     /// The voices and speech tools (~140 MB, from Hugging Face) aren't on the phone yet, so the next

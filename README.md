@@ -150,6 +150,7 @@ use is downloading the models; anything else that leaves the iPhone is something
 | Your audio | Never recorded | Nobody: nothing is kept |
 | The call transcript | No. Kept in memory only, gone when the next call starts | Nobody but you |
 | Lesson progress, practice log, last tips, lines the recap already checked, settings | No. Saved on the iPhone; Settings > What Maya Remembers shows each one and Forget Everything About Me deletes them (models kept); Settings > About > Reset Saybol deletes everything | You, on your iPhone (and in your iPhone backup, if you make one) |
+| The interview reminder (off until you turn it on) | No. One notification set on the iPhone by iOS; no server sends it, and it says only "Time for a quick practice?" | Anyone who can see your lock screen; it doesn't say what it's for |
 | Model downloads | A normal download request (so your IP address) to huggingface.co and Apple: about 150 MB on the first call, plus Basic or Smarter if you choose them. Each file is pinned to a fixed version | Hugging Face and Apple see your IP address and which file, nothing about you or your calls |
 | Report This Reply | Only if you press Send. It opens your own Mail app | Your email provider and me; only that reply |
 | Copy My Practice Stats | Only if you paste or share it. Numbers only, never what was said | Whoever you share it with |

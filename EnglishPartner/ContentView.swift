@@ -194,6 +194,8 @@ struct ContentView: View {
         .onChange(of: showSettings) { _, open in
             if open, call.coach == .remembers { call.coach = nil }
         }
+        // The one pending reminder follows the date: a changed, cleared, passed or forgotten date cancels it.
+        .onChange(of: ProgressStore.shared.progress.goalDay, initial: true) { _, _ in InterviewReminder.sync() }
         // One recap after a lesson or a free-talk call; the free-talk one asks about tips the first time.
         .fullScreenCover(item: $call.recap, onDismiss: { call.stopClip(); call.safetyCard = nil }) { recap in
             CallRecapView(recap: recap, playing: call.playingLine, play: { call.speakOnce($0) },
@@ -832,6 +834,7 @@ struct ContentView: View {
             RecapCacheStore.shared.reset()
         } else {
             ProgressStore.shared.update { Remembered.remove(kind, from: &$0, defaults: .standard) }
+            if kind == .reminder { InterviewReminder.sync() }
         }
         rememberedTick += 1
     }
@@ -1527,6 +1530,10 @@ extension PracticeSummary.Env {
 
 /// Settings > Listening > What I'm Practising For: the goal, and the date for interviews and exams.
 private struct GoalSettingsView: View {
+    /// The date "Remind me the day before" was turned on for (InterviewReminder.swift); nil is off.
+    @AppStorage(InterviewReminder.key) private var reminderDay: String?
+    @State private var reminderRefused = false  // iOS said no to notifications
+
     var body: some View {
         let progress = ProgressStore.shared.progress
         let today = Calendar.current.startOfDay(for: Date())
@@ -1556,11 +1563,34 @@ private struct GoalSettingsView: View {
                             get: { day },
                             set: { d in ProgressStore.shared.update { $0.setGoal(goal, day: d) } }),
                                    in: range, displayedComponents: .date)
+                        // Off until turned on, for this date only; iOS asks for permission at that moment.
+                        Toggle("Remind me the day before", isOn: Binding(
+                            get: { reminderDay != nil && reminderDay == progress.goalDay },
+                            set: { on in
+                                reminderRefused = false
+                                guard on else {
+                                    reminderDay = nil
+                                    InterviewReminder.sync()
+                                    return
+                                }
+                                Task {
+                                    if await InterviewReminder.allow() {
+                                        reminderDay = ProgressStore.shared.progress.goalDay
+                                        InterviewReminder.sync()
+                                    } else {
+                                        reminderRefused = true
+                                    }
+                                }
+                            }))
                     }
                 } header: {
                     Text("When is it?")
                 } footer: {
-                    Text("Stays on this iPhone.")
+                    if reminderRefused {
+                        Text("Notifications are off for Saybol. Turn them on in the Settings app to get the reminder.")
+                    } else {
+                        Text(InterviewReminder.note(agreed: reminderDay, goalDay: progress.goalDay) ?? "Stays on this iPhone.")
+                    }
                 }
             }
         }
