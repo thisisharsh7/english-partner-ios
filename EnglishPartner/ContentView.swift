@@ -690,6 +690,7 @@ struct ContentView: View {
             Section {
                 Link("Privacy Policy", destination: URL(string: "https://saybol.pages.dev/privacy")!)
                 Link("Website", destination: URL(string: "https://saybol.pages.dev")!)
+                NavigationLink("Safety") { SafetyView(name: name) }
                 NavigationLink("Acknowledgements") { AcknowledgementsView() }
                 NavigationLink("Copy My Practice Stats") { PracticeStatsView(call: call) }
             }

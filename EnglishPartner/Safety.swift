@@ -37,6 +37,23 @@ enum Safety {
         }
     }
 
+    /// Settings > About > Safety (safety_policy_offline.md 4, the privacy page's Safety section without its
+    /// last line: the card under it has the numbers). "Can't", never "won't": there is no server to report to.
+    static let aboutLead = "Saybol runs on your iPhone. Your calls are never uploaded, so nobody at Saybol, or anywhere else, can read them, scan them or report them. There is no server to send them to."
+
+    static func aboutIntro(name: String) -> String {
+        "\(name) is an AI English coach, not a counsellor. If something serious comes up, this is what happens, all on your phone:"
+    }
+
+    static func aboutPoints(name: String) -> [(title: String, text: String)] {
+        [("If you mention hurting yourself", "\(name) is glad you said so, and asks you to talk to someone you trust. A helpline for your country appears on screen with a button to call it. Saybol never calls anyone for you."),
+         ("If you talk about hurting someone else", "\(name) stays calm, says no to helping with that, and suggests talking to someone you trust or a helpline."),
+         ("Violent role-play", "\(name) won't play scenes about hurting people, in lessons or free talk."),
+         ("Nothing is kept", "These moments aren't saved, counted or sent. The recap leaves those lines out and never corrects them. When the call ends, they're gone."),
+         ("Saybol can get it wrong", "It listens for certain phrases, so an idiom can now and then bring up the helpline. Close it and carry on."),
+         ("Reporting a reply", "Press and hold a reply in the chat and choose Report This Reply. It opens your own Mail app with the reply filled in. Nothing is sent unless you press Send. If you email us, we can read that email, but never your calls.")]
+    }
+
     /// Apple's guardrail stopped a reply to a learner line that `check` didn't catch. No helpline: the
     /// guardrail also blocks harmless chat.
     static let guardrailLine = "Sorry, I can't talk about that one. Could you say it another way, or pick another topic?"

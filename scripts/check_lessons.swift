@@ -8,7 +8,7 @@ import Foundation
 @main
 struct CheckLessons {
     static var failures = 0, checks = 0
-    static let minChecks = 34873  // the cases this file has today; raise it when adding some
+    static let minChecks = 34879  // the cases this file has today; raise it when adding some
 
     static func expect(_ ok: Bool, _ what: String, line: Int = #line) {
         checks += 1
@@ -1532,6 +1532,20 @@ struct CheckLessons {
             expect(Helpline.for(region: "CA").emergency == nil && Helpline.for(region: "AU").emergency == nil, "no number we haven't checked")
             expect(Helpline.for(region: "ZZ").number == nil && Helpline.for(region: "ZZ").callURL == nil, "unknown: no number, findahelpline")
             expect(Helpline.for(region: nil).number == nil && Helpline.for(region: nil).emergency == nil, "no region")
+            // Settings > About > Safety: the policy's six points, in the character's name, and no promise it can't keep.
+            let points = Safety.aboutPoints(name: "Arjun")
+            expect(points.map(\.title) == ["If you mention hurting yourself", "If you talk about hurting someone else", "Violent role-play",
+                                           "Nothing is kept", "Saybol can get it wrong", "Reporting a reply"], "safety page: the six points, in order")
+            expect(points[0].text.contains("Saybol never calls anyone for you.") && points[0].text.contains("helpline for your country"),
+                   "safety page: a helpline is shown, nobody is called")
+            expect(points[3].text.contains("aren't saved, counted or sent"), "safety page: nothing is kept")
+            expect(points[5].text.contains("Report This Reply") && points[5].text.contains("Nothing is sent unless you press Send"),
+                   "safety page: reporting is the learner's own email")
+            expect(Safety.aboutLead.contains("There is no server to send them to.") && Safety.aboutIntro(name: "Arjun").hasPrefix("Arjun is an AI English coach, not a counsellor."),
+                   "safety page: no server, and a coach, not a counsellor")
+            let page = ([Safety.aboutLead, Safety.aboutIntro(name: "Arjun")] + points.flatMap { [$0.title, $0.text] }).joined(separator: " ")
+            expect(!page.contains("Maya") && !page.contains(" she") && !page.contains(" her ") && !page.lowercased().contains("never report") && !page.lowercased().contains("no law"),
+                   "safety page: the character on screen, and can't see, not won't report")
             for k in [Safety.Kind.selfHarm, .harmOthers, .violentRoleplay] {
                 expect(!Brain.unsafe(Safety.line(for: k)), "line passes the output filter")
             }

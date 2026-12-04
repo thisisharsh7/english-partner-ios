@@ -3,10 +3,11 @@ import SwiftUI
 /// The helpline card after a self-harm or harm line (safety_policy_offline.md 5.3): the region's line
 /// with tap-to-call (a phone call, not the internet), the number large enough to dial from another
 /// phone, the emergency number, and findahelpline.com for anyone elsewhere. The one transient that
-/// outranks everything; it stays until closed. Nothing about it is saved or sent.
+/// outranks everything; it stays until closed. Nothing about it is saved or sent. Settings > About >
+/// Safety shows the same card with no close button (`close` nil) and no announcement.
 struct HelplineCard: View {
     let card: SafetyCard
-    let close: () -> Void
+    var close: (() -> Void)? = nil
 
     var body: some View {
         let line = card.helpline
@@ -14,13 +15,15 @@ struct HelplineCard: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(card.title).font(.headline)
                 Spacer(minLength: 8)
-                Button(action: close) {
-                    Image(systemName: "xmark").font(.subheadline.weight(.semibold))
-                        .frame(width: 44, height: 44)
+                if let close {
+                    Button(action: close) {
+                        Image(systemName: "xmark").font(.subheadline.weight(.semibold))
+                            .frame(width: 44, height: 44)
+                    }
+                    .buttonStyle(PressStyle())
+                    .padding(.vertical, -12).padding(.trailing, -12)
+                    .accessibilityLabel("Close")
                 }
-                .buttonStyle(PressStyle())
-                .padding(.vertical, -12).padding(.trailing, -12)
-                .accessibilityLabel("Close")
             }
             if let url = line.callURL, let name = line.name, let shown = line.shown {
                 Link(destination: url) {
@@ -62,6 +65,7 @@ struct HelplineCard: View {
         .padding(16)
         .background(.black.opacity(0.55), in: .rect(cornerRadius: 20))
         .onAppear {
+            guard close != nil else { return }
             let call = line.name.map { " Call \($0) at \(line.shown ?? "")." } ?? ""
             AccessibilityNotification.Announcement(card.title + call).post()
         }
