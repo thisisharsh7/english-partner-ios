@@ -8,7 +8,7 @@ import Foundation
 @main
 struct CheckLessons {
     static var failures = 0, checks = 0
-    static let minChecks = 32963  // the cases this file has today; raise it when adding some
+    static let minChecks = 34873  // the cases this file has today; raise it when adding some
 
     static func expect(_ ok: Bool, _ what: String, line: Int = #line) {
         checks += 1
@@ -2101,6 +2101,80 @@ struct CheckLessons {
         expect(!bye.contains("?") && !bye.contains("\"") && !bye.contains("("), "call length: the wrap-up asks nothing and is plain speech")
         expect(!["Great", "Amazing", "Excellent", "Well done", "Good job"].contains { bye.contains($0) }, "call length: no praise in the wrap-up")
         expect(Safety.check(bye) == nil && Brain.spokenOnly(bye) == bye, "call length: the wrap-up passes the reply filters unchanged")
+
+        // Interview reminder (InterviewReminder.swift): one local notification, only for the date the learner
+        // turned it on for, the evening before or the morning itself, never in the past or after, neutral text.
+        var ical = Calendar(identifier: .gregorian)
+        ical.timeZone = TimeZone(identifier: "Asia/Kolkata")!
+        func at(_ key: String, _ hour: Int, _ minute: Int = 0) -> Date {
+            ical.date(bySettingHour: hour, minute: minute, second: 0, of: LearnerProgress.date(fromKey: key, calendar: ical)!)!
+        }
+        func fires(_ agreed: String?, _ goalDay: String?, _ now: Date) -> Date? {
+            InterviewReminder.fireDate(agreed: agreed, goalDay: goalDay, now: now, calendar: ical)
+        }
+        let iday = "2026-10-12"
+        expect(fires(iday, iday, at("2026-10-07", 10)) == at("2026-10-11", 19), "reminder: the evening before, days ahead")
+        expect(fires(iday, iday, at("2026-10-11", 18, 59)) == at("2026-10-11", 19), "reminder: the evening before, a minute ahead")
+        expect(fires(iday, iday, at("2026-10-11", 19)) == at("2026-10-12", 8), "reminder: that evening has come, so the morning itself")
+        expect(fires(iday, iday, at("2026-10-11", 23, 30)) == at("2026-10-12", 8), "reminder: set late the night before, the morning itself")
+        expect(fires(iday, iday, at("2026-10-12", 7, 59)) == at("2026-10-12", 8), "reminder: set early on the day")
+        expect(fires(iday, iday, at("2026-10-12", 8)) == nil && fires(iday, iday, at("2026-10-12", 14)) == nil, "reminder: none later on the day")
+        expect(fires(iday, iday, at("2026-10-13", 9)) == nil && fires(iday, iday, at("2026-11-20", 9)) == nil, "reminder: none once the date has passed")
+        expect(fires(nil, iday, at("2026-10-07", 10)) == nil, "reminder: off until the learner turns it on")
+        expect(fires(iday, nil, at("2026-10-07", 10)) == nil, "reminder: none without a date")
+        expect(fires(iday, "2026-10-20", at("2026-10-07", 10)) == nil && fires("2026-10-20", iday, at("2026-10-07", 10)) == nil,
+               "reminder: a changed date isn't reminded about until it's turned on again")
+        expect(fires("soon", "soon", at("2026-10-07", 10)) == nil && fires("", "", at("2026-10-07", 10)) == nil, "reminder: a malformed day gives none")
+        // Every half hour from ten days before to three days after: one of the two times, ahead of now, never past the morning.
+        var slot = at("2026-10-02", 0)
+        while slot < at("2026-10-15", 0) {
+            let fire = fires(iday, iday, slot)
+            expect(fire == nil || (fire! > slot && (fire == at("2026-10-11", 19) || fire == at("2026-10-12", 8))),
+                   "reminder: from \(slot) it is ahead and at one of its two times")
+            expect((fire == nil) == (slot >= at("2026-10-12", 8)), "reminder: from \(slot), one exactly until the morning itself")
+            expect(fires(nil, iday, slot) == nil, "reminder: off at \(slot)")
+            slot = slot.addingTimeInterval(1800)
+        }
+        expect(InterviewReminder.title == "Saybol" && InterviewReminder.body == "Time for a quick practice?", "reminder: the lock-screen text")
+        let lock = (InterviewReminder.title + " " + InterviewReminder.body).lowercased()
+        for word in ["interview", "job", "exam", "visa", "college", "tomorrow", "date", "lesson", "tell me", "maya", "missed", "streak"] {
+            expect(!lock.contains(word), "reminder: the lock screen never says \(word)")
+        }
+        expect(!lock.contains { $0.isNumber }, "reminder: no number on the lock screen")
+        expect(InterviewReminder.whenText(at("2026-10-11", 19), calendar: ical) == "11 Oct, evening"
+               && InterviewReminder.whenText(at("2026-10-12", 8), calendar: ical) == "12 Oct, morning", "reminder: when, in words")
+        expect(InterviewReminder.note(agreed: nil, goalDay: iday, now: at("2026-10-07", 10), calendar: ical) == nil
+               && InterviewReminder.note(agreed: "2026-10-20", goalDay: iday, now: at("2026-10-07", 10), calendar: ical) == nil, "reminder: no note while off")
+        expect(InterviewReminder.note(agreed: iday, goalDay: iday, now: at("2026-10-07", 10), calendar: ical)
+               == "One reminder on 11 Oct, evening, set on this iPhone. It says only “Time for a quick practice?”", "reminder: the note under the toggle")
+        expect(InterviewReminder.note(agreed: iday, goalDay: iday, now: at("2026-10-12", 9), calendar: ical) == "It's too close to the date for a reminder.",
+               "reminder: on, but too close")
+        // What Maya Remembers lists it while it is still to come; removing the line or Forget turns it off.
+        var rem = LearnerProgress()
+        rem.setGoal(.jobInterview, day: LearnerProgress.date(fromKey: iday, calendar: ical), calendar: ical)
+        func remembered(_ day: String?, _ now: Date) -> [Remembered.Line] {
+            Remembered.lines(rem, log: PracticeLog(), facts: .init(reminderDay: day), name: "Maya", title: { _ in nil }, now: now, calendar: ical)
+        }
+        expect(remembered(iday, at("2026-10-07", 10)).map(\.text) == ["You're practising for a job interview on 12 Oct.", "A reminder on 11 Oct, evening."],
+               "reminder: listed in What Maya Remembers")
+        expect(remembered(iday, at("2026-10-07", 10)).map(\.kind) == [.goal, .reminder], "reminder: its own line, so it can be removed alone")
+        expect(remembered(nil, at("2026-10-07", 10)).map(\.kind) == [.goal] && remembered(iday, at("2026-10-12", 9)).map(\.kind) == [.goal],
+               "reminder: no line when off or gone by")
+        rem.setGoal(.jobInterview, day: LearnerProgress.date(fromKey: "2026-10-20", calendar: ical), calendar: ical)
+        expect(remembered(iday, at("2026-10-07", 10)).map(\.kind) == [.goal], "reminder: no line after the date changed")
+        rem.setGoal(.workCalls, day: nil, calendar: ical)
+        expect(remembered(iday, at("2026-10-07", 10)).map(\.kind) == [.goal], "reminder: no line for a goal without a date")
+        let remDefs = UserDefaults(suiteName: "check.reminder")!
+        remDefs.removePersistentDomain(forName: "check.reminder")
+        expect(Remembered.Facts.current(remDefs).reminderDay == nil, "reminder: off on a fresh install")
+        remDefs.set(iday, forKey: InterviewReminder.key)
+        expect(Remembered.Facts.current(remDefs).reminderDay == iday, "reminder: the agreed day is read back")
+        Remembered.remove(.reminder, from: &rem, defaults: remDefs)
+        expect(remDefs.object(forKey: InterviewReminder.key) == nil, "reminder: removing its line turns it off")
+        remDefs.set(iday, forKey: InterviewReminder.key)
+        Remembered.forget(root: nil, defaults: remDefs)
+        expect(remDefs.object(forKey: InterviewReminder.key) == nil && Remembered.forgetKeys.contains(InterviewReminder.key), "reminder: Forget turns it off")
+        remDefs.removePersistentDomain(forName: "check.reminder")
 
         // A check that ran fewer cases than it has (an emptied list, a skipped block) fails.
         print("\(checks) checks")

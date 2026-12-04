@@ -5,7 +5,7 @@ import Foundation
 /// learner's data and keeps the downloaded models. Pure apart from `forget`; checked in check_lessons.
 enum Remembered {
     enum Kind: Hashable {
-        case name, goal, level, accent, voice, lesson(String), better(String), days, log, recapChecked, offers, greeting
+        case name, goal, reminder, level, accent, voice, lesson(String), better(String), days, log, recapChecked, offers, greeting
     }
 
     struct Line: Identifiable, Equatable {
@@ -20,7 +20,7 @@ enum Remembered {
     static let samplesKey = "voiceLevelSamples"
     static let tuneOfferedKey = "voiceTuneOffered"
     static let greetingKey = "lastGreeting"
-    static let forgetKeys = [SpeechAccent.key, voiceKey, samplesKey, tuneOfferedKey, greetingKey]
+    static let forgetKeys = [SpeechAccent.key, voiceKey, samplesKey, tuneOfferedKey, greetingKey, InterviewReminder.key]
     /// The learner's files in Application Support. Only these go: models/, fluidaudio/ and smart-turn/ stay.
     static let forgetFiles = ["progress.json", "practice_log.json", "recap_cache.json"]
 
@@ -30,18 +30,20 @@ enum Remembered {
         var tunedLevel: Double?         // "Tune to My Voice", dB
         var samples = 0                 // turns the adaptive level was learnt from
         var lastGreeting: String?
+        var reminderDay: String?        // the date "Remind me the day before" was turned on for
 
         static func current(_ d: UserDefaults = .standard) -> Facts {
             Facts(accent: d.string(forKey: SpeechAccent.key).flatMap(SpeechAccent.init),
                   tunedLevel: d.object(forKey: voiceKey) as? Double,
                   samples: (d.array(forKey: samplesKey) ?? []).count,
-                  lastGreeting: d.string(forKey: greetingKey))
+                  lastGreeting: d.string(forKey: greetingKey),
+                  reminderDay: d.string(forKey: InterviewReminder.key))
         }
     }
 
     /// `checked`: the lines the recap cache holds (RecapCacheStore), shown as a count only, like the practice log.
     static func lines(_ p: LearnerProgress, log: PracticeLog, facts: Facts, name: String,
-                      title: (String) -> String?, checked: Int = 0, calendar: Calendar = .current) -> [Line] {
+                      title: (String) -> String?, checked: Int = 0, now: Date = Date(), calendar: Calendar = .current) -> [Line] {
         let day = { (d: Date) in dayText(d, calendar: calendar) }
         var out: [Line] = []
 
@@ -52,6 +54,10 @@ enum Remembered {
             var s = g == .fun ? "You're practising just for fun" : "You're practising for " + lowerFirst(g.title)
             if g.hasDate, let d = p.goalDay.flatMap({ LearnerProgress.date(fromKey: $0, calendar: calendar) }) { s += " on \(day(d))" }
             out.append(Line(kind: .goal, text: s + "."))
+        }
+        // Only while one is still to come (InterviewReminder.swift): removing the line turns it off.
+        if let fire = InterviewReminder.fireDate(agreed: facts.reminderDay, goalDay: p.goalDay, now: now, calendar: calendar) {
+            out.append(Line(kind: .reminder, text: "A reminder on \(InterviewReminder.whenText(fire, calendar: calendar))."))
         }
         if let l = p.level {
             out.append(Line(kind: .level, text: "You said your English is \(comfort(SpeakingComfort(l))) (\(l.rawValue))."))
@@ -114,6 +120,7 @@ enum Remembered {
         switch kind {
         case .name: p.learnerName = nil                      // stays asked; the line's edit can set it again
         case .goal: p.setGoal(nil, day: nil)                 // stays asked, so the Welcome question doesn't come back
+        case .reminder: defaults.removeObject(forKey: InterviewReminder.key)
         case .level: p.level = nil                           // asked again before the next call
         case .accent: defaults.removeObject(forKey: SpeechAccent.key)
         case .voice: [voiceKey, samplesKey].forEach(defaults.removeObject)

@@ -356,6 +356,23 @@ MUTATIONS = [
     ("call length keeps an odd stored value", "EnglishPartner/CallLength.swift",
      "static func minutes(_ stored: Int) -> Int { choices.contains(stored) ? stored : 0 }",
      "static func minutes(_ stored: Int) -> Int { stored }", "check_lessons", False),
+    # Added with the interview reminder (STATUS "Decisions"; pocketty_learnings.md 4).
+    ("reminder set though never turned on", "EnglishPartner/InterviewReminder.swift", "guard let agreed, agreed == goalDay, let day = LearnerProgress.date(fromKey: agreed, calendar: calendar) else { return nil }",
+     "guard let goalDay, let day = LearnerProgress.date(fromKey: goalDay, calendar: calendar) else { return nil }", "check_lessons", False),
+    ("reminder kept for a changed date", "EnglishPartner/InterviewReminder.swift", "guard let agreed, agreed == goalDay, let day = LearnerProgress.date(fromKey: agreed, calendar: calendar) else { return nil }",
+     "guard let agreed, let day = LearnerProgress.date(fromKey: agreed, calendar: calendar) else { return nil }", "check_lessons", False),
+    ("reminder set in the past", "EnglishPartner/InterviewReminder.swift", "of: before), evening > now {", "of: before), evening > .distantPast {", "check_lessons", False),
+    ("reminder later on the interview day", "EnglishPartner/InterviewReminder.swift", "of: day), morning > now {", "of: day), morning > .distantPast {", "check_lessons", False),
+    ("reminder the day after the interview", "EnglishPartner/InterviewReminder.swift", "calendar.date(byAdding: .day, value: -1, to: day)",
+     "calendar.date(byAdding: .day, value: 1, to: day)", "check_lessons", False),
+    ("reminder names the interview on the lock screen", "EnglishPartner/InterviewReminder.swift", 'static let body = "Time for a quick practice?"',
+     'static let body = "Your interview is tomorrow. Time for a quick practice?"', "check_lessons", False),
+    ("Forget keeps the reminder", "EnglishPartner/Remembered.swift", "tuneOfferedKey, greetingKey, InterviewReminder.key]",
+     "tuneOfferedKey, greetingKey]", "check_lessons", False),
+    ("removing the reminder line leaves it on", "EnglishPartner/Remembered.swift",
+     "case .reminder: defaults.removeObject(forKey: InterviewReminder.key)", "case .reminder: break", "check_lessons", False),
+    ("What Maya Remembers hides the reminder", "EnglishPartner/Remembered.swift",
+     "InterviewReminder.fireDate(agreed: facts.reminderDay,", "InterviewReminder.fireDate(agreed: nil,", "check_lessons", False),
 ]
 
 # Mutations a check can't catch yet: name -> "reason (date)". Empty since 9 Oct 2026.
