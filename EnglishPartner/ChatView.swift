@@ -186,7 +186,7 @@ private struct MessageRow: View {
                 .contextMenu {
                     // Press and hold her reply to report it (Apple asks AI chat apps for a way to report).
                     if !line.fromLearner, let url = Self.reportURL(line.text) {
-                        Link(destination: url) { Label("Report", systemImage: "exclamationmark.bubble") }
+                        Link(destination: url) { Label("Report This Reply", systemImage: "exclamationmark.bubble") }
                     }
                 }
             if !line.fromLearner { Spacer(minLength: 48) }
