@@ -4,32 +4,92 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 2 Dec 2026 ("Where things stand, 21 Nov" below; the dated sections after it hold the details).
+Last updated: 5 Dec 2026 ("Where things stand, 5 Dec" below; the dated sections after it hold the details).
 
-## Where things stand, 21 Nov
+## Where things stand, 5 Dec
 
-- **Built since 15 Oct** (iOS, compiled and covered by the model-free checks; each section says what reached the Mac): the
-  recap says less for a poorly heard call; Smarter only where the phone has the memory; goal ticks backed by the
-  learner's own words; "How we measure" page; "How did your interview go?" link; "not sure" recap fixes left out;
-  Apple's recap by guided generation; saved eval numbers, recorded recap answers and their replay; test screens
-  and fixture screenshots (iOS); keepsMeaning reads buyed -> bought; rule mining (dev only); turn traces and their
-  replay; long replies, mid-call corrections and a made-up life cut in code; lesson question banks (tooling, no
-  questions written) with the "ask next" note and bank keywords; a Qwen recap grammar behind a flag (iOS, off);
-  the recap verdict cache with Forget, What Maya Remembers and the privacy page; known-good tags and trace bisect
-  (iOS scripts; no tag exists yet).
-- **Untested on the phone**: everything above that runs in a call or on a screen. The checks are model-free; no
-  phone call, Apple-model run or Qwen run has exercised the recap cache, the reply gates, the bank note, the
-  grammar flag, the goal-evidence check or the test screens on a device.
+- **Built since 21 Nov** (iOS, compiled and covered by the model-free checks; each section says what reached the Mac):
+  the helpline numbers for Canada and Australia, the site FAQ entry and the reviewer note; the recap's lines
+  checked during the call (Standard only); the voice warm-up lengths, Smarter's six-word first piece and the Apple
+  prewarm; the speaking pace line; coach mark C; "Sorry, I missed that"; Call Length; the interview reminder;
+  Settings > About > Safety; "Report This Reply" in the chat menu. Mac only: the pacing and interruption rules it
+  already had are now shown to fail (mutation rows). Built 15 Oct - 21 Nov: the dated sections from "Known-good
+  tags" down.
+- **Untested on the phone**: all of it, and everything since 15 Oct that runs in a call or on a screen. The checks
+  are model-free; no phone call, Apple-model run or Qwen run has exercised the in-call recap batches, the
+  warm-up, the pace number, mark C, the missed-turn line, the call-length goodbye, the reminder (no notification
+  has ever been scheduled or shown), the Safety page, the recap cache, the reply gates or the test screens on a
+  device. No `good-*` tag exists.
 - **Owner's next steps**, in order:
-  1. Capture real calls (`scripts/capture_call.sh good` / `bad-<symptom>` right after each): a free-talk call, a
-     lesson, and one repeated self-introduction to see `already checked` in the recap timing line and
-     `recapCached` in the practice log. Tag a build that feels right with `scripts/tag_good.sh`.
-  2. Run the Apple-model eval on a Mac with room, one model at a time: `scripts/eval_all.sh --quick` (first real
+  1. Install a Release build and capture real calls (`scripts/capture_call.sh good` / `bad-<symptom>` right after
+     each): a free-talk call, a lesson, one repeated self-introduction (`already checked`, `recapCached`), and a
+     5-minute Call Length chat to the goodbye. Tag a build that feels right with `scripts/tag_good.sh`.
+  2. The reminder, on the phone (list in the 4-5 Dec section): turn it on for tomorrow's date, see iOS ask once,
+     lock the phone and read the lock screen at 7 pm; then change the date, Forget and Reset, and check nothing
+     comes.
+  3. Settings > About > Safety at 375 pt, and "Report This Reply" opening Mail; say the 12 trigger lines and 10
+     idioms on each brain (safety spec 5.7), still not done.
+  4. Run the Apple-model eval on a Mac with room, one model at a time: `scripts/eval_all.sh --quick` (first real
      coach rule-break counts, brain-only recall, and the grammar flag against a run without it).
-  3. Screenshots: `scripts/screens.sh` on the phone, then pick the references to keep.
-  4. App Privacy Report: a few days of use, then check Saybol's network activity shows only Hugging Face on
-     download days (README "Privacy").
-  5. TestFlight: `scripts/testflight.sh`, with the texts in docs/testflight.md.
+  5. Screenshots: `scripts/screens.sh` on the phone, then pick the references to keep.
+  6. App Privacy Report: a few days of use, then check Saybol's network activity shows only Hugging Face on
+     download days (README "Privacy"). The reminder must add nothing there.
+  7. Deploy the site (privacy.html changed 4-5 Dec) and decide the two wordings in the 4-5 Dec section.
+  8. TestFlight: `scripts/testflight.sh`, with the texts in docs/testflight.md.
+
+## Interview reminder, Safety page, "Report This Reply" (4-5 Dec; Decisions below, pocketty_learnings.md 4, nanomuse_learnings.md 8, safety_policy_offline.md 4)
+
+All compiled and covered by model-free checks and mutation rows (all KILLED). **None tried on the phone.**
+
+- Interview reminder (`InterviewReminder`, InterviewReminder.swift; the rule is pure, `sync` is the only iOS part):
+  Settings > Listening > What I'm Practising For, under the date: "Remind me the day before", off by default. iOS
+  asks for notification permission only when it is turned on (`allow`, alert and sound, no badge). One local
+  notification (`UNCalendarNotificationTrigger`, one identifier, no repeat, default interruption level): 7 pm the
+  day before, or 8 am on the day when that evening has gone; nothing later on the day or after it, nothing in
+  the past. Title "Saybol", body "Time for a quick practice?", as Decisions says. No push, no server, no
+  entitlement, no Info.plist key; the privacy manifest is unchanged.
+- The learner agrees to one date: UserDefaults `interviewReminderDay` holds the day key it was turned on for, and
+  a reminder exists only while it equals `goalDay`. So a changed date turns the toggle off (Decisions: "cancelled
+  when the date changes") and needs it again; a cleared goal or date, the "How did it go?" follow-up, Forget
+  (`Remembered.forgetKeys`) and Reset all leave nothing pending. `sync` removes the pending request and adds one
+  only when the rule gives a time; it runs on the toggle, on any `goalDay` change (ContentView `onChange`, at
+  launch too), on removing the line, in `forgetLearner` and `resetEverything`.
+- What Maya Remembers lists it while it is still to come ("A reminder on 11 Oct, evening."); swiping the line
+  turns it off. Under the toggle: when it comes and what it says, "It's too close to the date for a reminder.",
+  or that notifications are off for Saybol.
+- Choices made here, for the owner to judge: the two times (the notes say "evening" and "morning", no hour); the
+  body is Decisions' wording, not pocketty's "Maya's free for ten minutes if you want."; exams get it too (any
+  goal with a date); tapping the notification only opens Saybol, where the start screen and greeting already
+  offer the interview lesson (no deep link); the toggle is not on the first-run goal sheet.
+- Not handled: notifications turned off later in the iOS Settings app (the toggle still reads on and nothing
+  arrives); a time-zone change after scheduling (the trigger keeps the wall-clock time).
+- Settings > About > Safety (`SafetyView`; text in `Safety.aboutLead`, `aboutIntro`, `aboutPoints`): the privacy
+  page's Safety section in the character's name with no "she", then the same `HelplineCard` a call shows, for
+  the phone's Region, with no close button and no VoiceOver announcement (`close` is now optional).
+- The page says "Nothing you said is kept" and that the practice log keeps one number, how many turns got a
+  safety reply: the spec's "aren't saved, counted or sent" was not true of the practice log's `safety` route.
+  privacy.html's bullet says the same now (dated 5 Dec). **Owner to decide**: the site FAQ ("Nothing about it is
+  saved or sent") and docs/testflight.md's crisis paragraph still use the older wording; and whether the
+  practice log should stop counting the safety route instead.
+- Chat menu: "Report" is now "Report This Reply", the name the site, privacy page and testflight.md already used.
+- Checks: check_lessons +1916 (floor 34879: the reminder's times from ten days before to three days after, off,
+  changed date, malformed day, lock-screen words, the note, What Maya Remembers, remove, Forget; the Safety
+  page's six points). Mutations, all KILLED: "reminder set though never turned on", "reminder kept for a changed
+  date", "reminder set in the past", "reminder later on the interview day", "reminder the day after the
+  interview", "reminder names the interview on the lock screen", "Forget keeps the reminder", "removing the
+  reminder line leaves it on", "What Maya Remembers hides the reminder", "safety page says Saybol calls the
+  helpline", "safety page promises never to report", "safety page says safety replies are never counted".
+  Compiles. `sync`, the toggle and the two screens have no check beyond the compile.
+- On the phone: the permission sheet appears at the toggle and not before; denied shows the footer and leaves the
+  toggle off; the notification at 7 pm with the phone locked; a date changed to next week turns the toggle off;
+  Forget and Reset leave nothing pending; the reminder line in What Maya Remembers; the Safety page's card
+  inside the form at 375 pt and its call button.
+- Mac (5 Dec): Settings > About > Safety in the web UI (`safety.about`, five points: the Mac has no Report This
+  Reply; the same card as a call through `helplineHtml`; screen state `safety`, looked at in screenshots down
+  to the first three points, the card below the fold not seen). test_lessons +9, test_screens +2, 3 mutation
+  rows KILLED. **No reminder on the Mac**: it is a local web page served by a Python process that runs only
+  while the app is open, so nothing can fire the evening before without a background agent (launchd) or the
+  system notification centre through a signed app bundle; neither exists, and the note says "Mac later".
 
 ## Pace, coach mark C, "Sorry, I missed that", call length (30 Nov - 1 Dec)
 
@@ -160,7 +220,7 @@ All four compiled and covered by model-free checks and mutation rows (all KILLED
   FAQ's, in order). Not looked at in a browser, not deployed.
 - docs/testflight.md: the reviewer note has a "Crisis handling" paragraph (fixed line, region helpline card, never
   contacts anyone, nothing kept, violent role-play refused, a line to try). README lists the six regions.
-- Still not done from the 5 Oct list: "Report" menu label, Settings > About > Safety. Not tried on the phone.
+- The last two of the 5 Oct list ("Report" menu label, Settings > About > Safety) were done 4 Dec, above. Not tried on the phone.
 
 ## Interruption rules on the Mac: already there, now shown to fail (24 Nov; interruption_audit.md)
 
@@ -1270,7 +1330,7 @@ regions, lines pass Brain.unsafe, recap filter, no violent lesson), all others, 
 live in check_lessons, not a new check_safety script (it already compiles Brain, Lesson and the catalogue);
 Safety keeps its own `padded`. Not done (spec, not before-TestFlight or owner work): site FAQ entry,
 testflight.md reviewer note, "Report" menu label, Settings > About > Safety, AASRA/CA/AU numbers (FAQ, reviewer
-note, CA and AU done 24 Nov, above). Not on
+note, CA and AU done 24 Nov; the menu label and the Safety page 4 Dec; above). Not on
 the phone yet: say the 12 trigger lines and 10 idioms on each brain (spec 5.7); ported to the Mac (6 Oct).
 
 ## Silence ladder (5 Oct; spec: spec_silence_ladder.md)
@@ -1694,7 +1754,7 @@ Other candidates from research on 29 Sep (owner to choose):
   running costs are near zero (no servers). If it ever needs money: an optional one-time StoreKit tip in
   Settings > About (no account, no server receipt check; check it keeps Data Not Collected first), never a
   paywall on lessons or calls, and not before the App Store launch.
-- The planned interview reminder (not built) must be a local notification (scheduled on the iPhone, no server,
+- The interview reminder (built 4 Dec, above; not tried on the phone) must be a local notification (scheduled on the iPhone, no server,
   no push), off by default, one per interview date, with neutral lock-screen text: title "Saybol", body "Time
   for a quick practice?". It never mentions the interview, a job, a date or a lesson: an employer, family or
   classmate can read the lock screen. No badge, not time-sensitive, no repeat; cancelled when the date

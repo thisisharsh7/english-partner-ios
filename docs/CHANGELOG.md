@@ -3,6 +3,24 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 5 Dec 2026
+
+- Mac: Settings > About has a Safety page too, with the same text and helpline card.
+- The Safety page and the privacy page now say plainly that the practice log keeps a count of safety replies
+  (a number, never your words).
+- The READMEs and the status file are brought up to date with everything since 21 Nov.
+
+## 4 Dec 2026
+
+- New, off unless you turn it on: under your interview or exam date (Settings > Listening > What I'm
+  Practising For), "Remind me the day before". One notification the evening before, set on your iPhone; no
+  server sends it. It says only "Time for a quick practice?", so your lock screen never mentions an interview.
+  Changing the date, Forget Everything About Me and Reset cancel it. Not on the Mac.
+- Settings > About > Safety says what happens if something serious comes up in a call, with the helpline card
+  for your country.
+- The chat menu item for reporting a reply is now called Report This Reply.
+- None of these tried on the phone yet.
+
 ## 1 Dec 2026
 
 - When you clearly said something and no words came through, Maya now says "Sorry, I missed that. Can you say it
