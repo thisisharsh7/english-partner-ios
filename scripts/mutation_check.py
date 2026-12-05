@@ -374,6 +374,8 @@ MUTATIONS = [
     ("safety page says Saybol calls the helpline", "EnglishPartner/Safety.swift", " Saybol never calls anyone for you.\"),", "\"),", "check_lessons", False),
     ("safety page promises never to report", "EnglishPartner/Safety.swift", "can read them, scan them or report them. There is no server",
      "can read them or scan them, and we will never report them. There is no server", "check_lessons", False),
+    ("safety page says safety replies are never counted", "EnglishPartner/Safety.swift", "aren't saved or sent. The recap leaves",
+     "aren't saved, counted or sent. The recap leaves", "check_lessons", False),
     ("What Maya Remembers hides the reminder", "EnglishPartner/Remembered.swift",
      "InterviewReminder.fireDate(agreed: facts.reminderDay,", "InterviewReminder.fireDate(agreed: nil,", "check_lessons", False),
 ]
