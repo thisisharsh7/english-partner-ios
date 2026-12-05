@@ -57,14 +57,26 @@ about yourself or an HR round. Each takes a few minutes inside a normal call.
 - **12 short lessons**: Nice to meet you, Coffee and Wi-Fi, small talk with someone new, How was
   your weekend?, airport check-in, booking by phone, complaining politely, Tell me about yourself,
   an HR round, IELTS Speaking Parts 1 and 2, and Office English for global calls.
-- **Hints** when you're stuck, and **tips after the call**. No scores or grades.
-- **Two coach marks, each shown once**: a hand-drawn circle round Hint the first time you seem
-  stuck, and one round the mic in your first two calls when she starts a long reply. At most one a
-  day.
+- **Hints** when you're stuck, and **tips after the call**. No scores or grades. With the Standard
+  brain your lines are checked a few at a time during the call, so the tips are ready sooner after
+  you hang up. When you spoke enough and there is no other note, the tips show your speaking pace
+  ("About 95 words a minute while you were speaking").
+- **"Sorry, I missed that"**: when you clearly spoke and no words came through, she asks you to
+  say it again with a fixed line (never twice in a row, at most three a call, not for a TV).
+- **Call Length** (Settings > Listening, Off by default; 5, 10 or 15 minutes): in a chat she says
+  goodbye near the time and the call ends into the tips. Lessons keep their own time.
+- **One reminder, if you ask for it.** Under your interview or exam date, "Remind me the day
+  before" is off until you turn it on; iOS asks about notifications only then. It is one
+  notification the evening before, set on the iPhone with no server, and it says only "Time for a
+  quick practice?". Changing the date, Forget Everything About Me and Reset cancel it.
+- **Three coach marks, each shown once**: a hand-drawn circle round Hint the first time you seem
+  stuck, one round the mic in your first two calls when she starts a long reply, and one round the
+  gear after your first call, when she remembers something. At most one a day.
 - **A chat view** with the whole conversation as text, during the call.
 - **Safety turns** are caught in code before any brain sees them: she answers with a fixed line,
   and for self-harm or harm to others a helpline card shows (India, US, UK, Ireland, Canada and
-  Australia numbers; findahelpline.com elsewhere).
+  Australia numbers; findahelpline.com elsewhere). Settings > About > Safety says what happens and
+  shows the same card. Press and hold a reply in the chat for Report This Reply (your own Mail app).
 - **Settings > What Maya Remembers** lists everything kept about you in plain sentences; each line
   can be removed.
 
@@ -126,8 +138,10 @@ Filipino speakers and Common Voice aren't included. The full table is in the Mac
 - **The Basic brain has never run on an iPhone without Apple Intelligence**, the phones it's meant
   for.
 - **Much of the newer work** (lessons, hints, the after-call tips, the silence help, ignoring a TV
-  in the background, the coach marks, the safety replies, What Maya Remembers) passes its logic
-  checks on the Mac but hasn't had a full test on a phone.
+  in the background, the coach marks, the safety replies and the Safety page, What Maya Remembers,
+  the tips checked during the call, the speaking pace, "Sorry, I missed that", Call Length, the
+  reminder) passes its logic checks on the Mac but hasn't had a full test on a phone. The reminder
+  has not been tried on the phone at all: no notification has been scheduled on a device yet.
 - **Accents far from the recogniser's training** (Nigerian, Kenyan, heavy L2) get 28-41% of words
   wrong in conversation, so tips for those learners are less reliable.
 - **Long calls** (30 minutes or more) may crash on some iOS versions because of a bug in the voice
