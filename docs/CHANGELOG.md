@@ -3,6 +3,14 @@
 What changed, by day, in plain words. Newest first. Add to this when you commit something
 people would notice (the full list is `git log`).
 
+## 7 Dec 2026
+
+- The helpline card says "Free, any time of day." only for the lines we know are free (India, US, UK, Ireland).
+  For Canada and Australia it says "Any time of day." On the Mac too.
+- The site's safety answer and the TestFlight reviewer note now say what the Safety page says: your words in
+  those moments aren't saved or sent, and the practice log on your phone keeps one number.
+- More of the turn-taking checks are shown to fail when the code is broken (pacing, backchannels, stop words).
+
 ## 5 Dec 2026
 
 - Mac: Settings > About has a Safety page too, with the same text and helpline card.

@@ -4,7 +4,8 @@ Read this before starting work; update it before ending a session (move items be
 add dates). Newest first inside each section. Keep it short: details belong in commits,
 research notes or CLAUDE.md rules.
 
-Last updated: 5 Dec 2026 ("Where things stand, 5 Dec" below; the dated sections after it hold the details).
+Last updated: 7 Dec 2026 ("Where things stand, 5 Dec" and "Four leftovers closed, 7 Dec" below; the dated sections
+after them hold the details).
 
 ## Where things stand, 5 Dec
 
@@ -34,8 +35,37 @@ Last updated: 5 Dec 2026 ("Where things stand, 5 Dec" below; the dated sections 
   5. Screenshots: `scripts/screens.sh` on the phone, then pick the references to keep.
   6. App Privacy Report: a few days of use, then check Saybol's network activity shows only Hugging Face on
      download days (README "Privacy"). The reminder must add nothing there.
-  7. Deploy the site (privacy.html changed 4-5 Dec) and decide the two wordings in the 4-5 Dec section.
+  7. Deploy the site (privacy.html changed 4-5 Dec, the FAQ safety answer 7 Dec).
   8. TestFlight: `scripts/testflight.sh`, with the texts in docs/testflight.md.
+
+## Four leftovers closed, 7 Dec
+
+Model-free only; nothing here was tried on the phone or in a Mac call.
+
+- iOS mutation rows for pacing and interruptions (the Mac got its nine on 23-24 Nov): ten rows, all KILLED by
+  check_turn_gate. "TurnPacing.tail always complete", "an open ending waits no longer", "TurnPacing ignores the
+  setting", "a filler-only turn is answered", "a held filler-only turn is answered", "isBackchannel always
+  false", "backchannels count as fresh words", "hasStopPhrase always false", "her own stop word echoed back stops
+  her" (SURVIVED at first, as on the Mac: one new assert on `hasStopPhrase` itself) and "a lone filler after her
+  line is an answer". The last is the lone-filler test in the one-word-answer rule, which the 23 Nov entry called
+  unreachable: on iOS it is reached when the word arrives in the first quiet chunk after her line, so it has a
+  row and two asserts ("yes" there is an answer, "umm" isn't). check_turn_gate 476 (floor 476). No row dropped.
+  The Mac has no row for that test yet.
+- Mac: a full mutation run exited 2 on two stale rows, not one. "review never passes the global-calls lesson"
+  (its text was in corrections.py twice since 17 Nov) now names the line in `review`; "coach_flags ignores
+  barge-ins" (stale since mark C added a key after it, 30 Nov) matches the line again. Both KILLED; no row in
+  either table is stale now. A full Mac run: 129 killed, 0 survived, exit 0. The full iOS run was not repeated.
+- "Nothing is saved": the site FAQ safety answer (and its JSON-LD entry, same text; the JSON parses) and
+  docs/testflight.md's crisis paragraph now say what the Safety page says: the words in that moment aren't saved
+  or sent, and the practice log on the phone keeps one number, how many turns got a safety reply. Not deployed.
+  Still the owner's: whether the practice log should stop counting the safety route instead. The helpline card's
+  own last line ("Saybol doesn't save or send this.") was not asked for and is unchanged.
+- Helpline card: the line under the number is `Helpline.hours`, from a `free` flag per region. "Free, any time of
+  day." for IN, US, GB and IE (the note's table says free for each); "Any time of day." for CA and AU, where the
+  note and the 24 Nov read of 988.ca and lifeline.org.au confirm 24/7 only. check_lessons +6 (floor 34885), one
+  mutation row KILLED ("helpline card says free for every line"), compiles. Mac: `safety.helpline` gives the
+  same `hours` and web/app.js prints it; test_lessons +6 (floor 27965), the same row KILLED, app.js
+  syntax-checked. Not looked at in a screenshot (no puppeteer-core found on this Mac).
 
 ## Interview reminder, Safety page, "Report This Reply" (4-5 Dec; Decisions below, pocketty_learnings.md 4, nanomuse_learnings.md 8, safety_policy_offline.md 4)
 
@@ -68,9 +98,9 @@ All compiled and covered by model-free checks and mutation rows (all KILLED). **
   the phone's Region, with no close button and no VoiceOver announcement (`close` is now optional).
 - The page says "Nothing you said is kept" and that the practice log keeps one number, how many turns got a
   safety reply: the spec's "aren't saved, counted or sent" was not true of the practice log's `safety` route.
-  privacy.html's bullet says the same now (dated 5 Dec). **Owner to decide**: the site FAQ ("Nothing about it is
-  saved or sent") and docs/testflight.md's crisis paragraph still use the older wording; and whether the
-  practice log should stop counting the safety route instead.
+  privacy.html's bullet says the same now (dated 5 Dec). The site FAQ and docs/testflight.md's crisis
+  paragraph say it too since 7 Dec. **Owner to decide**: whether the practice log should stop counting the safety
+  route instead.
 - Chat menu: "Report" is now "Report This Reply", the name the site, privacy page and testflight.md already used.
 - Checks: check_lessons +1916 (floor 34879: the reminder's times from ten days before to three days after, off,
   changed date, malformed day, lock-screen words, the note, What Maya Remembers, remove, Forget; the Safety
@@ -197,8 +227,8 @@ All four compiled and covered by model-free checks and mutation rows (all KILLED
   `learner_started`. `scripts/test_recap_ahead.py` (501 asserts, the same cases plus the runner with stand-in
   brains); 14 mutation rows KILLED, "recap cache lines still asked" updated to the new line and KILLED, `--quick` 9
   killed. The Mac's get_feedback call after the recap is unchanged,
-  so its after-call wait shrinks by the recap's part only. One Mac row was already stale and is left: "review
-  never passes the global-calls lesson" (its text is in corrections.py twice since the cache port).
+  so its after-call wait shrinks by the recap's part only. One Mac row was already stale: "review
+  never passes the global-calls lesson" (its text is in corrections.py twice since the cache port); fixed 7 Dec.
 - **Not tried on the phone, not run with a real model, not run in a Mac call.** With a real model a line's verdict
   can differ from the after-call one, because its batch holds other lines; the stub brains answer line by line.
   To look at on the phone: the `recap batch` timings, whether a batch slows her reply or the hints (both use
@@ -213,8 +243,8 @@ All four compiled and covered by model-free checks and mutation rows (all KILLED
   (floor 27863; runs give 27886).
 - **Left out: AASRA.** The note has two conflicting numbers and says to call both first; nobody has, so India
   stays Tele-MANAS only.
-- **Owner to check**: the card's "Free, any time of day." under every number. 24/7 is on both official pages;
-  lifeline.org.au doesn't say the call is free.
+- The card's "Free, any time of day." under every number: 24/7 is on both official pages; lifeline.org.au
+  doesn't say the call is free. Since 7 Dec Canada and Australia read "Any time of day.".
 - Site FAQ: "What if I say something worrying to her?" after "Is my voice uploaded?", the note's text, linking to
   /privacy#safety; the FAQPage JSON-LD has the same entry (checked: the JSON parses and its questions match the
   FAQ's, in order). Not looked at in a browser, not deployed.
@@ -233,7 +263,7 @@ All four compiled and covered by model-free checks and mutation rows (all KILLED
   "backchannels count as fresh words", "has_stop_phrase always false", "her own stop word echoed back stops
   her". The last one SURVIVED at first (the echo test hid it), so test_turn_gate has one new assert on
   `has_stop_phrase` itself (703). `--quick` still 9 killed.
-- iOS has no such rows for the backchannel and stop-phrase functions; not added here. Not run in a Mac call.
+- iOS had no such rows for the backchannel and stop-phrase functions; added 7 Dec. Not run in a Mac call.
 
 ## Learner pacing on the Mac: already there, now shown to fail (23 Nov; learner_pacing.md)
 
@@ -246,7 +276,8 @@ All four compiled and covered by model-free checks and mutation rows (all KILLED
   the setting", "a filler-only turn is answered", "a held filler-only turn is answered". `--quick` still 9 killed.
 - Not added: a row for the lone-filler test in the one-word-answer rule. No sequence reaches it (speech that carries
   on after her line is taken as an answer first, and a filler-only turn is dropped at its end), so no assert can
-  kill it. iOS has no such rows for TurnPacing beyond "resumes never true"; not added here.
+  kill it. iOS had no such rows for TurnPacing beyond "resumes never true"; added 7 Dec, with a row for
+  that test: on iOS a word arriving in the quiet chunk after her line reaches it.
 - Model-free only: not run in a Mac call, and the iOS side is still not tried on the phone.
 
 ## Known-good tags and trace bisect (19 Nov; known_good_references_for_agents.md R5)
