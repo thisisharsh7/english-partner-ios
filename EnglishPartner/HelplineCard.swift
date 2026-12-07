@@ -37,7 +37,7 @@ struct HelplineCard: View {
                 Text(shown).font(.largeTitle.bold()).monospacedDigit()
                     .frame(maxWidth: .infinity)
                     .accessibilityHidden(true)
-                Text("Free, any time of day.").font(.footnote).foregroundStyle(.white.opacity(0.8))
+                Text(line.hours).font(.footnote).foregroundStyle(.white.opacity(0.8))
                     .frame(maxWidth: .infinity)
             } else {
                 Link(destination: Helpline.findURL) {

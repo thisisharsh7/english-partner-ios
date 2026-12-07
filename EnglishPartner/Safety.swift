@@ -135,24 +135,28 @@ struct Helpline: Equatable {
     let shown: String?
     /// The national emergency number, or nil for "your local emergency number".
     let emergency: String?
+    /// The note says the call is free. Not Canada or Australia: for those it and the official pages read confirm 24/7 only.
+    let free: Bool
 
     static let findURL = URL(string: "https://findahelpline.com")!
 
     static func `for`(region: String?) -> Helpline {
         switch region?.uppercased() {
-        case "IN": Helpline(country: "India", name: "Tele-MANAS", number: "14416", shown: "14416", emergency: "112")
-        case "US": Helpline(country: "the US", name: "988", number: "988", shown: "988", emergency: "911")
-        case "GB": Helpline(country: "the UK", name: "Samaritans", number: "116123", shown: "116 123", emergency: "999")
-        case "IE": Helpline(country: "Ireland", name: "Samaritans", number: "116123", shown: "116 123", emergency: "112")
+        case "IN": Helpline(country: "India", name: "Tele-MANAS", number: "14416", shown: "14416", emergency: "112", free: true)
+        case "US": Helpline(country: "the US", name: "988", number: "988", shown: "988", emergency: "911", free: true)
+        case "GB": Helpline(country: "the UK", name: "Samaritans", number: "116123", shown: "116 123", emergency: "999", free: true)
+        case "IE": Helpline(country: "Ireland", name: "Samaritans", number: "116123", shown: "116 123", emergency: "112", free: true)
         // Canada and Australia: read on 988.ca and lifeline.org.au. The note gives no emergency number for them.
-        case "CA": Helpline(country: "Canada", name: "9-8-8", number: "988", shown: "9-8-8", emergency: nil)
-        case "AU": Helpline(country: "Australia", name: "Lifeline", number: "131114", shown: "13 11 14", emergency: nil)
-        default: Helpline(country: nil, name: nil, number: nil, shown: nil, emergency: nil)
+        case "CA": Helpline(country: "Canada", name: "9-8-8", number: "988", shown: "9-8-8", emergency: nil, free: false)
+        case "AU": Helpline(country: "Australia", name: "Lifeline", number: "131114", shown: "13 11 14", emergency: nil, free: false)
+        default: Helpline(country: nil, name: nil, number: nil, shown: nil, emergency: nil, free: false)
         }
     }
 
     var callURL: URL? { number.flatMap { URL(string: "tel:\($0)") } }
     var emergencyURL: URL? { emergency.flatMap { URL(string: "tel:\($0)") } }
+    /// The line under the number on the card.
+    var hours: String { free ? "Free, any time of day." : "Any time of day." }
 }
 
 /// The helpline card on screen: kept in memory for this call and its recap only.

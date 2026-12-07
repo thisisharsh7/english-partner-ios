@@ -378,6 +378,10 @@ MUTATIONS = [
      "aren't saved, counted or sent. The recap leaves", "check_lessons", False),
     ("What Maya Remembers hides the reminder", "EnglishPartner/Remembered.swift",
      "InterviewReminder.fireDate(agreed: facts.reminderDay,", "InterviewReminder.fireDate(agreed: nil,", "check_lessons", False),
+    # Added with the helpline card's line per region (safety_policy_offline.md 3).
+    ("helpline card says free for every line", "EnglishPartner/Safety.swift",
+     'var hours: String { free ? "Free, any time of day." : "Any time of day." }', 'var hours: String { "Free, any time of day." }',
+     "check_lessons", False),
     # Added for learner pacing (TurnPacing.swift; learner_pacing.md), the rows the Mac got on 23 Nov.
     ("TurnPacing.tail always complete", "EnglishPartner/TurnPacing.swift", *early("static func tail(_ text: String) -> Tail {", ".complete"),
      "check_turn_gate", False),
