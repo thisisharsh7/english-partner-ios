@@ -7,7 +7,7 @@ import Foundation
 @main
 struct CheckTurnGate {
     static var failures = 0, checks = 0
-    static let minChecks = 473  // the cases this file has today; raise it when adding some
+    static let minChecks = 476  // the cases this file has today; raise it when adding some
     static func check(_ ok: Bool, _ what: String, line: Int = #line) {
         checks += 1
         if !ok { failures += 1; print("FAIL (line \(line)): \(what)") }
@@ -274,6 +274,9 @@ struct CheckTurnGate {
         // Her own "wait" echoed back doesn't.
         let echoWait = over(["wait"], mayaWords: ["i", "can't", "wait", "to", "see"])
         check(!echoWait.contains(.bargeIn), "her own 'wait' echoed doesn't stop her (got \(echoWait))")
+        // Her "wait" in the mic beside one other word isn't the learner asking her to stop.
+        check(!TurnGate.hasStopPhrase(["wait", "really"], mayaWords: ["wait"])
+              && TurnGate.hasStopPhrase(["wait", "really"], mayaWords: ["how", "was", "your", "day"]), "her own stop word")
         // A lone "yes" just after she finished is still an answer.
         var g = TurnGate(level: learnerDb)
         let yes = run(&g, [speech(learnerDb), speech(learnerDb), speech(learnerDb, ["yes"]), quiet(["yes"])], mayaTalking: false)
@@ -287,6 +290,17 @@ struct CheckTurnGate {
             if a != .none && a != .feed { afterHer.append(a) }
         }
         check(afterHer == [.startCandidate, .bargeIn], "a 'yes' right after her question is an answer (got \(afterHer))")
+        // The word can arrive in the quiet after it; a lone "umm" there is no answer (and isn't dropped as a turn later).
+        for (word, want) in [("yes", [TurnGate.Action.startCandidate, .bargeIn]), ("umm", [.startCandidate])] {
+            g = TurnGate(level: learnerDb)
+            var late: [TurnGate.Action] = []
+            for (i, c) in [speech(learnerDb), speech(learnerDb), quiet([word])].enumerated() {
+                let a = g.step(TurnGate.Chunk(prob: c.prob, rms: rms(c.db), mayaTalking: i < 2, words: c.words,
+                                              text: c.words.joined(separator: " "), mayaWords: ["cricket"], now: Double(i) * 0.256))
+                if a != .none && a != .feed { late.append(a) }
+            }
+            check(late == want, "a lone '\(word)' heard just after her line (got \(late))")
+        }
     }
 
     // MARK: Answers right after her line (missed_first_words.md)

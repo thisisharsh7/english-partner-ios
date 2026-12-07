@@ -378,6 +378,29 @@ MUTATIONS = [
      "aren't saved, counted or sent. The recap leaves", "check_lessons", False),
     ("What Maya Remembers hides the reminder", "EnglishPartner/Remembered.swift",
      "InterviewReminder.fireDate(agreed: facts.reminderDay,", "InterviewReminder.fireDate(agreed: nil,", "check_lessons", False),
+    # Added for learner pacing (TurnPacing.swift; learner_pacing.md), the rows the Mac got on 23 Nov.
+    ("TurnPacing.tail always complete", "EnglishPartner/TurnPacing.swift", *early("static func tail(_ text: String) -> Tail {", ".complete"),
+     "check_turn_gate", False),
+    ("an open ending waits no longer", "EnglishPartner/TurnPacing.swift", "let open = tail != .complete", "let open = false",
+     "check_turn_gate", False),
+    ("TurnPacing ignores the setting", "EnglishPartner/TurnPacing.swift",
+     "step = min(3, patience.step + (beginner ? 1 : 0) + (highStakes ? 1 : 0))", "step = 0", "check_turn_gate", False),
+    ("a filler-only turn is answered", T, "return tail == .fillersOnly ? .dropTurn(.fillers) : .endTurn", "return .endTurn",
+     "check_turn_gate", False),
+    ("a held filler-only turn is answered", T,
+     'return TurnPacing.isFillerOnly(c.text.isEmpty ? c.words.joined(separator: " ") : c.text)\n                ? .dropTurn(.fillers) : .endTurn',
+     "return .endTurn", "check_turn_gate", False),
+    ("a lone filler after her line is an answer", T, " && !TurnPacing.fillers.contains($0) }", " }", "check_turn_gate", False),
+    # Added for the interruption rules (TurnGate.swift; interruption_audit.md), the rows the Mac got on 24 Nov.
+    ("isBackchannel always false", T, *early("static func isBackchannel(_ words: [String], soFar: Bool = false) -> Bool {", "false"),
+     "check_turn_gate", False),
+    ("backchannels count as fresh words", T, "let fresh = Self.withoutBackchannels(c.words).filter { !c.mayaWords.contains($0) }",
+     "let fresh = c.words.filter { !c.mayaWords.contains($0) }", "check_turn_gate", False),
+    ("hasStopPhrase always false", T, *early("static func hasStopPhrase(_ words: [String], mayaWords: Set<String>) -> Bool {", "false"),
+     "check_turn_gate", False),
+    ("her own stop word echoed back stops her", T,
+     "guard words.count >= phrase.count, !phrase.allSatisfy(mayaWords.contains) else { return false }",
+     "guard words.count >= phrase.count else { return false }", "check_turn_gate", False),
 ]
 
 # Mutations a check can't catch yet: name -> "reason (date)". Empty since 9 Oct 2026.
